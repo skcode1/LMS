@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import 'leaflet-routing-machine/dist/leaflet-routing-machine.css';
-// 1. CRITICAL: ALL IMPORTS MUST BE HERE
+
 import Navbar from './components/navbar';
 import Dashboard from './components/dashboard';
 import Login from './components/login';
 import Orders from './components/orders';
 import Shipments from './components/shipment'; 
-import Inventory from './components/inventory'; // THE MISSING IMPORT
+import Inventory from './components/inventory'; 
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
@@ -27,7 +27,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public Route */}
+      
         <Route 
           path="/" 
           element={
@@ -35,7 +35,7 @@ function App() {
           } 
         />
 
-        {/* Protected Routes Wrapper */}
+    
         <Route 
           path="/*" 
           element={
@@ -46,13 +46,13 @@ function App() {
             )
           } 
         >
-          {/* Nested Routes render inside the <Outlet /> of DashboardLayout */}
+       
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="inventory" element={<Inventory />} />
           <Route path="shipments" element={<Shipments />} />
           <Route path="orders" element={<Orders />} />
           
-          {/* Catch-all for logged-in users */}
+        
           <Route path="*" element={<Navigate to="dashboard" replace />} />
         </Route>
       </Routes>
@@ -60,10 +60,6 @@ function App() {
   );
 }
 
-/**
- * DashboardLayout
- * This provides the Navbar and Header for every sub-page
- */
 function DashboardLayout({ onLogout }) {
   return (
     <div className="min-h-screen w-full bg-slate-50 flex flex-col font-sans overflow-x-hidden">
@@ -91,7 +87,7 @@ function DashboardLayout({ onLogout }) {
           </div>
         </header>
 
-        {/* This is where the Inventory/Dashboard/Orders content appears */}
+       
         <Outlet />
       </main>
     </div>

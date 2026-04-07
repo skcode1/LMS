@@ -22,7 +22,7 @@ public class InventoryApplication {
     @Bean
     CommandLineRunner initDatabase(InventoryRepository repository) {
         return args -> {
-            // Item 1: Electronics
+           
             InventoryItem item1 = new InventoryItem();
             item1.setName("Logistics Tracker v2");
             item1.setBrand("SRM-Tech");
@@ -34,7 +34,7 @@ public class InventoryApplication {
             item1.setWarehouse("Chennai-North");
             item1.setLocation("Rack-A1");
 
-            // Item 2: Packing Materials
+        
             InventoryItem item2 = new InventoryItem();
             item2.setName("Heavy Duty Pallets");
             item2.setBrand("Generic");
@@ -46,7 +46,7 @@ public class InventoryApplication {
             item2.setWarehouse("Bangalore-Main");
             item2.setLocation("Zone-3");
 
-            // Item 3: Safety Gear
+
             InventoryItem item3 = new InventoryItem();
             item3.setName("High-Vis Vests");
             item3.setBrand("SafeGuard");
@@ -68,7 +68,7 @@ public class InventoryApplication {
         return new WebMvcConfigurer() {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
-                // Allows your Vite/React frontend to talk to this specific microservice
+                
                 registry.addMapping("/api/**")
                         .allowedOrigins("http://localhost:5173")
                         .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH");

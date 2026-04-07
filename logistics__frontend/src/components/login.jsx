@@ -9,7 +9,7 @@ export default function Login({ onLogin }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     
-    // Credentials updated to match your state logic
+   
     const validEmail = "ad@sk";
     const validPassword = "1234";
 
@@ -45,7 +45,7 @@ export default function Login({ onLogin }) {
               Access ID
             </label>
             <input
-              type="text" // Using text to allow for short IDs like "ad@sk"
+              type="text" 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. ad@sk"

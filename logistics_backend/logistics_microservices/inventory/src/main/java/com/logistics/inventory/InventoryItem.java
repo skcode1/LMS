@@ -24,9 +24,9 @@ public class InventoryItem {
     private String warehouse;
     private String location;
 
-    // --- MANUAL BOILERPLATE (Standard Java 25 compatible) ---
+    
 
-    public InventoryItem() {} // No-Args Constructor
+    public InventoryItem() {} 
 
     public InventoryItem(Long id, String name, String brand, String variant, String category, String sku, Integer stock, Double price, String warehouse, String location) {
         this.id = id;
@@ -41,7 +41,6 @@ public class InventoryItem {
         this.location = location;
     }
 
-    // Getters and Setters (Use Alt+Insert in IntelliJ or Right-click > Source Action in VS Code)
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

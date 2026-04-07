@@ -25,10 +25,9 @@ export default function Navbar({ onLogout }) {
   return (
     <nav className="bg-slate-900 text-slate-300 border-b border-slate-700 px-6 md:px-12 py-4 sticky top-0 z-50 w-full">
       <div className="w-full flex justify-between items-center">
-        
-        {/* Left Side: Brand and Links */}
+   
         <div className="flex items-center gap-6 md:gap-12">
-          {/* Mobile Toggle */}
+    
           <button 
             className="lg:hidden text-slate-400 hover:text-white transition-colors"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -45,13 +44,13 @@ export default function Navbar({ onLogout }) {
               <NavLink 
                 key={idx} 
                 to={link.path}
-                // FIXED: Properly destructuring { isActive } from the NavLink state
+           
                 className={({ isActive }) => `
                   flex items-center gap-2 transition-colors text-sm font-semibold group
                   ${isActive ? 'text-blue-400' : 'hover:text-white'}
                 `}
               >
-                {/* FIXED: Passing isActive into the nested span logic as well */}
+               
                 {({ isActive }) => (
                   <>
                     <span className={`transition-colors ${isActive ? 'text-blue-400' : 'text-slate-500 group-hover:text-blue-400'}`}>
@@ -65,7 +64,7 @@ export default function Navbar({ onLogout }) {
           </div>
         </div>
 
-        {/* Right Side: Identity & Authentication */}
+      
         <div className="flex items-center gap-4 md:gap-8">
           <div className="flex items-center gap-3 px-3 py-1.5 bg-slate-800/50 rounded-xl border border-slate-700 hover:border-slate-500 transition-all cursor-pointer group">
             <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-700 rounded-lg flex items-center justify-center text-white shadow-lg">
@@ -90,7 +89,7 @@ export default function Navbar({ onLogout }) {
         </div>
       </div>
 
-      {/* Mobile Menu Dropdown */}
+    
       {isMobileMenuOpen && (
         <div className="lg:hidden absolute top-full left-0 w-full bg-slate-900 border-b border-slate-700 py-4 px-6 flex flex-col gap-2 shadow-xl animate-in slide-in-from-top duration-300">
           {navLinks.map((link, idx) => (

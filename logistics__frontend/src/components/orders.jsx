@@ -5,7 +5,7 @@ import {
   ExternalLink, Printer, Clock, FileText 
 } from "lucide-react";
 
-// --- Main Component ---
+
 export default function Orders() {
   const [orders, setOrders] = useState(() => {
     const saved = localStorage.getItem("fleet_orders");
@@ -17,19 +17,18 @@ export default function Orders() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState(null); // For "View Details" Pop-up
+  const [selectedOrder, setSelectedOrder] = useState(null); 
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [newOrder, setNewOrder] = useState({
     id: "", customer: "", location: "", status: "Pending", date: new Date().toISOString().split('T')[0]
   });
 
-  // Sync with LocalStorage
+ 
   useEffect(() => {
     localStorage.setItem("fleet_orders", JSON.stringify(orders));
   }, [orders]);
 
-  // --- Handlers ---
   const handleCreate = (e) => {
     e.preventDefault();
     setOrders([...orders, { ...newOrder }]);
@@ -53,7 +52,6 @@ export default function Orders() {
     }
   };
 
-  // --- Stats Calculation ---
   const stats = useMemo(() => ({
     total: orders.length,
     delivered: orders.filter(o => o.status === "Delivered").length,
@@ -69,7 +67,7 @@ export default function Orders() {
   return (
     <div className="p-6 lg:p-10 space-y-8 bg-slate-50 min-h-screen font-sans">
       
-      {/* Header Area */}
+   
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-blue-600 rounded-2xl shadow-lg shadow-blue-200">
@@ -90,7 +88,7 @@ export default function Orders() {
         </button>
       </div>
 
-      {/* Dynamic Stats Grid */}
+     
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard title="Total Volume" value={stats.total} color="slate" icon={<Package size={20}/>} />
         <StatCard title="Successful" value={stats.delivered} color="green" icon={<CheckCircle2 size={20}/>} />
@@ -98,9 +96,9 @@ export default function Orders() {
         <StatCard title="Awaiting" value={stats.pending} color="red" icon={<X size={20}/>} />
       </div>
 
-      {/* Table Container */}
+     
       <div className="bg-white rounded-[2.5rem] shadow-2xl border-2 border-slate-100 overflow-hidden">
-        {/* Table Toolbar */}
+       
         <div className="p-8 border-b border-slate-50 flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-50/30">
           <h2 className="font-black text-slate-800 text-lg">Recent Dispatches</h2>
           <div className="relative w-full md:w-80">
@@ -131,7 +129,7 @@ export default function Orders() {
               {filteredOrders.map((order) => (
                 <tr key={order.id} className={`group transition-all ${editingId === order.id ? 'bg-blue-50/50' : 'hover:bg-slate-50/50'}`}>
                   
-                  {/* Order ID */}
+                 
                   <td className="px-8 py-6">
                     {editingId === order.id ? (
                       <input value={editForm.id} onChange={e => setEditForm({...editForm, id: e.target.value})} className="w-24 p-2 border-2 border-blue-200 text-slate-900 rounded-xl bg-white font-bold text-xs" />
@@ -140,7 +138,7 @@ export default function Orders() {
                     )}
                   </td>
 
-                  {/* Customer */}
+                
                   <td className="px-8 py-6">
                     {editingId === order.id ? (
                       <input value={editForm.customer} onChange={e => setEditForm({...editForm, customer: e.target.value})} className="w-full p-2 border-2 border-blue-200 rounded-xl bg-white text-slate-900 font-bold text-xs" />
@@ -152,7 +150,7 @@ export default function Orders() {
                     )}
                   </td>
 
-                  {/* Location */}
+               
                   <td className="px-8 py-6">
                     {editingId === order.id ? (
                       <input value={editForm.location} onChange={e => setEditForm({...editForm, location: e.target.value})} className="w-full p-2 border-2 border-blue-200 rounded-xl bg-white text-slate-900 font-bold text-xs" />
@@ -164,7 +162,6 @@ export default function Orders() {
                     )}
                   </td>
 
-                  {/* Date */}
                   <td className="px-8 py-6">
                     {editingId === order.id ? (
                       <input type="date" value={editForm.date} onChange={e => setEditForm({...editForm, date: e.target.value})} className="p-2 border-2 border-blue-200 rounded-xl bg-white text-slate-900 text-xs font-bold"  style={{ colorScheme: "light" }}/>
@@ -173,7 +170,7 @@ export default function Orders() {
                     )}
                   </td>
 
-                  {/* Status */}
+                 
                   <td className="px-8 py-6">
                     {editingId === order.id ? (
                       <select value={editForm.status} onChange={e => setEditForm({...editForm, status: e.target.value})} className="p-2 border-2 border-blue-200 rounded-xl bg-white text-xs text-slate-900 font-bold">
@@ -186,7 +183,7 @@ export default function Orders() {
                     )}
                   </td>
 
-                  {/* Actions */}
+                 
                   <td className="px-8 py-6 text-right">
                     <div className="flex justify-end gap-2">
                       {editingId === order.id ? (
@@ -212,7 +209,7 @@ export default function Orders() {
         </div>
       </div>
 
-      {/* --- ADD NEW DISPATCH MODAL --- */}
+     
       {isAddModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-lg rounded-[2.5rem] shadow-3xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-200">
@@ -246,7 +243,7 @@ export default function Orders() {
         </div>
       )}
 
-      {/* --- ORDER SLIP POP-UP (Receipt View) --- */}
+  
       {selectedOrder && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4">
           <div className="bg-white w-full max-w-md rounded-[3rem] shadow-4xl overflow-hidden animate-in slide-in-from-bottom-10 duration-300">
@@ -286,7 +283,7 @@ export default function Orders() {
   );
 }
 
-// --- Sub-components ---
+
 
 function StatCard({ title, value, color, icon }) {
   const styles = {

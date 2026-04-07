@@ -1,10 +1,7 @@
 import React from 'react';
 import { Package, Truck, Activity, AlertTriangle, TrendingUp, Clock } from "lucide-react";
 
-/**
- * StatCard Component
- * Internal helper for the status grid
- */
+
 const StatCard = ({ title, value, trend, icon, subtitle }) => (
   <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
     <div className="flex justify-between items-start">
@@ -21,10 +18,7 @@ const StatCard = ({ title, value, trend, icon, subtitle }) => (
   </div>
 );
 
-/**
- * EventItem Component
- * Internal helper for the Redis stream
- */
+
 const EventItem = ({ type, desc, time, color }) => (
   <div className="flex gap-4 items-start">
     <div className={`w-2 h-2 rounded-full mt-2 ${color.replace('text', 'bg')}`}></div>
@@ -40,7 +34,7 @@ const Dashboard = () => {
   return (
     <div className="w-full space-y-8 animate-in fade-in duration-700">
       
-      {/* Real-time Status Grid */}
+    
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard 
           title="Active Shipments" 
@@ -73,7 +67,7 @@ const Dashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Monte Carlo ETA Simulation Module */}
+   
         <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
           <div className="flex justify-between items-start mb-8">
             <div>
@@ -85,7 +79,7 @@ const Dashboard = () => {
             </button>
           </div>
           
-          {/* Bell Curve Visualization */}
+         
           <div className="h-64 w-full bg-slate-50 rounded-2xl flex items-end justify-between px-8 pb-4 relative overflow-hidden">
              <div className="absolute inset-0 flex items-center justify-center opacity-10">
                 <TrendingUp size={120} className="text-blue-600" />
@@ -101,7 +95,6 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Redis Event Stream */}
         <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
           <h3 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
             <Clock size={20} className="text-slate-400" />
@@ -119,5 +112,5 @@ const Dashboard = () => {
   );
 };
 
-// CRITICAL: Ensure this export exists at the bottom
+
 export default Dashboard;

@@ -1,5 +1,4 @@
-package com.logistics.inventory; // 1. MATCH THE FOLDER PATH
-
+package com.logistics.inventory; 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.List;
