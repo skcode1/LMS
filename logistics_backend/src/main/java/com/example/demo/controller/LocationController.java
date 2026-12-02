@@ -1,0 +1,57 @@
+package com.example.demo.controller;
+
+import com.example.demo.dto.LocationDto;
+import com.example.demo.entity.Location;
+import com.example.demo.repository.LocationRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/locations")
+@Tag(name = "Locations", description = "Geocoding location lookup")
+public class LocationController {
+
+    private final LocationRepository locationRepository;
+
+    public LocationController(LocationRepository locationRepository) {
+        this.locationRepository = locationRepository;
+    }
+
+    @GetMapping
+    @Operation(summary = "Look up a location by city (geocoding)")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<LocationDto> findByCity(@RequestParam String city) {
+        Location loc = locationRepository.findByCityIgnoreCase(city)
+                .orElseThrow(() -> new IllegalArgumentException("Location not found: " + city));
+        return ResponseEntity.ok(toDto(loc));
+    }
+
+    @GetMapping("/all")
+    @Operation(summary = "List all known locations")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<LocationDto>> listAll() {
+        List<LocationDto> dtos = locationRepository.findAll().stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
+    }
+
+    private LocationDto toDto(Location loc) {
+        LocationDto dto = new LocationDto();
+        dto.setCity(loc.getCity());
+        dto.setState(loc.getState());
+        dto.setLatitude(loc.getLatitude());
+        dto.setLongitude(loc.getLongitude());
+        dto.setCountry(loc.getCountry());
+        return dto;
+    }
+}

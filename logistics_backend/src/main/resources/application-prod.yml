@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/logistics}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: never
+    prometheus:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.example.demo: INFO
+
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration: ${JWT_EXPIRATION_MS:86400000}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+osrm:
+  base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+  connect-timeout: ${OSRM_CONNECT_TIMEOUT_MS:3000}
+  read-timeout: ${OSRM_READ_TIMEOUT_MS:10000}
+
+logistics:
+  default-average-speed-kmh: ${LOGISTICS_DEFAULT_AVERAGE_SPEED_KMH:60}

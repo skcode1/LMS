@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Package, Truck, Activity, AlertTriangle, TrendingUp, Clock } from "lucide-react";
-
+import { api } from '../api/client';
 
 const StatCard = ({ title, value, trend, icon, subtitle }) => (
   <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
@@ -18,7 +18,6 @@ const StatCard = ({ title, value, trend, icon, subtitle }) => (
   </div>
 );
 
-
 const EventItem = ({ type, desc, time, color }) => (
   <div className="flex gap-4 items-start">
     <div className={`w-2 h-2 rounded-full mt-2 ${color.replace('text', 'bg')}`}></div>
@@ -30,87 +29,137 @@ const EventItem = ({ type, desc, time, color }) => (
   </div>
 );
 
+const EtaChart = ({ result }) => {
+  if (!result) return null;
+  const bars = [
+    { label: 'p50 (Median)', value: result.p50Hours, color: 'bg-green-500' },
+    { label: 'p85', value: result.p85Hours, color: 'bg-amber-500' },
+    { label: 'p95 (SLA Window)', value: result.p95Hours, color: 'bg-red-500' },
+  ];
+  const max = Math.max(result.p50Hours, result.p85Hours, result.p95Hours);
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+      <h3 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+        <TrendingUp size={20} className="text-blue-600" />
+        Monte Carlo ETA Simulation
+      </h3>
+      <div className="h-64 w-full bg-slate-50 rounded-2xl flex items-end justify-between px-8 pb-4 relative overflow-hidden">
+        {bars.map((b, i) => (
+          <div key={i} className="w-24 flex flex-col items-center">
+            <div className={`w-full rounded-t-lg border-t-2 ${b.color}`} style={{ height: `${max > 0 ? (b.value / max) * 100 : 0}%` }}></div>
+            <span className="text-[10px] font-bold text-slate-500 mt-2">{b.value.toFixed(1)}h</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
+        {bars.map(b => <span key={b.label}>{b.label}</span>)}
+      </div>
+      <div className="mt-4 p-4 bg-blue-50 rounded-2xl border border-blue-100">
+        <p className="text-xs text-blue-800 font-bold uppercase tracking-wider">Base ETA</p>
+        <p className="text-sm font-black text-blue-900">{result.baseTimeHours.toFixed(2)} hours</p>
+        <p className="text-[10px] text-blue-600 mt-1">Simulations: {result.simulations} | Seed: {result.seed}</p>
+      </div>
+    </div>
+  );
+};
+
 const Dashboard = () => {
+  const [kpis, setKpis] = useState({});
+  const [events, setEvents] = useState([]);
+  const [etaResult, setEtaResult] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [k, e] = await Promise.all([
+          api.get('/api/dashboard/kpis'),
+          api.get('/api/dashboard/events')
+        ]);
+        setKpis(k || {});
+        setEvents(e || []);
+      } catch (err) {
+        console.error('Failed to load dashboard', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+
+    // Run a sample Monte Carlo simulation for the dashboard chart
+    try {
+      api.post('/api/eta/simulate', { distanceKm: 1500, averageSpeedKmh: 60, simulations: 10000, seed: 42 })
+        .then(setEtaResult);
+    } catch (err) { console.error(err); }
+  }, []);
+
+  if (loading) return <div className="p-20 text-center font-black text-slate-400">LOADING DASHBOARD...</div>;
+
   return (
     <div className="w-full space-y-8 animate-in fade-in duration-700">
-      
-    
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard 
-          title="Active Shipments" 
-          value="1,284" 
-          trend="+12%" 
-          icon={<Truck className="text-blue-500" />} 
-          subtitle="Telemetry live from 8 nodes" 
+        <StatCard
+          title="Active Shipments"
+          value={kpis.activeShipments ?? '--'}
+          trend={kpis.activeShipments > 50 ? 'High' : 'Optimal'}
+          icon={<Truck className="text-blue-500" />}
+          subtitle="Telemetry live from fleet"
         />
-        <StatCard 
-          title="Inventory Levels" 
-          value="85.2k" 
-          trend="Stable" 
-          icon={<Package className="text-indigo-500" />} 
-          subtitle="MySQL Transactional sync: OK" 
+        <StatCard
+          title="Inventory Levels"
+          value={kpis.totalInventorySkus ?? '--'}
+          trend="Stable"
+          icon={<Package className="text-indigo-500" />}
+          subtitle="MySQL Transactional sync: OK"
         />
-        <StatCard 
-          title="Redis Stream Lag" 
-          value="12ms" 
-          trend="Optimal" 
-          icon={<Activity className="text-green-500" />} 
-          subtitle="99.9% Service Availability" 
+        <StatCard
+          title="Delivered Orders"
+          value={kpis.deliveredOrders ?? '--'}
+          trend={kpis.deliveredOrders > 0 ? 'Optimal' : 'High'}
+          icon={<Activity className="text-green-500" />}
+          subtitle="Order fulfillment rate"
         />
-        <StatCard 
-          title="SLA Risk" 
-          value="3" 
-          trend="High" 
-          icon={<AlertTriangle className="text-red-500" />} 
-          subtitle="Potential ETA breaches" 
+        <StatCard
+          title="SLA Risk"
+          value={kpis.slaRiskShipments ?? '--'}
+          trend={kpis.slaRiskShipments > 0 ? 'High' : 'Optimal'}
+          icon={<AlertTriangle className="text-red-500" />}
+          subtitle="Potential ETA breaches"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-   
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-          <div className="flex justify-between items-start mb-8">
-            <div>
-              <h3 className="text-xl font-bold text-slate-900">Shipment Service: Monte Carlo ETA Analysis</h3>
-              <p className="text-slate-500 text-sm">Probabilistic distribution vs. Single-point estimates</p> 
-            </div>
-            <button className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors">
-              Run New Simulation
-            </button>
-          </div>
-          
-         
-          <div className="h-64 w-full bg-slate-50 rounded-2xl flex items-end justify-between px-8 pb-4 relative overflow-hidden">
-             <div className="absolute inset-0 flex items-center justify-center opacity-10">
-                <TrendingUp size={120} className="text-blue-600" />
-             </div>
-             {[40, 60, 85, 100, 90, 70, 45].map((h, i) => (
-               <div key={i} className="w-12 bg-blue-500/20 rounded-t-lg border-t-2 border-blue-500" style={{ height: `${h}%` }}></div>
-             ))}
-          </div>
-          <div className="mt-6 flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
-            <span>Early Arrival</span>
-            <span>Median Arrival (94.2% Confidence)</span>
-            <span>SLA Breach Window</span> 
-          </div>
+        <div className="lg:col-span-2">
+          <EtaChart result={etaResult} />
         </div>
-
         <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
           <h3 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
             <Clock size={20} className="text-slate-400" />
             Live Event Stream
           </h3>
           <div className="space-y-6">
-            <EventItem type="INVENTORY_UPDATE" desc="SKU-8829 Stock Updated" time="Just now" color="text-blue-500" /> 
-            <EventItem type="TELEMETRY_RECV" desc="Truck-42 GPS updated" time="2 min ago" color="text-green-500" /> 
-            <EventItem type="ETA_RECALC" desc="Route variance (+15m)" time="5 min ago" color="text-amber-500" /> 
-            <EventItem type="AUTH_SESSION" desc="Admin session started" time="12 min ago" color="text-slate-500" /> 
+            {events.length > 0 ? (
+              events.map((e, i) => {
+                const colorMap = {
+                  TELEMETRY_RECV: 'text-green-500',
+                  ETA_RECALC: 'text-amber-500',
+                  AUTH_SESSION: 'text-slate-500',
+                  INVENTORY_UPDATE: 'text-blue-500',
+                  ROUTE_VARIANCE: 'text-purple-500',
+                  SLA_BREACH: 'text-red-500'
+                };
+                return (
+                  <EventItem key={i} type={e.type || 'EVENT'} desc={e.description || '-'} time={e.timestamp ? new Date(e.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'now'} color={colorMap[e.type] || 'text-slate-500'} />
+                );
+              })
+            ) : (
+              <EventItem type="SYSTEM" desc="No recent telemetry events" time="--" color="text-slate-500" />
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 };
-
 
 export default Dashboard;

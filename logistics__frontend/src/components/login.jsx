@@ -1,35 +1,47 @@
 import React, { useState } from 'react';
 import { KeyRound, ShieldCheck, ArrowRight } from "lucide-react";
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../api/client';
 
-export default function Login({ onLogin }) {
+export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('CUSTOMER');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const roles = [
+    { value: 'CUSTOMER', label: 'Customer' },
+    { value: 'OPERATOR', label: 'Operator' },
+    { value: 'ADMIN', label: 'Admin' },
+  ];
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    
-   
-    const validEmail = "ad@sk";
-    const validPassword = "1234";
-
-    if (email === validEmail && password === validPassword) {
-      setError('');
-      onLogin(); 
-    } else {
-      setError('Invalid Credentials. Access Denied.');
+    setError('');
+    setLoading(true);
+    try {
+      const res = await api.post('/api/auth/login', { email, password, role });
+      login(email, res.role || role, res.token, res.expiresInMs || 86400000);
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Invalid credentials. Access denied.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 font-sans p-4 selection:bg-blue-100">
       <div className="relative bg-white p-8 rounded-[2.5rem] shadow-2xl border border-slate-200 w-full max-w-[400px]">
-        
         <div className="flex flex-col items-center mb-8">
           <div className="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center text-white mb-4 shadow-lg shadow-slate-200">
             <KeyRound size={28} />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">GAND DOU</h2>
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">VIREX LOGI</h2>
           <p className="text-slate-500 text-sm font-medium">Logistics Control Service</p>
         </div>
 
@@ -42,13 +54,13 @@ export default function Login({ onLogin }) {
 
           <div className="space-y-1.5">
             <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-1">
-              Access ID
+              Email
             </label>
             <input
-              type="text" 
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. ad@sk"
+              placeholder="e.g. admin@virex.com"
               className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 outline-none text-slate-900 caret-blue-600 placeholder:text-slate-300 font-bold transition-all"
               required
             />
@@ -68,11 +80,27 @@ export default function Login({ onLogin }) {
             />
           </div>
 
-          <button 
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-1">
+              Role
+            </label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 outline-none text-slate-900 font-bold transition-all"
+            >
+              {roles.map(r => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <button
             type="submit"
-            className="w-full bg-slate-900 text-white p-4 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-[0.98] shadow-xl shadow-slate-200 mt-2"
+            disabled={loading}
+            className="w-full bg-slate-900 text-white p-4 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-[0.98] shadow-xl shadow-slate-200 mt-2 disabled:opacity-60"
           >
-            <span>Authorize Access</span>
+            {loading ? 'Authorizing...' : 'Authorize Access'}
             <ArrowRight size={18} />
           </button>
         </form>
@@ -81,7 +109,7 @@ export default function Login({ onLogin }) {
           <div className="flex items-center gap-1.5 bg-green-50 px-3 py-1 rounded-full border border-green-100">
             <ShieldCheck size={14} className="text-green-500" />
             <span className="text-[9px] font-bold text-green-600 uppercase tracking-tight">
-              Redis-Backed Session Active
+              JWT Session Active
             </span>
           </div>
         </div>

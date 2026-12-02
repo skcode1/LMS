@@ -1,0 +1,65 @@
+package com.example.demo.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+public class ShipmentDto {
+
+    private Long id;
+
+    @NotBlank
+    private String shipmentCode;
+
+    @NotBlank
+    private String origin;
+
+    @NotBlank
+    private String destination;
+
+    private String status;
+
+    @NotNull
+    @Positive
+    private Integer progress;
+
+    private Double sourceLat;
+
+    private Double sourceLng;
+
+    private Double destLat;
+
+    private Double destLng;
+
+    private String vehicleCode;
+
+    private String driverName;
+
+    public ShipmentDto() {
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getShipmentCode() { return shipmentCode; }
+    public void setShipmentCode(String shipmentCode) { this.shipmentCode = shipmentCode; }
+    public String getOrigin() { return origin; }
+    public void setOrigin(String origin) { this.origin = origin; }
+    public String getDestination() { return destination; }
+    public void setDestination(String destination) { this.destination = destination; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public Integer getProgress() { return progress; }
+    public void setProgress(Integer progress) { this.progress = progress; }
+    public Double getSourceLat() { return sourceLat; }
+    public void setSourceLat(Double sourceLat) { this.sourceLat = sourceLat; }
+    public Double getSourceLng() { return sourceLng; }
+    public void setSourceLng(Double sourceLng) { this.sourceLng = sourceLng; }
+    public Double getDestLat() { return destLat; }
+    public void setDestLat(Double destLat) { this.destLat = destLat; }
+    public Double getDestLng() { return destLng; }
+    public void setDestLng(Double destLng) { this.destLng = destLng; }
+    public String getVehicleCode() { return vehicleCode; }
+    public void setVehicleCode(String vehicleCode) { this.vehicleCode = vehicleCode; }
+    public String getDriverName() { return driverName; }
+    public void setDriverName(String driverName) { this.driverName = driverName; }
+}
