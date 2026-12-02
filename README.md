@@ -6,7 +6,7 @@ A full-stack, enterprise-grade Logistics Control and Operations Management Syste
 
 ## 📌 Executive Summary
 
-**VIREX LOGI** provides real-time operational visibility across supply chain networks. The system features:
+The system provides real-time operational visibility across supply chain networks. The system features:
 - **Telemetry & SLA Monitoring**: Live tracking of active nodes, Redis stream performance, and SLA risk flags
 - **Monte Carlo ETA Simulations**: Probabilistic ETA distribution models comparing single-point estimates against statistical confidence intervals
 - **Geospatial Vehicle Tracking**: Leaflet-powered maps integrated with Open Source Routing Machine (OSRM) for dynamic route generation and live driver tracking
