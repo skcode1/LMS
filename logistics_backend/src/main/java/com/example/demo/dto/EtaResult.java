@@ -1,10 +1,11 @@
 package com.example.demo.dto;
 
 import java.time.Instant;
-import java.util.List;
 
 public class EtaResult {
 
+    private Long shipmentId;
+    private String shipmentCode;
     private Double distanceKm;
     private Double averageSpeedKmh;
     private Double baseTimeHours;
@@ -16,10 +17,17 @@ public class EtaResult {
     private Instant p95Eta;
     private Integer simulations;
     private Long seed;
+    private String routingSource;
+    private boolean fallback;
+    private String warning;
 
     public EtaResult() {
     }
 
+    public Long getShipmentId() { return shipmentId; }
+    public void setShipmentId(Long shipmentId) { this.shipmentId = shipmentId; }
+    public String getShipmentCode() { return shipmentCode; }
+    public void setShipmentCode(String shipmentCode) { this.shipmentCode = shipmentCode; }
     public Double getDistanceKm() { return distanceKm; }
     public void setDistanceKm(Double distanceKm) { this.distanceKm = distanceKm; }
     public Double getAverageSpeedKmh() { return averageSpeedKmh; }
@@ -42,4 +50,10 @@ public class EtaResult {
     public void setSimulations(Integer simulations) { this.simulations = simulations; }
     public Long getSeed() { return seed; }
     public void setSeed(Long seed) { this.seed = seed; }
+    public String getRoutingSource() { return routingSource; }
+    public void setRoutingSource(String routingSource) { this.routingSource = routingSource; }
+    public boolean isFallback() { return fallback; }
+    public void setFallback(boolean fallback) { this.fallback = fallback; }
+    public String getWarning() { return warning; }
+    public void setWarning(String warning) { this.warning = warning; }
 }

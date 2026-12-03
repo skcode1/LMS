@@ -86,6 +86,12 @@ app:
     admin-password: ${SEED_ADMIN_PASSWORD:admin123}
     operator-email: ${SEED_OPERATOR_EMAIL:operator@virex.com}
     operator-password: ${SEED_OPERATOR_PASSWORD:operator123}
+  simulation:
+    default-iterations: ${SIMULATION_DEFAULT_ITERATIONS:3000}
+    max-iterations: ${SIMULATION_MAX_ITERATIONS:50000}
+    default-speed-kmh: ${SIMULATION_DEFAULT_SPEED_KMH:55.0}
+    default-variability-coefficient: ${SIMULATION_DEFAULT_CV:0.2}
+    deterministic-seed: ${SIMULATION_DETERMINISTIC_SEED:}
 
 osrm:
   base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}

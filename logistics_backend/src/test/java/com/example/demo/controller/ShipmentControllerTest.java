@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentCreateRequest;
@@ -14,6 +15,7 @@ import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.UserDetailsServiceImpl;
 import com.example.demo.entity.User;
+import com.example.demo.service.MonteCarloEtaService;
 import com.example.demo.service.ShipmentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,7 @@ class ShipmentControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @MockBean private ShipmentService shipmentService;
+    @MockBean private MonteCarloEtaService monteCarloEtaService;
     @MockBean private JwtUtil jwtUtil;
     @MockBean private UserDetailsServiceImpl userDetailsService;
     @MockBean private UserRepository userRepository;
@@ -131,5 +134,29 @@ class ShipmentControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getShipmentEta_returnsSimulatedResult() throws Exception {
+        asUser("CUSTOMER", "token-user");
+        EtaResult result = new EtaResult();
+        result.setShipmentId(1L);
+        result.setShipmentCode("SHP-001");
+        result.setDistanceKm(350.0);
+        result.setAverageSpeedKmh(55.0);
+        result.setBaseTimeHours(6.36);
+        result.setP50Hours(6.36);
+        result.setP85Hours(7.6);
+        result.setP95Hours(8.4);
+        result.setSimulations(3000);
+        result.setRoutingSource("OSRM");
+        when(monteCarloEtaService.simulateForShipment(1L, null, null)).thenReturn(result);
+
+        mockMvc.perform(get("/api/shipments/1/eta")
+                .header("Authorization", "Bearer token-user"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.shipmentCode").value("SHP-001"))
+            .andExpect(jsonPath("$.simulations").value(3000))
+            .andExpect(jsonPath("$.routingSource").value("OSRM"));
     }
 }

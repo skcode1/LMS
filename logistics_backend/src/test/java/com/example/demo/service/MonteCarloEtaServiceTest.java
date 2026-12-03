@@ -1,9 +1,19 @@
 package com.example.demo.service;
 
+import com.example.demo.config.SimulationProperties;
 import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.EtaSimulationRequest;
+import com.example.demo.entity.Location;
+import com.example.demo.entity.Shipment;
+import com.example.demo.repository.LocationRepository;
+import com.example.demo.repository.ShipmentRepository;
+import com.example.demo.routing.OsrmClient;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class MonteCarloEtaServiceTest {
 
@@ -61,13 +71,76 @@ class MonteCarloEtaServiceTest {
     }
 
     @Test
-    void simulate_defaults() {
+    void simulate_defaultsUseConfiguredIterationsAndRandomSeed() {
         EtaSimulationRequest req = new EtaSimulationRequest();
-        req.setDistanceKm(120.0);
-        req.setAverageSpeedKmh(60.0);
+        req.setDistanceKm(110.0);
         EtaResult r = service.simulate(req);
+
+        assertEquals(3000, r.getSimulations());
+        assertEquals(55.0, r.getAverageSpeedKmh());
         assertEquals(2.0, r.getBaseTimeHours(), 0.001);
         assertNotNull(r.getSeed());
-        assertTrue(r.getSimulations() > 0);
+        assertEquals("REQUEST_OVERRIDE", r.getRoutingSource());
+    }
+
+    @Test
+    void simulateForShipment_derivesDistanceProgressAndSpeedFromRouteAndLocations() {
+        SimulationProperties props = new SimulationProperties();
+        props.setDefaultIterations(2500);
+
+        ShipmentRepository shipmentRepo = mock(ShipmentRepository.class);
+        LocationRepository locationRepo = mock(LocationRepository.class);
+        OsrmClient osrmClient = mock(OsrmClient.class);
+
+        Shipment shipment = new Shipment("SHP-LIVE-9", "Chennai", "Bengaluru");
+        shipment.setId(9L);
+        shipment.setProgress(25);
+        when(shipmentRepo.findById(9L)).thenReturn(Optional.of(shipment));
+
+        Location chennai = new Location();
+        chennai.setCity("Chennai");
+        chennai.setLatitude(13.0827);
+        chennai.setLongitude(80.2707);
+        Location bengaluru = new Location();
+        bengaluru.setCity("Bengaluru");
+        bengaluru.setLatitude(12.9716);
+        bengaluru.setLongitude(77.5946);
+        when(locationRepo.findByCityIgnoreCase("Chennai")).thenReturn(Optional.of(chennai));
+        when(locationRepo.findByCityIgnoreCase("Bengaluru")).thenReturn(Optional.of(bengaluru));
+
+        // Route is 350 km in 300 min -> implied speed 70.0 km/h; remaining at 25% progress = 262.5 km
+        when(osrmClient.getRoute(80.2707, 13.0827, 77.5946, 12.9716))
+                .thenReturn(new OsrmClient.RouteResponse(
+                        List.of(new double[]{80.2707, 13.0827}, new double[]{77.5946, 12.9716}),
+                        350.0,
+                        300.0,
+                        false,
+                        "OSRM",
+                        null));
+
+        MonteCarloEtaService shipmentEtaService =
+                new MonteCarloEtaService(props, shipmentRepo, locationRepo, osrmClient);
+
+        EtaResult res = shipmentEtaService.simulateForShipment(9L, null, null);
+
+        assertEquals(9L, res.getShipmentId());
+        assertEquals("SHP-LIVE-9", res.getShipmentCode());
+        assertEquals(262.5, res.getDistanceKm(), 0.01);
+        assertEquals(70.0, res.getAverageSpeedKmh(), 0.01);
+        assertEquals(2500, res.getSimulations());
+        assertEquals("OSRM", res.getRoutingSource());
+        assertFalse(res.isFallback());
+        assertEquals(262.5 / 70.0, res.getBaseTimeHours(), 0.001);
+    }
+
+    @Test
+    void simulate_rejectsMissingDistanceWithoutShipmentIdAndExcessiveIterations() {
+        EtaSimulationRequest missingDistance = new EtaSimulationRequest();
+        assertThrows(IllegalArgumentException.class, () -> service.simulate(missingDistance));
+
+        EtaSimulationRequest tooMany = new EtaSimulationRequest();
+        tooMany.setDistanceKm(100.0);
+        tooMany.setSimulations(50001);
+        assertThrows(IllegalArgumentException.class, () -> service.simulate(tooMany));
     }
 }

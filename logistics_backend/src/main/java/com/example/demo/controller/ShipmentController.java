@@ -1,8 +1,10 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentCreateRequest;
+import com.example.demo.service.MonteCarloEtaService;
 import com.example.demo.service.ShipmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,9 +21,11 @@ import org.springframework.web.bind.annotation.*;
 public class ShipmentController {
 
     private final ShipmentService shipmentService;
+    private final MonteCarloEtaService etaService;
 
-    public ShipmentController(ShipmentService shipmentService) {
+    public ShipmentController(ShipmentService shipmentService, MonteCarloEtaService etaService) {
         this.shipmentService = shipmentService;
+        this.etaService = etaService;
     }
 
     @GetMapping
@@ -50,6 +54,15 @@ public class ShipmentController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ShipmentDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(shipmentService.findById(id));
+    }
+
+    @GetMapping("/{id}/eta")
+    @Operation(summary = "Run Monte Carlo ETA simulation for a shipment")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<EtaResult> getShipmentEta(@PathVariable Long id,
+                                                    @RequestParam(required = false) Integer simulations,
+                                                    @RequestParam(required = false) Long seed) {
+        return ResponseEntity.ok(etaService.simulateForShipment(id, simulations, seed));
     }
 
     @PostMapping

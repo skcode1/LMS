@@ -1,31 +1,33 @@
 package com.example.demo.dto;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 public class EtaSimulationRequest {
 
-    @NotNull
+    @Positive
+    private Long shipmentId;
+
     @Positive
     private Double distanceKm;
 
-    @NotNull
     @Positive
     private Double averageSpeedKmh;
 
     @PositiveOrZero
-    private Double variabilityCoefficient = 0.2;
+    private Double variabilityCoefficient;
 
-    @Positive
-    private Integer simulations = 10000;
+    @Min(1)
+    private Integer simulations;
 
     private Long seed;
 
     public EtaSimulationRequest() {
     }
 
+    public Long getShipmentId() { return shipmentId; }
+    public void setShipmentId(Long shipmentId) { this.shipmentId = shipmentId; }
     public Double getDistanceKm() { return distanceKm; }
     public void setDistanceKm(Double distanceKm) { this.distanceKm = distanceKm; }
     public Double getAverageSpeedKmh() { return averageSpeedKmh; }
