@@ -81,6 +81,11 @@ app:
     sock-js-disconnect-delay-ms: ${WS_SOCKJS_DISCONNECT_DELAY_MS:5000}
     sock-js-stream-bytes-limit: ${WS_SOCKJS_STREAM_BYTES_LIMIT:131072}
     sock-js-http-message-cache-size: ${WS_SOCKJS_HTTP_MESSAGE_CACHE_SIZE:100}
+  seed:
+    admin-email: ${SEED_ADMIN_EMAIL:admin@virex.com}
+    admin-password: ${SEED_ADMIN_PASSWORD:admin123}
+    operator-email: ${SEED_OPERATOR_EMAIL:operator@virex.com}
+    operator-password: ${SEED_OPERATOR_PASSWORD:operator123}
 
 osrm:
   base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}

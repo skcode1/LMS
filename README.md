@@ -58,15 +58,49 @@ The system provides real-time operational visibility across supply chain network
 ## 💻 Getting Started
 
 ### Prerequisites
-- **Node.js**: `v18.0.0` or higher
-- **Java Development Kit (JDK)**: `17` or higher
-- **Maven**: `3.8+`
+- **Node.js**: `v20.0.0` or higher
+- **Java Development Kit (JDK)**: `21`
+- **Maven**: `3.9+` (or use included `./mvnw`)
+- **Docker & Docker Compose**: For containerized MySQL, Redis, backend, and frontend
 
 ---
 
-### Backend Installation & Setup
+### Active Architecture vs. Legacy Modules
+- **Active Backend**: `logistics_backend/` is the active Spring Boot 3.2.5 monolithic backend wired into `docker-compose.yml`.
+- **Active Frontend**: `logistics__frontend/` is the React + Vite frontend.
+- **Legacy / Archived Modules**: `logistics_backend/logistics_microservices/` (`inventory` and `shipment`) are legacy/archived standalone modules not used by `docker-compose.yml` or the frontend.
 
-1. **Clone the repository:**
+---
+
+### Running Locally (Dev Mode)
+1. **Start Redis (for Streams + WebSocket Pub/Sub):**
    ```bash
-   git clone [https://github.com/skcode1/LMS_by_Mikko.git](https://github.com/skcode1/LMS_by_Mikko.git)
-   cd LMS_by_Mikko
+   docker run -d --name lms_redis -p 6379:6379 redis:7-alpine
+   ```
+2. **Start the Backend (`dev` profile with H2):**
+   ```bash
+   cd logistics_backend
+   cp .env.example .env
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+3. **Start the Frontend:**
+   ```bash
+   cd logistics__frontend
+   cp .env.example .env
+   npm install
+   npm run dev
+   ```
+
+### Running Full Stack (Docker Compose + MySQL `prod` Profile)
+```bash
+docker compose up --build
+```
+- **Frontend**: `http://localhost:5173`
+- **Backend API & STOMP WebSocket**: `http://localhost:8080`
+
+### Default Seeded Accounts
+On an empty database, `DataSeeder` automatically creates:
+- **Admin**: `admin@virex.com` / `admin123` (configurable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`)
+- **Operator**: `operator@virex.com` / `operator123` (configurable via `SEED_OPERATOR_EMAIL` / `SEED_OPERATOR_PASSWORD`)
+
+New accounts can also be created directly from the UI via **Create Account** (`POST /api/auth/register`).

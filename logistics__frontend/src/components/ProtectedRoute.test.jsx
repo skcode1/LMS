@@ -41,6 +41,20 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByTestId('protected')).toBeNull();
   });
 
+  it('renders Outlet when used as a layout route wrapper', () => {
+    (useAuth).mockReturnValue({ user: { email: 'a@b.com', role: 'ADMIN' }, loading: false });
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute />}>
+            <Route path="/dashboard" element={<TestComponent />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('protected')).toBeInTheDocument();
+  });
+
   it('renders null while loading', () => {
     (useAuth).mockReturnValue({ user: null, loading: true });
     render(

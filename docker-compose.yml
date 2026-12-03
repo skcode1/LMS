@@ -44,7 +44,8 @@ services:
       redis:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-logistics}
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-logistics}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USERNAME: ${DB_USERNAME:-logistics}
       DB_PASSWORD: ${DB_PASSWORD:-logistics}
       REDIS_HOST: redis

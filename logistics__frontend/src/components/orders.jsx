@@ -92,12 +92,17 @@ export default function Orders() {
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
+      const dispatchDateIso = newOrder.dispatchDate
+        ? (newOrder.dispatchDate.includes('T')
+            ? new Date(newOrder.dispatchDate).toISOString()
+            : new Date(`${newOrder.dispatchDate}T00:00:00Z`).toISOString())
+        : new Date().toISOString();
       await api.post('/api/orders', {
         orderReference: newOrder.orderReference,
         customer: newOrder.customer,
         location: newOrder.location,
         status: newOrder.status,
-        dispatchDate: newOrder.dispatchDate,
+        dispatchDate: dispatchDateIso,
       });
       setIsAddModalOpen(false);
       setNewOrder({ orderReference: "", customer: "", location: "", status: "PENDING", dispatchDate: new Date().toISOString().split('T')[0] });
@@ -107,7 +112,11 @@ export default function Orders() {
 
   const startEdit = (order) => {
     setEditingId(order.id);
-    setEditForm({ ...order, status: order.status });
+    setEditForm({
+      ...order,
+      status: order.status,
+      dispatchDate: order.dispatchDate ? String(order.dispatchDate).slice(0, 10) : '',
+    });
   };
 
   const saveEdit = async () => {

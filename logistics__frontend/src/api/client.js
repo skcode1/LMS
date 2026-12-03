@@ -100,8 +100,39 @@ export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
   return pendingRefreshPromise;
 }
 
+function buildUrl(path, params) {
+  const base = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+  if (!params || typeof params !== 'object') {
+    return base;
+  }
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      search.append(key, String(value));
+    }
+  });
+  const query = search.toString();
+  if (!query) {
+    return base;
+  }
+  return `${base}${base.includes('?') ? '&' : '?'}${query}`;
+}
+
+function splitOptions(optionsOrHeaders) {
+  if (!optionsOrHeaders || typeof optionsOrHeaders !== 'object') {
+    return { headers: undefined, params: undefined };
+  }
+  if ('params' in optionsOrHeaders || 'headers' in optionsOrHeaders) {
+    return {
+      headers: optionsOrHeaders.headers,
+      params: optionsOrHeaders.params,
+    };
+  }
+  return { headers: optionsOrHeaders, params: undefined };
+}
+
 async function request(path, options = {}) {
-  const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
+  const url = buildUrl(path, options.params);
   const headers = { ...options.headers };
   const token = getToken();
   if (token) {
@@ -110,7 +141,8 @@ async function request(path, options = {}) {
   if (options.body && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(url, { ...options, headers });
+  const { params: _params, ...fetchOptions } = options;
+  const res = await fetch(url, { ...fetchOptions, headers });
   if (res.status === 401) {
     clearToken();
     window.location.href = '/';
@@ -131,9 +163,39 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  get: (path, headers) => request(path, { method: 'GET', headers }),
-  post: (path, body, headers) => request(path, { method: 'POST', body: JSON.stringify(body), headers }),
-  put: (path, body, headers) => request(path, { method: 'PUT', body: JSON.stringify(body), headers }),
-  patch: (path, body, headers) => request(path, { method: 'PATCH', body: JSON.stringify(body), headers }),
-  del: (path, headers) => request(path, { method: 'DELETE', headers }),
+  get: (path, optionsOrHeaders) => {
+    const { headers, params } = splitOptions(optionsOrHeaders);
+    return request(path, { method: 'GET', headers, params });
+  },
+  post: (path, body, optionsOrHeaders) => {
+    const { headers, params } = splitOptions(optionsOrHeaders);
+    return request(path, {
+      method: 'POST',
+      body: body != null ? JSON.stringify(body) : undefined,
+      headers,
+      params,
+    });
+  },
+  put: (path, body, optionsOrHeaders) => {
+    const { headers, params } = splitOptions(optionsOrHeaders);
+    return request(path, {
+      method: 'PUT',
+      body: body != null ? JSON.stringify(body) : undefined,
+      headers,
+      params,
+    });
+  },
+  patch: (path, body, optionsOrHeaders) => {
+    const { headers, params } = splitOptions(optionsOrHeaders);
+    return request(path, {
+      method: 'PATCH',
+      body: body != null ? JSON.stringify(body) : undefined,
+      headers,
+      params,
+    });
+  },
+  del: (path, optionsOrHeaders) => {
+    const { headers, params } = splitOptions(optionsOrHeaders);
+    return request(path, { method: 'DELETE', headers, params });
+  },
 };

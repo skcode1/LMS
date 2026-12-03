@@ -67,4 +67,25 @@ describe('Login', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.getByText(/invalid credentials/i)).toBeInTheDocument();
   });
+
+  it('calls register API when toggled to Create Account mode', async () => {
+    api.post.mockResolvedValue({ token: 'reg-token', role: 'OPERATOR' });
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /need an account\? create account/i }));
+
+    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+      target: { value: 'op@virex.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/••••/), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.post).toHaveBeenCalledWith('/api/auth/register', {
+      email: 'op@virex.com',
+      password: 'secret123',
+      role: 'CUSTOMER',
+    });
+  });
 });

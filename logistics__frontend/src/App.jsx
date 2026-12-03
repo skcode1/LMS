@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import 'leaflet-routing-machine/dist/leaflet-routing-machine.css';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Login from './components/login';
@@ -9,14 +8,14 @@ import Inventory from './components/inventory';
 import Shipments from './components/shipment';
 import Orders from './components/orders';
 
-function requireAuth(children) {
+function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Login />;
   return children;
 }
 
-function requireGuest(children) {
+function RequireGuest({ children }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (user) return <Navigate to="/" replace />;
@@ -29,8 +28,8 @@ export default function App() {
       <BrowserRouter>
         <Navbar />
         <Routes>
-          <Route path="/" element={requireAuth(<Dashboard />)} />
-          <Route path="login" element={requireGuest(<Login />} />
+          <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
           <Route element={<ProtectedRoute />}>
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="inventory" element={<Inventory />} />
