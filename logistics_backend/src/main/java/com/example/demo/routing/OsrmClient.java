@@ -2,36 +2,54 @@ package com.example.demo.routing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 
+@Slf4j
 @Component
 public class OsrmClient {
+
+    private static final double EARTH_RADIUS_KM = 6371.0;
+    private static final String SOURCE_OSRM = "OSRM";
+    private static final String SOURCE_FALLBACK = "HAVERSINE_FALLBACK";
 
     private final OsrmProperties properties;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
+    @Autowired
     public OsrmClient(OsrmProperties properties,
-                      @Autowired(required = false) RestTemplateBuilder restTemplateBuilder,
+                      @Nullable RestTemplateBuilder restTemplateBuilder,
                       ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
         if (restTemplateBuilder != null) {
             this.restTemplate = restTemplateBuilder
-                    .setConnectTimeout(java.time.Duration.ofMillis(properties.getConnectTimeoutMs()))
-                    .setReadTimeout(java.time.Duration.ofMillis(properties.getReadTimeoutMs()))
+                    .setConnectTimeout(Duration.ofMillis(properties.getConnectTimeoutMs()))
+                    .setReadTimeout(Duration.ofMillis(properties.getReadTimeoutMs()))
                     .build();
         } else {
             this.restTemplate = new RestTemplate();
         }
+    }
+
+    OsrmClient(OsrmProperties properties, RestTemplate restTemplate, ObjectMapper objectMapper) {
+        this.properties = properties;
+        this.restTemplate = restTemplate;
+        this.objectMapper = objectMapper;
     }
 
     @CircuitBreaker(name = "osrm", fallbackMethod = "getRouteFallback")
@@ -44,7 +62,7 @@ public class OsrmClient {
                 .buildAndExpand(sourceLng, sourceLat, destLng, destLat)
                 .toUriString();
 
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = executeWithRetries(url);
         if (response.getStatusCode().isError() || response.getBody() == null) {
             throw new RoutingException("OSRM request failed: " + response.getStatusCode());
         }
@@ -66,22 +84,146 @@ public class OsrmClient {
             coordinates.add(new double[]{coord.get(0).asDouble(), coord.get(1).asDouble()});
         }
 
-        double distanceMeters = route.path("distance").asDouble();
-        double durationSeconds = route.path("duration").asDouble();
+        double distanceKm = roundTwoDecimals(route.path("distance").asDouble() / 1000.0);
+        double durationMinutes = roundTwoDecimals(route.path("duration").asDouble() / 60.0);
 
-        return new RouteResponse(coordinates, distanceMeters / 1000.0, durationSeconds / 60.0);
+        return new RouteResponse(coordinates, distanceKm, durationMinutes, false, SOURCE_OSRM, null);
+    }
+
+    private ResponseEntity<String> executeWithRetries(String url) {
+        int maxAttempts = Math.max(1, properties.getRetry().getMaxAttempts());
+        long backoffMs = Math.max(0L, properties.getRetry().getBackoffMs());
+
+        RuntimeException lastException = null;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                return restTemplate.getForEntity(url, String.class);
+            } catch (HttpClientErrorException ex) {
+                throw new RoutingException("OSRM client error: " + ex.getStatusCode());
+            } catch (ResourceAccessException | HttpServerErrorException ex) {
+                lastException = ex;
+                if (attempt < maxAttempts) {
+                    log.debug("OSRM request attempt {}/{} failed ({}); retrying in {}ms",
+                            attempt, maxAttempts, ex.getMessage(), backoffMs);
+                    sleepBackoff(backoffMs);
+                }
+            }
+        }
+        throw lastException != null ? lastException : new RoutingException("OSRM request failed");
+    }
+
+    private void sleepBackoff(long backoffMs) {
+        if (backoffMs <= 0L) {
+            return;
+        }
+        try {
+            Thread.sleep(backoffMs);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new RoutingException("Interrupted during OSRM retry backoff");
+        }
     }
 
     public RouteResponse getRouteFallback(double sourceLng, double sourceLat,
                                           double destLng, double destLat, Throwable t) {
-        // Straight-line fallback
-        List<double[]> coordinates = new ArrayList<>();
-        coordinates.add(new double[]{sourceLng, sourceLat});
-        coordinates.add(new double[]{destLng, destLat});
-        return new RouteResponse(coordinates, 0.0, 0.0);
+        String reason = t != null && t.getMessage() != null && !t.getMessage().isBlank()
+                ? t.getMessage()
+                : (t != null ? t.getClass().getSimpleName() : "OSRM unavailable");
+
+        if (!properties.getFallback().isEnabled()) {
+            log.warn("OSRM routing failed for ({},{}) -> ({},{}) with fallback disabled; reason='{}'",
+                    sourceLat, sourceLng, destLat, destLng, reason);
+            throw new RoutingServiceUnavailableException(
+                    "Live OSRM routing is unavailable and fallback is disabled", t);
+        }
+
+        List<double[]> waypoints = List.of(
+                new double[]{sourceLng, sourceLat},
+                new double[]{destLng, destLat}
+        );
+        return buildFallbackRoute(waypoints, reason);
     }
 
-    public record RouteResponse(List<double[]> coordinates, double distanceKm, double durationMinutes) {}
+    /**
+     * Computes a realistic fallback route across one or more [lng, lat] waypoints using
+     * segment-wise Haversine distance multiplied by the configured road detour factor.
+     */
+    public RouteResponse buildFallbackRoute(List<double[]> waypoints, String reason) {
+        double rawHaversineKm = calculateHaversineDistanceKm(waypoints);
+        double detourFactor = properties.getFallback().getDetourFactor();
+        double averageSpeedKmh = properties.getFallback().getAverageSpeedKmh();
+
+        double estimatedDistanceKm;
+        double durationMinutes;
+        if (rawHaversineKm <= 0.0) {
+            estimatedDistanceKm = 0.0;
+            durationMinutes = 0.0;
+        } else {
+            estimatedDistanceKm = roundTwoDecimals(rawHaversineKm * detourFactor);
+            double effectiveSpeed = averageSpeedKmh > 0.0 ? averageSpeedKmh : 50.0;
+            durationMinutes = Math.max(1, (int) Math.round((estimatedDistanceKm / effectiveSpeed) * 60.0));
+        }
+
+        String warning = "OSRM service unavailable; using estimated road distance (%.1fx Haversine)"
+                .formatted(detourFactor);
+
+        double[] first = waypoints.get(0);
+        double[] last = waypoints.get(waypoints.size() - 1);
+        log.warn("OSRM routing degraded for ({},{}) -> ({},{}); reason='{}'; fallback distanceKm={}, durationMinutes={}",
+                first[1], first[0], last[1], last[0], reason, estimatedDistanceKm, durationMinutes);
+
+        return new RouteResponse(
+                new ArrayList<>(waypoints),
+                estimatedDistanceKm,
+                durationMinutes,
+                true,
+                SOURCE_FALLBACK,
+                warning
+        );
+    }
+
+    static double calculateHaversineDistanceKm(List<double[]> waypoints) {
+        if (waypoints == null || waypoints.size() < 2) {
+            return 0.0;
+        }
+        double totalKm = 0.0;
+        for (int i = 1; i < waypoints.size(); i++) {
+            double[] prev = waypoints.get(i - 1);
+            double[] curr = waypoints.get(i);
+            totalKm += haversineSegmentKm(prev[1], prev[0], curr[1], curr[0]);
+        }
+        return totalKm;
+    }
+
+    private static double haversineSegmentKm(double lat1, double lon1, double lat2, double lon2) {
+        if (Double.compare(lat1, lat2) == 0 && Double.compare(lon1, lon2) == 0) {
+            return 0.0;
+        }
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2.0) * Math.sin(dLat / 2.0)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2.0) * Math.sin(dLon / 2.0);
+        double c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+        return EARTH_RADIUS_KM * c;
+    }
+
+    private static double roundTwoDecimals(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    public record RouteResponse(
+            List<double[]> coordinates,
+            double distanceKm,
+            double durationMinutes,
+            boolean fallback,
+            String routingSource,
+            String warning
+    ) {
+        public RouteResponse(List<double[]> coordinates, double distanceKm, double durationMinutes) {
+            this(coordinates, distanceKm, durationMinutes, false, SOURCE_OSRM, null);
+        }
+    }
 
     public static class RoutingException extends RuntimeException {
         public RoutingException(String message) {

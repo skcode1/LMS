@@ -1,5 +1,6 @@
 package com.example.demo.exception;
 
+import com.example.demo.routing.RoutingServiceUnavailableException;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -67,6 +68,19 @@ public class GlobalExceptionHandler {
                 request.getDescription(false)
         );
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(apiError);
+    }
+
+    @ExceptionHandler(RoutingServiceUnavailableException.class)
+    public ResponseEntity<ApiError> handleRoutingUnavailable(RoutingServiceUnavailableException ex,
+                                                             WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(apiError);
     }
 
     @ExceptionHandler(Exception.class)
