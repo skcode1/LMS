@@ -2,11 +2,14 @@ package com.example.demo.websocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
@@ -31,6 +34,7 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
     private final SimpMessagingTemplate messagingTemplate;
     private final ChannelTopic broadcastTopic;
     private final ObjectMapper objectMapper;
+    private final ObservationRegistry observationRegistry;
     private final String nodeId = UUID.randomUUID().toString();
 
     private volatile RedisMessageListenerContainer listenerContainer;
@@ -41,11 +45,24 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
                                 SimpMessagingTemplate messagingTemplate,
                                 ChannelTopic broadcastTopic,
                                 ObjectMapper objectMapper) {
+        this(connectionFactoryProvider, redisTemplate, messagingTemplate, broadcastTopic, objectMapper, null);
+    }
+
+    @Autowired
+    public RedisWebSocketBridge(ObjectProvider<RedisConnectionFactory> connectionFactoryProvider,
+                                StringRedisTemplate redisTemplate,
+                                SimpMessagingTemplate messagingTemplate,
+                                ChannelTopic broadcastTopic,
+                                ObjectMapper objectMapper,
+                                ObjectProvider<ObservationRegistry> observationRegistryProvider) {
         this.connectionFactoryProvider = connectionFactoryProvider;
         this.redisTemplate = redisTemplate;
         this.messagingTemplate = messagingTemplate;
         this.broadcastTopic = broadcastTopic;
         this.objectMapper = objectMapper;
+        this.observationRegistry = observationRegistryProvider != null
+                ? observationRegistryProvider.getIfAvailable(() -> ObservationRegistry.NOOP)
+                : ObservationRegistry.NOOP;
     }
 
     @Override
@@ -111,28 +128,35 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
     }
 
     private void publish(WebSocketBroadcastMessage message) {
-        try {
-            String serialized = objectMapper.writeValueAsString(message);
-            redisTemplate.convertAndSend(broadcastTopic.getTopic(), serialized);
-        } catch (JsonProcessingException ex) {
-            throw new IllegalArgumentException("Failed to serialize WebSocket broadcast message", ex);
-        } catch (Exception ex) {
-            // Fall back to local node delivery if Redis is temporarily unreachable
-            log.warn("Redis Pub/Sub publish failed; delivering locally to {}: {}",
-                    message.destination(), ex.getMessage());
-            deliverLocally(message);
-        }
+        Observation.createNotStarted("websocket.redis.publish", observationRegistry)
+                .lowCardinalityKeyValue("destination", message.destination() != null ? message.destination() : "unknown")
+                .observe(() -> {
+                    try {
+                        String serialized = objectMapper.writeValueAsString(message);
+                        redisTemplate.convertAndSend(broadcastTopic.getTopic(), serialized);
+                    } catch (JsonProcessingException ex) {
+                        throw new IllegalArgumentException("Failed to serialize WebSocket broadcast message", ex);
+                    } catch (Exception ex) {
+                        // Fall back to local node delivery if Redis is temporarily unreachable
+                        log.warn("Redis Pub/Sub publish failed; delivering locally to {}: {}",
+                                message.destination(), ex.getMessage());
+                        deliverLocally(message);
+                    }
+                });
     }
 
     @Override
     public void onMessage(@NonNull Message message, byte[] pattern) {
-        try {
-            WebSocketBroadcastMessage event = objectMapper.readValue(
-                    message.getBody(), WebSocketBroadcastMessage.class);
-            deliverLocally(event);
-        } catch (IOException ex) {
-            log.warn("Failed to deserialize Redis WebSocket Pub/Sub payload: {}", ex.getMessage());
-        }
+        Observation.createNotStarted("websocket.redis.deliver", observationRegistry)
+                .observe(() -> {
+                    try {
+                        WebSocketBroadcastMessage event = objectMapper.readValue(
+                                message.getBody(), WebSocketBroadcastMessage.class);
+                        deliverLocally(event);
+                    } catch (IOException ex) {
+                        log.warn("Failed to deserialize Redis WebSocket Pub/Sub payload: {}", ex.getMessage());
+                    }
+                });
     }
 
     void deliverLocally(WebSocketBroadcastMessage event) {

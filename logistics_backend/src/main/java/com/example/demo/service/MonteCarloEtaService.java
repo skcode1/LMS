@@ -9,12 +9,17 @@ import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.routing.OsrmClient;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.concurrent.ThreadLocalRandom;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,20 +34,50 @@ public class MonteCarloEtaService {
     private final ShipmentRepository shipmentRepository;
     private final LocationRepository locationRepository;
     private final OsrmClient osrmClient;
+    private final MeterRegistry meterRegistry;
+    private final ObservationRegistry observationRegistry;
 
     public MonteCarloEtaService() {
-        this(new SimulationProperties(), null, null, null);
+        this(new SimulationProperties(), null, null, null, (MeterRegistry) null, (ObservationRegistry) null);
+    }
+
+    public MonteCarloEtaService(SimulationProperties simulationProperties,
+                                ShipmentRepository shipmentRepository,
+                                LocationRepository locationRepository,
+                                OsrmClient osrmClient) {
+        this(simulationProperties, shipmentRepository, locationRepository, osrmClient,
+                (MeterRegistry) null, (ObservationRegistry) null);
     }
 
     @Autowired
     public MonteCarloEtaService(SimulationProperties simulationProperties,
                                 ShipmentRepository shipmentRepository,
                                 LocationRepository locationRepository,
-                                OsrmClient osrmClient) {
+                                OsrmClient osrmClient,
+                                ObjectProvider<MeterRegistry> meterRegistryProvider,
+                                ObjectProvider<ObservationRegistry> observationRegistryProvider) {
+        this(
+                simulationProperties,
+                shipmentRepository,
+                locationRepository,
+                osrmClient,
+                meterRegistryProvider != null ? meterRegistryProvider.getIfAvailable() : null,
+                observationRegistryProvider != null ? observationRegistryProvider.getIfAvailable() : null
+        );
+    }
+
+    MonteCarloEtaService(SimulationProperties simulationProperties,
+                         ShipmentRepository shipmentRepository,
+                         LocationRepository locationRepository,
+                         OsrmClient osrmClient,
+                         MeterRegistry meterRegistry,
+                         ObservationRegistry observationRegistry) {
         this.simulationProperties = simulationProperties != null ? simulationProperties : new SimulationProperties();
         this.shipmentRepository = shipmentRepository;
         this.locationRepository = locationRepository;
         this.osrmClient = osrmClient;
+        this.meterRegistry = meterRegistry;
+        this.observationRegistry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +91,12 @@ public class MonteCarloEtaService {
 
     @Transactional(readOnly = true)
     public EtaResult simulate(EtaSimulationRequest request) {
+        ObservationRegistry registry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
+        return Observation.createNotStarted("eta.simulation", registry)
+                .observe(() -> executeSimulation(request));
+    }
+
+    private EtaResult executeSimulation(EtaSimulationRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("Simulation request must not be null");
         }
@@ -104,7 +145,20 @@ public class MonteCarloEtaService {
         result.setRoutingSource(ctx.routingSource());
         result.setFallback(ctx.fallback());
         result.setWarning(ctx.warning());
+
+        recordSimulationMetric(ctx.routingSource());
         return result;
+    }
+
+    private void recordSimulationMetric(String routingSource) {
+        if (meterRegistry == null) {
+            return;
+        }
+        Counter.builder("eta.simulations.total")
+                .description("Total Monte Carlo ETA simulations executed")
+                .tag("routing_source", routingSource != null ? routingSource : "UNKNOWN")
+                .register(meterRegistry)
+                .increment();
     }
 
     private ResolvedContext resolveSimulationContext(EtaSimulationRequest request) {
@@ -214,7 +268,6 @@ public class MonteCarloEtaService {
     }
 
     private double nextGaussian(SplittableRandom random) {
-        // Box-Muller transform for fast, thread-safe normal sampling on SplittableRandom
         double u1 = Math.max(1e-12, random.nextDouble());
         double u2 = random.nextDouble();
         return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);

@@ -3,10 +3,15 @@ package com.example.demo.routing;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.ResponseEntity;
@@ -29,13 +34,21 @@ public class OsrmClient {
     private final OsrmProperties properties;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
+    private final MeterRegistry meterRegistry;
+    private final ObservationRegistry observationRegistry;
 
     @Autowired
     public OsrmClient(OsrmProperties properties,
                       @Nullable RestTemplateBuilder restTemplateBuilder,
-                      ObjectMapper objectMapper) {
+                      ObjectMapper objectMapper,
+                      ObjectProvider<MeterRegistry> meterRegistryProvider,
+                      ObjectProvider<ObservationRegistry> observationRegistryProvider) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.meterRegistry = meterRegistryProvider != null ? meterRegistryProvider.getIfAvailable() : null;
+        this.observationRegistry = observationRegistryProvider != null
+                ? observationRegistryProvider.getIfAvailable()
+                : ObservationRegistry.NOOP;
         if (restTemplateBuilder != null) {
             this.restTemplate = restTemplateBuilder
                     .setConnectTimeout(Duration.ofMillis(properties.getConnectTimeoutMs()))
@@ -47,14 +60,32 @@ public class OsrmClient {
     }
 
     OsrmClient(OsrmProperties properties, RestTemplate restTemplate, ObjectMapper objectMapper) {
+        this(properties, restTemplate, objectMapper, null, null);
+    }
+
+    OsrmClient(OsrmProperties properties,
+               RestTemplate restTemplate,
+               ObjectMapper objectMapper,
+               @Nullable MeterRegistry meterRegistry,
+               @Nullable ObservationRegistry observationRegistry) {
         this.properties = properties;
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
+        this.meterRegistry = meterRegistry;
+        this.observationRegistry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
     }
 
     @CircuitBreaker(name = "osrm", fallbackMethod = "getRouteFallback")
     public RouteResponse getRoute(double sourceLng, double sourceLat,
                                   double destLng, double destLat) {
+        ObservationRegistry registry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
+        return Observation.createNotStarted("osrm.route", registry)
+                .lowCardinalityKeyValue("fallback.enabled", String.valueOf(properties.getFallback().isEnabled()))
+                .observe(() -> fetchLiveOsrmRoute(sourceLng, sourceLat, destLng, destLat));
+    }
+
+    private RouteResponse fetchLiveOsrmRoute(double sourceLng, double sourceLat,
+                                             double destLng, double destLat) {
         String url = UriComponentsBuilder.fromUriString(properties.getBaseUrl())
                 .path("/route/v1/driving/{srcLng},{srcLat};{destLng},{destLat}")
                 .queryParam("overview", "full")
@@ -87,6 +118,7 @@ public class OsrmClient {
         double distanceKm = roundTwoDecimals(route.path("distance").asDouble() / 1000.0);
         double durationMinutes = roundTwoDecimals(route.path("duration").asDouble() / 60.0);
 
+        recordOutcome("osrm");
         return new RouteResponse(coordinates, distanceKm, durationMinutes, false, SOURCE_OSRM, null);
     }
 
@@ -131,6 +163,7 @@ public class OsrmClient {
                 : (t != null ? t.getClass().getSimpleName() : "OSRM unavailable");
 
         if (!properties.getFallback().isEnabled()) {
+            recordOutcome("error");
             log.warn("OSRM routing failed for ({},{}) -> ({},{}) with fallback disabled; reason='{}'",
                     sourceLat, sourceLng, destLat, destLng, reason);
             throw new RoutingServiceUnavailableException(
@@ -169,6 +202,7 @@ public class OsrmClient {
 
         double[] first = waypoints.get(0);
         double[] last = waypoints.get(waypoints.size() - 1);
+        recordOutcome("fallback");
         log.warn("OSRM routing degraded for ({},{}) -> ({},{}); reason='{}'; fallback distanceKm={}, durationMinutes={}",
                 first[1], first[0], last[1], last[0], reason, estimatedDistanceKm, durationMinutes);
 
@@ -180,6 +214,17 @@ public class OsrmClient {
                 SOURCE_FALLBACK,
                 warning
         );
+    }
+
+    private void recordOutcome(String outcome) {
+        if (meterRegistry == null) {
+            return;
+        }
+        Counter.builder("osrm.requests.total")
+                .description("Total OSRM routing requests partitioned by outcome")
+                .tag("outcome", outcome)
+                .register(meterRegistry)
+                .increment();
     }
 
     static double calculateHaversineDistanceKm(List<double[]> waypoints) {

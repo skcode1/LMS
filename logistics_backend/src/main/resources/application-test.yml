@@ -32,6 +32,11 @@ jwt:
 cors:
   allowed-origins: http://localhost:5173
 
+management:
+  tracing:
+    sampling:
+      probability: 0.0
+
 app:
   websocket:
     allowed-origins: http://localhost:5173

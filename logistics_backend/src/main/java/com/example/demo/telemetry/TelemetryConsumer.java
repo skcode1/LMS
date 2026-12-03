@@ -1,14 +1,16 @@
 package com.example.demo.telemetry;
 
 import com.example.demo.websocket.RedisWebSocketBridge;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
@@ -21,7 +23,6 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class TelemetryConsumer {
 
     private static final String STREAM_KEY = "logistics:telemetry";
@@ -29,7 +30,18 @@ public class TelemetryConsumer {
 
     private final StringRedisTemplate redisTemplate;
     private final RedisWebSocketBridge webSocketBridge;
+    private final ObservationRegistry observationRegistry;
     private final String consumerName = "node-" + UUID.randomUUID().toString().substring(0, 8);
+
+    public TelemetryConsumer(StringRedisTemplate redisTemplate,
+                             RedisWebSocketBridge webSocketBridge,
+                             ObjectProvider<ObservationRegistry> observationRegistryProvider) {
+        this.redisTemplate = redisTemplate;
+        this.webSocketBridge = webSocketBridge;
+        this.observationRegistry = observationRegistryProvider != null
+                ? observationRegistryProvider.getIfAvailable(() -> ObservationRegistry.NOOP)
+                : ObservationRegistry.NOOP;
+    }
 
     @PostConstruct
     public void init() {
@@ -53,16 +65,19 @@ public class TelemetryConsumer {
                 return;
             }
             for (MapRecord<String, Object, Object> record : records) {
-                Map<Object, Object> raw = record.getValue();
-                Map<String, String> value = new HashMap<>();
-                raw.forEach((k, v) -> value.put(String.valueOf(k), String.valueOf(v)));
-                webSocketBridge.broadcast("/topic/telemetry", Map.of(
-                        "type", value.getOrDefault("type", ""),
-                        "description", value.getOrDefault("description", ""),
-                        "entityId", value.getOrDefault("entityId", ""),
-                        "timestamp", value.getOrDefault("timestamp", "")
-                ));
-                redisTemplate.opsForStream().acknowledge(STREAM_KEY, CONSUMER_GROUP, record.getId());
+                Observation.createNotStarted("redis.telemetry.consume", observationRegistry)
+                        .observe(() -> {
+                            Map<Object, Object> raw = record.getValue();
+                            Map<String, String> value = new HashMap<>();
+                            raw.forEach((k, v) -> value.put(String.valueOf(k), String.valueOf(v)));
+                            webSocketBridge.broadcast("/topic/telemetry", Map.of(
+                                    "type", value.getOrDefault("type", ""),
+                                    "description", value.getOrDefault("description", ""),
+                                    "entityId", value.getOrDefault("entityId", ""),
+                                    "timestamp", value.getOrDefault("timestamp", "")
+                            ));
+                            redisTemplate.opsForStream().acknowledge(STREAM_KEY, CONSUMER_GROUP, record.getId());
+                        });
             }
         } catch (Exception e) {
             log.debug("Telemetry poll skipped: {}", e.getMessage());
