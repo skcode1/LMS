@@ -4,10 +4,16 @@ public class AuthResponse {
 
     private String token;
     private String type;
+    private String role;
 
     public AuthResponse(String token, String type) {
+        this(token, type, null);
+    }
+
+    public AuthResponse(String token, String type, String role) {
         this.token = token;
         this.type = type;
+        this.role = role;
     }
 
     public String getToken() {
@@ -24,5 +30,13 @@ public class AuthResponse {
 
     public void setType(String type) {
         this.type = type;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 }

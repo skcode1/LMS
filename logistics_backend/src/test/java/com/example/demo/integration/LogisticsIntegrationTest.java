@@ -1,6 +1,7 @@
 package com.example.demo.integration;
 
 import com.example.demo.dto.LoginRequest;
+import com.example.demo.dto.RegisterRequest;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Order.Status;
 import com.example.demo.entity.Shipment;
@@ -63,10 +64,9 @@ class LogisticsIntegrationTest {
     void registerAndLoginFlow() {
         userRepository.deleteAll();
 
-        LoginRequest reg = new LoginRequest();
-        reg.setEmail("admin@virex.com");
+        RegisterRequest reg = new RegisterRequest();
+        reg.setEmail("customer@virex.com");
         reg.setPassword("secret123");
-        reg.setRole("ADMIN");
         ResponseEntity<String> regResp = restTemplate.postForEntity(
                 base + "/api/auth/register", reg, String.class);
         Assertions.assertTrue(
@@ -74,7 +74,7 @@ class LogisticsIntegrationTest {
                         || regResp.getStatusCode().is4xxClientError());
 
         LoginRequest login = new LoginRequest();
-        login.setEmail("admin@virex.com");
+        login.setEmail("customer@virex.com");
         login.setPassword("secret123");
         ResponseEntity<Map> loginResp = restTemplate.postForEntity(
                 base + "/api/auth/login", login, Map.class);

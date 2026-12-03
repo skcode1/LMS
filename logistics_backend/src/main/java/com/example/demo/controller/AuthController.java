@@ -1,13 +1,16 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.AuthResponse;
+import com.example.demo.dto.LoginRequest;
+import com.example.demo.dto.RegisterRequest;
+import com.example.demo.entity.User;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.UserDetailsServiceImpl;
-import com.example.demo.entity.User;
-import com.example.demo.repository.UserRepository;
 import jakarta.validation.Valid;
+import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -44,25 +48,31 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
-        UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
-        String token = jwtUtil.generateToken(userDetails.getUsername(),
-                ((CustomUserDetails) userDetails).getRole());
-        return ResponseEntity.ok(new AuthResponse(token, "Bearer"));
+                new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword()));
+        UserDetails userDetails = userDetailsService.loadUserByUsername(normalizedEmail);
+        String role = ((CustomUserDetails) userDetails).getRole();
+        String token = jwtUtil.generateToken(userDetails.getUsername(), role);
+        return ResponseEntity.ok(new AuthResponse(token, "Bearer", role));
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody LoginRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new IllegalArgumentException("Email already registered");
         }
-        User user = new User(request.getEmail(),
+        User user = new User(
+                normalizedEmail,
                 passwordEncoder.encode(request.getPassword()),
-                User.Role.valueOf(request.getRole() != null ? request.getRole() : "CUSTOMER"));
+                User.Role.CUSTOMER
+        );
         userRepository.save(user);
+        log.info("Security audit: public registration created user={} role={}",
+                user.getEmail(), user.getRole());
         String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name());
-        return ResponseEntity.ok(new AuthResponse(token, "Bearer"));
+        return ResponseEntity.ok(new AuthResponse(token, "Bearer", user.getRole().name()));
     }
 
     @PostMapping("/refresh")
@@ -72,6 +82,6 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         String token = jwtUtil.generateToken(userDetails.getUsername(), userDetails.getRole());
-        return ResponseEntity.ok(new AuthResponse(token, "Bearer"));
+        return ResponseEntity.ok(new AuthResponse(token, "Bearer", userDetails.getRole()));
     }
 }

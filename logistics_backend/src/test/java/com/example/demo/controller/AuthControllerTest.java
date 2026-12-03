@@ -1,9 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.LoginRequest;
-import com.example.demo.security.CustomUserDetails;
-import com.example.demo.security.JwtUtil;
-import com.example.demo.security.UserDetailsServiceImpl;
+import com.example.demo.dto.RegisterRequest;
 import com.example.demo.entity.User;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.LocationRepository;
@@ -12,21 +10,27 @@ import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.TelemetryEventRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
+import com.example.demo.security.CustomUserDetails;
+import com.example.demo.security.JwtUtil;
+import com.example.demo.security.UserDetailsServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import jakarta.persistence.EntityManagerFactory;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -70,11 +74,12 @@ class AuthControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.token").value("token-123"));
+            .andExpect(jsonPath("$.token").value("token-123"))
+            .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     @Test
-    void register_success() throws Exception {
+    void register_success_alwaysAssignsCustomerAndNormalizesEmail() throws Exception {
         when(userRepository.existsByEmail("a@b.com")).thenReturn(false);
         when(passwordEncoder.encode("secret")).thenReturn("encoded");
         User saved = new User("a@b.com", "encoded", User.Role.CUSTOMER);
@@ -82,21 +87,45 @@ class AuthControllerTest {
         when(userRepository.save(any(User.class))).thenReturn(saved);
         when(jwtUtil.generateToken("a@b.com", "CUSTOMER")).thenReturn("token-reg");
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("a@b.com");
+        RegisterRequest req = new RegisterRequest();
+        req.setEmail("A@B.com");
         req.setPassword("secret");
 
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.token").value("token-reg"));
+            .andExpect(jsonPath("$.token").value("token-reg"))
+            .andExpect(jsonPath("$.role").value("CUSTOMER"));
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals("a@b.com", userCaptor.getValue().getEmail());
+        assertEquals(User.Role.CUSTOMER, userCaptor.getValue().getRole());
+    }
+
+    @Test
+    void register_ignoresCallerSuppliedAdminRoleInJson() throws Exception {
+        when(userRepository.existsByEmail("hacker@virex.com")).thenReturn(false);
+        when(passwordEncoder.encode("secret123")).thenReturn("encoded");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(jwtUtil.generateToken("hacker@virex.com", "CUSTOMER")).thenReturn("cust-token");
+
+        mockMvc.perform(post("/api/auth/register")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"hacker@virex.com\",\"password\":\"secret123\",\"role\":\"ADMIN\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("CUSTOMER"));
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals(User.Role.CUSTOMER, userCaptor.getValue().getRole());
     }
 
     @Test
     void register_duplicateEmail_throws() throws Exception {
         when(userRepository.existsByEmail("a@b.com")).thenReturn(true);
-        LoginRequest req = new LoginRequest();
+        RegisterRequest req = new RegisterRequest();
         req.setEmail("a@b.com");
         req.setPassword("secret");
 
@@ -108,7 +137,7 @@ class AuthControllerTest {
 
     @Test
     void register_validationFailure() throws Exception {
-        LoginRequest req = new LoginRequest();
+        RegisterRequest req = new RegisterRequest();
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
