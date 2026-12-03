@@ -11,16 +11,22 @@ import com.example.demo.repository.TelemetryEventRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.CustomUserDetails;
+import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.RefreshTokenService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -28,8 +34,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -41,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration.class,
         org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration.class
     })
+@Import(JwtProperties.class)
 class AuthControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -48,6 +58,7 @@ class AuthControllerTest {
     @MockBean private AuthenticationManager authenticationManager;
     @MockBean private UserDetailsServiceImpl userDetailsService;
     @MockBean private JwtUtil jwtUtil;
+    @MockBean private RefreshTokenService refreshTokenService;
     @MockBean private UserRepository userRepository;
     @MockBean private PasswordEncoder passwordEncoder;
     @MockBean private ShipmentRepository shipmentRepository;
@@ -61,10 +72,14 @@ class AuthControllerTest {
     @MockBean private PlatformTransactionManager transactionManager;
 
     @Test
-    void login_success() throws Exception {
-        UserDetails ud = new CustomUserDetails(new User("a@b.com", "pass", User.Role.ADMIN));
+    void login_success_setsHttpOnlyRefreshCookieAndReturnsAccessToken() throws Exception {
+        User user = new User("a@b.com", "pass", User.Role.ADMIN);
+        user.setId(7L);
+        UserDetails ud = new CustomUserDetails(user);
         when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(ud);
         when(jwtUtil.generateToken("a@b.com", "ADMIN")).thenReturn("token-123");
+        when(refreshTokenService.issueNewSession(7L, "a@b.com")).thenReturn(
+                new RefreshTokenService.IssuedRefreshToken("refresh-raw-1", "hash-1", "fam-1", Instant.now().plusSeconds(3600)));
 
         LoginRequest req = new LoginRequest();
         req.setEmail("a@b.com");
@@ -74,18 +89,28 @@ class AuthControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                    containsString("lms_refresh_token=refresh-raw-1"),
+                    containsString("HttpOnly"),
+                    containsString("Path=/api/auth"),
+                    containsString("SameSite=Lax")
+            )))
             .andExpect(jsonPath("$.token").value("token-123"))
+            .andExpect(jsonPath("$.accessToken").value("token-123"))
+            .andExpect(jsonPath("$.email").value("a@b.com"))
             .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     @Test
-    void register_success_alwaysAssignsCustomerAndNormalizesEmail() throws Exception {
+    void register_success_alwaysAssignsCustomerAndSetsRefreshCookie() throws Exception {
         when(userRepository.existsByEmail("a@b.com")).thenReturn(false);
         when(passwordEncoder.encode("secret")).thenReturn("encoded");
         User saved = new User("a@b.com", "encoded", User.Role.CUSTOMER);
         saved.setId(1L);
         when(userRepository.save(any(User.class))).thenReturn(saved);
         when(jwtUtil.generateToken("a@b.com", "CUSTOMER")).thenReturn("token-reg");
+        when(refreshTokenService.issueNewSession(1L, "a@b.com")).thenReturn(
+                new RefreshTokenService.IssuedRefreshToken("refresh-reg-1", "hash-reg", "fam-reg", Instant.now().plusSeconds(3600)));
 
         RegisterRequest req = new RegisterRequest();
         req.setEmail("A@B.com");
@@ -95,7 +120,13 @@ class AuthControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                    containsString("lms_refresh_token=refresh-reg-1"),
+                    containsString("HttpOnly"),
+                    containsString("SameSite=Lax")
+            )))
             .andExpect(jsonPath("$.token").value("token-reg"))
+            .andExpect(jsonPath("$.accessToken").value("token-reg"))
             .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
@@ -108,8 +139,14 @@ class AuthControllerTest {
     void register_ignoresCallerSuppliedAdminRoleInJson() throws Exception {
         when(userRepository.existsByEmail("hacker@virex.com")).thenReturn(false);
         when(passwordEncoder.encode("secret123")).thenReturn("encoded");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(9L);
+            return u;
+        });
         when(jwtUtil.generateToken("hacker@virex.com", "CUSTOMER")).thenReturn("cust-token");
+        when(refreshTokenService.issueNewSession(9L, "hacker@virex.com")).thenReturn(
+                new RefreshTokenService.IssuedRefreshToken("refresh-hack", "hash-hack", "fam-hack", Instant.now().plusSeconds(3600)));
 
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
@@ -145,22 +182,69 @@ class AuthControllerTest {
     }
 
     @Test
-    void refresh_withValidBearerToken_returnsNewToken() throws Exception {
+    void refresh_withValidCookieAndCsrfHeader_rotatesCookieAndReturnsNewAccessToken() throws Exception {
         CustomUserDetails details = new CustomUserDetails(new User("a@b.com", "pass", User.Role.OPERATOR));
-        when(jwtUtil.extractEmail("old-token")).thenReturn("a@b.com");
-        when(jwtUtil.validateToken("old-token", details)).thenReturn(true);
+        when(refreshTokenService.rotate("old-cookie")).thenReturn(
+                new RefreshTokenService.RotationResult(
+                        5L,
+                        "a@b.com",
+                        new RefreshTokenService.IssuedRefreshToken("new-cookie", "new-hash", "fam-5", Instant.now().plusSeconds(3600))
+                ));
         when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(details);
         when(jwtUtil.generateToken("a@b.com", "OPERATOR")).thenReturn("refreshed-token");
 
         mockMvc.perform(post("/api/auth/refresh")
-                .header("Authorization", "Bearer old-token"))
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new Cookie("lms_refresh_token", "old-cookie")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("refreshed-token"));
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
+                        containsString("lms_refresh_token=new-cookie"),
+                        containsString("HttpOnly"),
+                        containsString("SameSite=Lax")
+                )))
+                .andExpect(jsonPath("$.accessToken").value("refreshed-token"))
+                .andExpect(jsonPath("$.role").value("OPERATOR"));
     }
 
     @Test
-    void refresh_withoutAuth_rejected() throws Exception {
-        mockMvc.perform(post("/api/auth/refresh"))
+    void refresh_withoutCsrfHeaderOrDisallowedOrigin_rejectedWithForbidden() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh")
+                .cookie(new Cookie("lms_refresh_token", "old-cookie")))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Origin", "https://evil.attacker")
+                .cookie(new Cookie("lms_refresh_token", "old-cookie")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void refresh_withMissingOrReplayedCookie_returnsUnauthorizedAndClearsCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+        when(refreshTokenService.rotate("replayed")).thenThrow(
+                new RefreshTokenService.RefreshTokenException("Refresh token reuse detected"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .cookie(new Cookie("lms_refresh_token", "replayed")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+    }
+
+    @Test
+    void logout_revokesTokenAndClearsCookie() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .cookie(new Cookie("lms_refresh_token", "active-refresh")))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+        verify(refreshTokenService).revokeToken(eq("active-refresh"));
     }
 }

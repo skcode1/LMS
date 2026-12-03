@@ -27,7 +27,14 @@ logging:
 
 jwt:
   secret: test-secret-key-for-testing-only-minimum-32-chars-long
-  expiration: 3600000
+  expiration: 900000
+  access-expiration-ms: 900000
+  refresh-expiration-ms: 604800000
+  cookie:
+    name: lms_refresh_token
+    secure: false
+    same-site: Lax
+    path: /api/auth
 
 cors:
   allowed-origins: http://localhost:5173

@@ -1,0 +1,85 @@
+groups:
+  - name: lms_production_alerts
+    rules:
+      - alert: BackendDown
+        expr: up{job="logistics-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Logistics backend instance is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for more than 1 minute."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-1-backend-outage--crashloop-backenddown"
+
+      - alert: HighHttp5xxErrorRate
+        expr: slo:http_requests_errors:ratio_rate5m > 0.01 and slo:http_requests:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "HTTP 5xx error rate exceeds 1%"
+          description: "5xx error ratio is {{ $value | humanizePercentage }} over the last 5m."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-2-high-5xx-error-rate--slo-error-budget-burn"
+
+      - alert: SloErrorBudgetFastBurn
+        expr: |
+          slo:http_requests_errors:ratio_rate1h > (14.4 * 0.001)
+          and
+          slo:http_requests_errors:ratio_rate5m > (14.4 * 0.001)
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability-99.9
+        annotations:
+          summary: "99.9% availability error budget is burning rapidly (14.4x)"
+          description: "1h error ratio={{ $value | humanizePercentage }}; 2% of 30-day error budget will be exhausted within 1 hour."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-2-high-5xx-error-rate--slo-error-budget-burn"
+
+      - alert: HighApiP95Latency
+        expr: slo:api_latency_p95:5m > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "API p95 latency exceeds 500ms"
+          description: "API p95 latency is {{ $value | printf \"%.3f\" }}s (SLO target: 95% < 300ms)."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-5-mysql-connection-pool-exhaustion--database-corruption"
+
+      - alert: OsrmFallbackSpike
+        expr: sli:osrm_fallback:ratio10m > 0.20 and sum(increase(osrm_requests_total{job="logistics-backend"}[10m])) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          team: routing
+        annotations:
+          summary: "OSRM fallback rate exceeds 20%"
+          description: "OSRM fallback/error ratio is {{ $value | humanizePercentage }} over 10m; routes are using Haversine estimation."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-3-osrm-routing-outage--high-fallback-rate-osrmfallbackspike"
+
+      - alert: JvmHighHeapUsage
+        expr: |
+          (sum by (instance) (jvm_memory_used_bytes{job="logistics-backend",area="heap"})
+          /
+          clamp_min(sum by (instance) (jvm_memory_max_bytes{job="logistics-backend",area="heap"}), 1)) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "JVM heap memory usage exceeds 85%"
+          description: "Instance {{ $labels.instance }} heap utilization is {{ $value | humanizePercentage }}."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-1-backend-outage--crashloop-backenddown"
+
+      - alert: MysqlConnectionPoolPending
+        expr: sum(hikaricp_connections_pending{job="logistics-backend"}) > 5
+        for: 2m
+        labels:
+          severity: critical
+          team: database
+        annotations:
+          summary: "HikariCP database threads waiting for connections"
+          description: "{{ $value }} threads are currently waiting for a MySQL connection."
+          runbook: "docs/INCIDENT_RECOVERY.md#playbook-5-mysql-connection-pool-exhaustion--database-corruption"

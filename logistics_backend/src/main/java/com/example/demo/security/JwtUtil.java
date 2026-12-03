@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,10 +19,15 @@ public class JwtUtil {
     private final SecretKey key;
     private final long expirationMs;
 
+    @Autowired
     public JwtUtil(@Value("${jwt.secret}") String secret,
-                   @Value("${jwt.expiration}") long expirationMs) {
+                   @Value("${jwt.access-expiration-ms:${jwt.expiration:900000}}") long expirationMs) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
         this.expirationMs = expirationMs;
+    }
+
+    public long getAccessExpirationMs() {
+        return expirationMs;
     }
 
     public String generateToken(String email, String role) {

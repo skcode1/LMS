@@ -1,0 +1,151 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import L from 'leaflet';
+import Shipments from './shipment';
+import { api } from '../api/client';
+
+const mockPolylineInstance = { addTo: vi.fn().mockReturnThis() };
+const mockMapInstance = {
+  flyToBounds: vi.fn(),
+  removeLayer: vi.fn(),
+  _cachedRoute: null,
+  _backupRoute: null,
+};
+
+vi.mock('leaflet', () => {
+  const polyline = vi.fn(() => ({ addTo: vi.fn(() => mockPolylineInstance) }));
+  const icon = vi.fn(() => ({}));
+  const divIcon = vi.fn(() => ({}));
+  const latLngBounds = vi.fn(() => ({}));
+  return {
+    default: {
+      polyline,
+      icon,
+      divIcon,
+      latLngBounds,
+      Marker: { prototype: { options: {} } },
+    },
+    polyline,
+    icon,
+    divIcon,
+    latLngBounds,
+  };
+});
+
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
+  TileLayer: () => <div data-testid="tile-layer" />,
+  Marker: () => <div data-testid="marker" />,
+  Polyline: () => <div data-testid="polyline" />,
+  useMap: () => mockMapInstance,
+}));
+
+vi.mock('../api/client', () => ({
+  api: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    patch: vi.fn(),
+    del: vi.fn(),
+  },
+}));
+
+describe('Shipments routing fallback visibility', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockMapInstance._cachedRoute = null;
+    mockMapInstance._backupRoute = null;
+  });
+
+  const setupShipmentsMock = (routeResponse, shipmentCode, coords) => {
+    api.get.mockImplementation((path) => {
+      if (path === '/api/locations/all') {
+        return Promise.resolve([]);
+      }
+      if (path.startsWith('/api/shipments')) {
+        return Promise.resolve({
+          content: [
+            {
+              id: 1,
+              shipmentCode,
+              origin: 'Chennai',
+              destination: 'Bengaluru',
+              status: 'IN_TRANSIT',
+              progress: 25,
+              sourceLat: coords.sourceLat,
+              sourceLng: coords.sourceLng,
+              destLat: coords.destLat,
+              destLng: coords.destLng,
+              driverName: 'Rajesh Kumar',
+              vehicleCode: 'TRUCK-001',
+            },
+          ],
+        });
+      }
+      if (path === '/api/routes') {
+        return Promise.resolve(routeResponse);
+      }
+      return Promise.resolve({});
+    });
+  };
+
+  it('renders warning banner, estimated metrics, and dashed amber polyline when fallback is true', async () => {
+    setupShipmentsMock(
+      {
+        coordinates: [[80.2707, 13.0827], [77.5946, 12.9716]],
+        distanceKm: 377.45,
+        durationMinutes: 453,
+        fallback: true,
+        routingSource: 'HAVERSINE_FALLBACK',
+        warning: 'OSRM service unavailable; using estimated road distance (1.3x Haversine)',
+      },
+      'SHP-FALLBACK-1',
+      { sourceLat: 13.0827, sourceLng: 80.2707, destLat: 12.9716, destLng: 77.5946 }
+    );
+
+    render(<Shipments />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('status', { name: /estimated route warning/i })).toBeInTheDocument();
+    });
+
+    expect(screen.getByText(/Estimated route — live road routing unavailable/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\.3x Haversine/i)).toBeInTheDocument();
+    expect(screen.getByText(/Route: 377\.45 KM Total \(Est\.\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/ETA \(Est\.\)/i)).toBeInTheDocument();
+
+    expect(L.polyline).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ color: '#d97706', dashArray: '8, 8' })
+    );
+  });
+
+  it('does not render fallback warning and uses solid blue polyline for live OSRM routes', async () => {
+    setupShipmentsMock(
+      {
+        coordinates: [[77.209, 28.6139], [72.8777, 19.076]],
+        distanceKm: 1410.5,
+        durationMinutes: 1200,
+        fallback: false,
+        routingSource: 'OSRM',
+        warning: null,
+      },
+      'SHP-LIVE-1',
+      { sourceLat: 28.6139, sourceLng: 77.209, destLat: 19.076, destLng: 72.8777 }
+    );
+
+    render(<Shipments />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Route: 1410\.50 KM Total/i)).toBeInTheDocument();
+    });
+
+    expect(screen.queryByRole('status', { name: /estimated route warning/i })).toBeNull();
+    expect(screen.queryByText(/\(Est\.\)/i)).toBeNull();
+
+    expect(L.polyline).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ color: '#1e40af' })
+    );
+  });
+});

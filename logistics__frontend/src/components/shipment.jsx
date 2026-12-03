@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Package, PlusCircle, Truck, Search, Clock, Edit3, User,
-  Trash2, X, CheckCircle2, Navigation, Map as MapIcon, Play
+  Trash2, X, CheckCircle2, Navigation, Map as MapIcon, Play, AlertTriangle
 } from "lucide-react";
 import { api } from '../api/client';
 
@@ -58,59 +58,118 @@ function MapViewHandler({ source, dest }) {
 const routeCache = new Map();
 const MAX_CACHE_SIZE = 50;
 
-function RoutingEngine({ source, dest, onRouteUpdate }) {
+function haversineDistanceKm(p1, p2) {
+  if (!p1 || !p2) return 0;
+  const [lat1, lon1] = p1;
+  const [lat2, lon2] = p2;
+  if (lat1 === lat2 && lon1 === lon2) return 0;
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getPolylineStyle(isFallback) {
+  return isFallback
+    ? { color: '#d97706', weight: 5, opacity: 0.85, dashArray: '8, 8' }
+    : { color: '#1e40af', weight: 6, opacity: 0.8 };
+}
+
+function RoutingEngine({ source, dest, onRouteUpdate, onRouteLoading, onRouteLoaded }) {
   const map = useMap();
+  const sourceLat = source?.[0];
+  const sourceLng = source?.[1];
+  const destLat = dest?.[0];
+  const destLng = dest?.[1];
 
   useEffect(() => {
-    if (!map || !source || !dest) return;
+    if (!map || sourceLat == null || sourceLng == null || destLat == null || destLng == null) return;
 
-    const cacheKey = `${source[0]},${source[1]}-${dest[0]},${dest[1]}`;
+    let cancelled = false;
+    const srcPoint = [sourceLat, sourceLng];
+    const dstPoint = [destLat, destLng];
+    const cacheKey = `${sourceLat},${sourceLng}-${destLat},${destLng}`;
+
+    const applyRoute = (entry) => {
+      if (map._cachedRoute) map.removeLayer(map._cachedRoute);
+      if (map._backupRoute) map.removeLayer(map._backupRoute);
+      map._cachedRoute = L.polyline(entry.coordinates, getPolylineStyle(entry.fallback)).addTo(map);
+      if (onRouteUpdate) onRouteUpdate(entry);
+    };
 
     if (routeCache.has(cacheKey)) {
-      const cachedRoute = routeCache.get(cacheKey);
-      const cachedPolyline = L.polyline(cachedRoute.coordinates, {
-        color: '#1e40af', weight: 6, opacity: 0.8
-      }).addTo(map);
-      map._cachedRoute = cachedPolyline;
-      if (onRouteUpdate) onRouteUpdate(cachedRoute.coordinates);
-      if (map._backupRoute) { map.removeLayer(map._backupRoute); }
+      applyRoute(routeCache.get(cacheKey));
+      if (onRouteLoaded) onRouteLoaded();
       return () => {
         if (map._cachedRoute) map.removeLayer(map._cachedRoute);
       };
     }
 
-    const backupRoute = L.polyline([source, dest], {
+    const backupRoute = L.polyline([srcPoint, dstPoint], {
       color: '#94a3b8', weight: 2, opacity: 0.4, dashArray: '5, 5'
     }).addTo(map);
     map._backupRoute = backupRoute;
-    if (onRouteUpdate) onRouteUpdate([source, dest]);
 
     const fetchRoute = async () => {
+      if (onRouteLoading) onRouteLoading(true);
       try {
         const res = await api.get('/api/routes', {
           params: {
-            sourceLng: source[1], sourceLat: source[0],
-            destLng: dest[1], destLat: dest[0]
+            sourceLng, sourceLat,
+            destLng, destLat
           }
         });
-        const coordinates = res.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
-        routeCache.set(cacheKey, { coordinates, timestamp: Date.now() });
-        if (map && map._backupRoute) map.removeLayer(map._backupRoute);
-        const realRoute = L.polyline(coordinates, { color: '#1e40af', weight: 6, opacity: 0.8 }).addTo(map);
-        map._cachedRoute = realRoute;
-        if (onRouteUpdate) onRouteUpdate(coordinates);
+        if (cancelled) return;
+        const coordinates = (res.coordinates || []).map(c => ({ lat: c[1], lng: c[0] }));
+        const entry = {
+          coordinates: coordinates.length > 0 ? coordinates : [
+            { lat: sourceLat, lng: sourceLng },
+            { lat: destLat, lng: destLng }
+          ],
+          distanceKm: Number(res.distanceKm) || 0,
+          durationMinutes: Number(res.durationMinutes) || 0,
+          fallback: Boolean(res.fallback),
+          routingSource: res.routingSource || (res.fallback ? 'HAVERSINE_FALLBACK' : 'OSRM'),
+          warning: res.warning || null,
+          timestamp: Date.now()
+        };
+        if (routeCache.size >= MAX_CACHE_SIZE) {
+          const oldestKey = routeCache.keys().next().value;
+          routeCache.delete(oldestKey);
+        }
+        routeCache.set(cacheKey, entry);
+        applyRoute(entry);
       } catch (error) {
+        if (cancelled) return;
         console.error('Route fetch failed, using straight line fallback:', error);
-        if (onRouteUpdate) onRouteUpdate([source, dest]);
+        const estDistanceKm = Math.round(haversineDistanceKm(srcPoint, dstPoint) * 1.3 * 100) / 100;
+        const estDurationMinutes = estDistanceKm > 0 ? Math.max(1, Math.round((estDistanceKm / 50) * 60)) : 0;
+        applyRoute({
+          coordinates: [
+            { lat: sourceLat, lng: sourceLng },
+            { lat: destLat, lng: destLng }
+          ],
+          distanceKm: estDistanceKm,
+          durationMinutes: estDurationMinutes,
+          fallback: true,
+          routingSource: 'CLIENT_FALLBACK',
+          warning: 'Live road routing service unavailable; using estimated straight-line route.'
+        });
+      } finally {
+        if (!cancelled && onRouteLoaded) onRouteLoaded();
       }
     };
     fetchRoute();
 
     return () => {
+      cancelled = true;
       if (map && map._cachedRoute) map.removeLayer(map._cachedRoute);
       if (map && map._backupRoute) map.removeLayer(map._backupRoute);
     };
-  }, [map, source, dest, onRouteUpdate]);
+  }, [map, sourceLat, sourceLng, destLat, destLng, onRouteUpdate, onRouteLoading, onRouteLoaded]);
 
   return null;
 }
@@ -127,6 +186,7 @@ export default function Shipments() {
   const [updatingStatus, setUpdatingStatus] = useState({});
   const [routeLoading, setRouteLoading] = useState(false);
   const [currentRoute, setCurrentRoute] = useState(null);
+  const [routeMeta, setRouteMeta] = useState(null);
   const [editingShipment, setEditingShipment] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [locations, setLocations] = useState({});
@@ -292,6 +352,21 @@ export default function Shipments() {
     return [lastPoint.lat, lastPoint.lng];
   }
 
+  const handleRouteUpdate = useCallback((routeData) => {
+    setCurrentRoute(routeData?.coordinates || null);
+    setRouteMeta({
+      distanceKm: routeData?.distanceKm ?? 0,
+      durationMinutes: routeData?.durationMinutes ?? 0,
+      fallback: Boolean(routeData?.fallback),
+      routingSource: routeData?.routingSource || 'OSRM',
+      warning: routeData?.warning || null,
+    });
+  }, []);
+
+  const handleRouteLoaded = useCallback(() => {
+    setRouteLoading(false);
+  }, []);
+
   const currentPos = useMemo(() => {
     if (!selectedShipment) return [13.08, 80.27];
     return getPositionAlongRoute(currentRoute, selectedShipment.progress);
@@ -299,34 +374,30 @@ export default function Shipments() {
 
   const totalDistance = useMemo(() => {
     if (!selectedShipment) return 0;
-    const lat1 = selectedShipment.sourceCoords[0], lon1 = selectedShipment.sourceCoords[1];
-    const lat2 = selectedShipment.destCoords[0], lon2 = selectedShipment.destCoords[1];
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  }, [selectedShipment]);
+    if (routeMeta?.distanceKm > 0) {
+      return routeMeta.distanceKm;
+    }
+    return haversineDistanceKm(selectedShipment.sourceCoords, selectedShipment.destCoords);
+  }, [selectedShipment, routeMeta]);
 
   const remainingKm = useMemo(() => {
     if (!selectedShipment) return 0;
     return totalDistance * (1 - selectedShipment.progress / 100);
   }, [totalDistance, selectedShipment?.progress]);
 
-  const averageSpeedKmh = 60;
+  const defaultAverageSpeedKmh = Number(import.meta.env.VITE_DEFAULT_SPEED_KMH) || 55;
   const etaInfo = useMemo(() => {
     if (!selectedShipment || selectedShipment.status === 'DELIVERED') {
-      return { eta: 'Arrived', deliveryDate: null, dayLabel: null, etaFull: 'Delivered' };
+      return { eta: 'Arrived', deliveryDate: null, dayLabel: null, etaFull: 'Delivered', durationMinutes: 0 };
     }
     const prog = Number(selectedShipment.progress) || 0;
     if (remainingKm <= 0 || prog >= 100) {
-      return { eta: 'Arriving Now', deliveryDate: null, dayLabel: 'Now', etaFull: 'Arriving Now' };
+      return { eta: 'Arriving Now', deliveryDate: null, dayLabel: 'Now', etaFull: 'Arriving Now', durationMinutes: 0 };
     }
-    const timeRemainingHours = remainingKm / averageSpeedKmh;
-    const etaDate = new Date(Date.now() + timeRemainingHours * 60 * 60 * 1000);
+    const routeMinutes = routeMeta?.durationMinutes > 0
+      ? routeMeta.durationMinutes * (1 - prog / 100)
+      : (remainingKm / defaultAverageSpeedKmh) * 60;
+    const etaDate = new Date(Date.now() + routeMinutes * 60 * 1000);
     const formattedDay = etaDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     const formattedTime = etaDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     const today = new Date();
@@ -336,9 +407,10 @@ export default function Shipments() {
     else if (etaDate.toDateString() === tomorrow.toDateString()) relativeDay = 'Tomorrow';
     return {
       eta: formattedTime, deliveryDate: formattedDay, dayLabel: relativeDay,
-      etaFull: `${formattedDay} at ${formattedTime}`, etaDate: etaDate
+      etaFull: `${formattedDay} at ${formattedTime}`, etaDate: etaDate,
+      durationMinutes: Math.round(routeMinutes)
     };
-  }, [selectedShipment?.id, selectedShipment?.status, selectedShipment?.progress, remainingKm]);
+  }, [selectedShipment?.id, selectedShipment?.status, selectedShipment?.progress, remainingKm, routeMeta]);
 
   if (loading) return <div className="h-screen flex items-center justify-center font-black animate-pulse">SYNCING FLEET...</div>;
 
@@ -415,6 +487,23 @@ export default function Shipments() {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 animate-in zoom-in-95 duration-500">
           <div className="xl:col-span-2 bg-white rounded-4xl h-[550px] relative overflow-hidden border-4 border-slate-200 shadow-2xl group">
             <button onClick={() => setIsMapVisible(false)} className="absolute top-6 right-6 z-[1001] bg-slate-900 text-white p-3 rounded-2xl hover:bg-red-600 transition-all shadow-xl"><X size={20} /></button>
+            {routeMeta?.fallback && (
+              <div
+                role="status"
+                aria-label="Estimated route warning"
+                className="absolute top-6 left-6 right-20 z-[1001] bg-amber-50/95 backdrop-blur-md border border-amber-300 text-amber-900 px-4 py-3 rounded-2xl shadow-lg flex items-start gap-3"
+              >
+                <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-xs leading-snug">
+                  <p className="font-black uppercase tracking-wider text-amber-800">
+                    Estimated route — live road routing unavailable
+                  </p>
+                  {routeMeta.warning && (
+                    <p className="font-medium text-amber-700 mt-0.5">{routeMeta.warning}</p>
+                  )}
+                </div>
+              </div>
+            )}
             <MapContainer center={selectedShipment.sourceCoords} zoom={7} style={{ height: '100%', width: '100%' }} zoomControl={false}>
               <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               <Marker position={selectedShipment.sourceCoords} />
@@ -425,15 +514,16 @@ export default function Shipments() {
               <RoutingEngine
                 source={selectedShipment.sourceCoords}
                 dest={selectedShipment.destCoords}
+                onRouteUpdate={handleRouteUpdate}
                 onRouteLoading={setRouteLoading}
-                onRouteLoaded={() => setRouteLoading(false)}
+                onRouteLoaded={handleRouteLoaded}
               />
               <MapViewHandler source={selectedShipment.sourceCoords} dest={selectedShipment.destCoords} />
             </MapContainer>
             <div className="absolute bottom-6 left-6 right-6 bg-white/90 backdrop-blur-md p-6 rounded-3xl border border-white shadow-xl z-[1000] flex justify-between items-center">
               <div className="flex flex-col justify-center">
                 <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] mb-0.5">
-                  {routeLoading ? 'Calculating Route...' : 'Telemetry Signal'}
+                  {routeLoading ? 'Calculating Route...' : routeMeta?.fallback ? 'Estimated Signal' : 'Telemetry Signal'}
                 </p>
                 <div className="flex items-center gap-3">
                   <h4 className="text-xl font-black text-slate-900 tracking-tight leading-tight">{selectedShipment?.shipmentCode}</h4>
@@ -447,13 +537,29 @@ export default function Shipments() {
                   {selectedShipment?.status === 'DELIVERED' ? 'Arrived' : `${selectedShipment?.progress}% Complete`}
                 </span>
                 <div className="flex flex-col items-center">
-                  <p className="text-xl font-black text-blue-600 tracking-tight leading-none">{remainingKm.toFixed(2)} <span className="text-[10px] text-slate-400 uppercase ml-0.5">KM Left</span></p>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Route: {totalDistance.toFixed(2)} KM Total</p>
+                  <p className={`text-xl font-black tracking-tight leading-none ${routeMeta?.fallback ? 'text-amber-600' : 'text-blue-600'}`}>
+                    {remainingKm.toFixed(2)}{' '}
+                    <span className="text-[10px] text-slate-400 uppercase ml-0.5">
+                      KM Left{routeMeta?.fallback ? ' (Est.)' : ''}
+                    </span>
+                  </p>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                    Route: {totalDistance.toFixed(2)} KM Total{routeMeta?.fallback ? ' (Est.)' : ''}
+                  </p>
                 </div>
                 {etaInfo.eta && (
                   <div className="flex flex-col items-center">
-                    <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">ETA</p>
-                    <p className="text-sm font-black text-emerald-700 text-center leading-tight">{etaInfo.etaFull}</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-widest ${routeMeta?.fallback ? 'text-amber-600' : 'text-emerald-600'}`}>
+                      {routeMeta?.fallback ? 'ETA (Est.)' : 'ETA'}
+                    </p>
+                    <p className={`text-sm font-black text-center leading-tight ${routeMeta?.fallback ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {etaInfo.etaFull}
+                      {etaInfo.durationMinutes > 0 && (
+                        <span className="block text-[10px] font-bold opacity-80">
+                          ~{etaInfo.durationMinutes} min{routeMeta?.fallback ? ' (Est.)' : ''}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 )}
                 <div className="flex flex-col items-center">

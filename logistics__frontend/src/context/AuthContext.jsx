@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getToken, setToken, clearToken } from '../api/client';
+import {
+  setToken,
+  hydrateSession,
+  logoutSession,
+  onAuthExpired,
+  purgeLegacyStorage,
+} from '../api/client';
 import { disconnectSharedStompService } from '../websocket/stompClient';
 
 const AuthContext = createContext(null);
@@ -9,22 +15,42 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = getToken();
-    if (token) {
-      const payload = JSON.parse(atob(token.split('.')[1]));
-      setUser({ email: payload.sub, role: payload.role });
-    }
-    setLoading(false);
+    let cancelled = false;
+    purgeLegacyStorage();
+
+    const unsubscribe = onAuthExpired(() => {
+      if (!cancelled) {
+        setUser(null);
+      }
+    });
+
+    (async () => {
+      try {
+        const restored = await hydrateSession();
+        if (!cancelled && restored) {
+          setUser(restored);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const login = (email, role, token, expiresInMs) => {
-    setToken(token, expiresInMs);
+    setToken(token, expiresInMs, { email, role });
     setUser({ email, role });
   };
 
-  const logout = () => {
-    disconnectSharedStompService();
-    clearToken();
+  const logout = async () => {
+    await disconnectSharedStompService();
+    await logoutSession();
     setUser(null);
   };
 
@@ -35,6 +61,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');

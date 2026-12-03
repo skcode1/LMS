@@ -4,21 +4,24 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 
+function extractRoleFromToken(token) {
+  try {
+    if (!token || !token.includes('.')) return null;
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload.role || null;
+  } catch {
+    return null;
+  }
+}
+
 export default function Login() {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('CUSTOMER');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-
-  const roles = [
-    { value: 'CUSTOMER', label: 'Customer' },
-    { value: 'OPERATOR', label: 'Operator' },
-    { value: 'ADMIN', label: 'Admin' },
-  ];
 
   const isRegister = mode === 'register';
 
@@ -28,8 +31,11 @@ export default function Login() {
     setLoading(true);
     try {
       const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-      const res = await api.post(endpoint, { email, password, role });
-      login(email, res.role || role, res.token, res.expiresInMs || 86400000);
+      const res = await api.post(endpoint, { email, password });
+      const accessToken = res.accessToken || res.token;
+      const resolvedEmail = res.email || email;
+      const resolvedRole = res.role || extractRoleFromToken(accessToken) || 'CUSTOMER';
+      login(resolvedEmail, resolvedRole, accessToken, res.expiresInMs || 900000);
       navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid credentials. Access denied.');
@@ -47,7 +53,7 @@ export default function Login() {
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">VIREX LOGI</h2>
           <p className="text-slate-500 text-sm font-medium">
-            {isRegister ? 'Create Control Account' : 'Logistics Control Service'}
+            {isRegister ? 'Create Customer Account' : 'Logistics Control Service'}
           </p>
         </div>
 
@@ -87,20 +93,11 @@ export default function Login() {
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-1">
-              Role
-            </label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 outline-none text-slate-900 font-bold transition-all"
-            >
-              {roles.map(r => (
-                <option key={r.value} value={r.value}>{r.label}</option>
-              ))}
-            </select>
-          </div>
+          {isRegister && (
+            <p className="text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5">
+              Self-registration provisions a standard <span className="font-bold text-slate-700">Customer</span> account. Operator and Admin accounts are provisioned by an administrator.
+            </p>
+          )}
 
           <button
             type="submit"

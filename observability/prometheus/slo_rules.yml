@@ -1,0 +1,69 @@
+groups:
+  - name: lms_slo_recording_rules
+    interval: 30s
+    rules:
+      # Total HTTP API request rate (excluding actuator scrapes)
+      - record: slo:http_requests:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*"}[5m]))
+
+      # 5xx server error rate
+      - record: slo:http_requests_5xx:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*",status=~"5.."}[5m])) or vector(0)
+
+      # Error ratio windows for multi-window burn-rate SLO alerting (99.9% availability target => 0.001 error budget)
+      - record: slo:http_requests_errors:ratio_rate5m
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*",status=~"5.."}[5m])) or vector(0))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*"}[5m])), 1e-9)
+
+      - record: slo:http_requests_errors:ratio_rate1h
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*",status=~"5.."}[1h])) or vector(0))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*"}[1h])), 1e-9)
+
+      - record: slo:http_requests_errors:ratio_rate30d
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*",status=~"5.."}[30d])) or vector(0))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri!~"/actuator.*"}[30d])), 1e-9)
+
+      # 99.9% Availability SLI & Remaining Error Budget (%)
+      - record: slo:availability:ratio_30d
+        expr: 1 - slo:http_requests_errors:ratio_rate30d
+
+      - record: slo:availability_error_budget:remaining_percent
+        expr: clamp_min(100 * (1 - (slo:http_requests_errors:ratio_rate30d / 0.001)), 0)
+
+      # API Latency SLOs (95% < 300ms, 99% < 1000ms)
+      - record: slo:api_latency_p95:5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="logistics-backend",uri=~"/api/.*"}[5m])))
+
+      - record: slo:api_latency_p99:5m
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{job="logistics-backend",uri=~"/api/.*"}[5m])))
+
+      - record: slo:api_latency_fast_300ms:ratio5m
+        expr: |
+          sum(rate(http_server_requests_seconds_bucket{job="logistics-backend",uri=~"/api/.*",le="0.3"}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri=~"/api/.*"}[5m])), 1e-9)
+
+      - record: slo:api_latency_acceptable_1000ms:ratio5m
+        expr: |
+          sum(rate(http_server_requests_seconds_bucket{job="logistics-backend",uri=~"/api/.*",le="1.0"}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="logistics-backend",uri=~"/api/.*"}[5m])), 1e-9)
+
+      # OSRM Routing & ETA Simulation SLIs
+      - record: sli:osrm_requests:rate5m
+        expr: sum by (outcome) (rate(osrm_requests_total{job="logistics-backend"}[5m]))
+
+      - record: sli:osrm_fallback:ratio10m
+        expr: |
+          (sum(rate(osrm_requests_total{job="logistics-backend",outcome=~"fallback|error"}[10m])) or vector(0))
+          /
+          clamp_min(sum(rate(osrm_requests_total{job="logistics-backend"}[10m])), 1e-9)
+
+      - record: sli:eta_simulation_p95:5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(eta_simulation_seconds_bucket{job="logistics-backend"}[5m])))

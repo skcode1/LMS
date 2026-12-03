@@ -1,9 +1,35 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { api } from './client';
+import {
+  api,
+  clearToken,
+  getToken,
+  hydrateSession,
+  logoutSession,
+  setToken,
+} from './client';
 
-describe('api client query parameter serialization', () => {
+function installMemoryWebStorage() {
+  const createStorage = () => {
+    const store = new Map();
+    return {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      clear: () => store.clear(),
+      get length() {
+        return store.size;
+      },
+    };
+  };
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: createStorage() });
+  Object.defineProperty(window, 'sessionStorage', { configurable: true, value: createStorage() });
+}
+
+describe('api client & split-token memory session', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    installMemoryWebStorage();
+    clearToken();
     globalThis.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -33,5 +59,96 @@ describe('api client query parameter serialization', () => {
     expect(calledOpts.method).toBe('PATCH');
     expect(calledOpts.body).toBeUndefined();
     expect(calledOpts.headers.params).toBeUndefined();
+  });
+
+  it('stores access token strictly in memory and purges legacy localStorage keys', () => {
+    window.localStorage.setItem('virex_token', 'stale-jwt');
+    window.localStorage.setItem('virex_token_expiry', '9999999999999');
+    window.localStorage.setItem('authToken', 'legacy-jwt');
+
+    setToken('mem-access-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
+
+    expect(getToken()).toBe('mem-access-jwt');
+    expect(window.localStorage.getItem('virex_token')).toBeNull();
+    expect(window.localStorage.getItem('virex_token_expiry')).toBeNull();
+    expect(window.localStorage.getItem('authToken')).toBeNull();
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it('hydrates session via POST /api/auth/refresh with credentials include and CSRF header', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        accessToken: 'hydrated-jwt',
+        expiresInMs: 900000,
+        email: 'admin@virex.com',
+        role: 'ADMIN',
+      }),
+    });
+
+    const restoredUser = await hydrateSession();
+
+    expect(restoredUser).toEqual({ email: 'admin@virex.com', role: 'ADMIN' });
+    expect(getToken()).toBe('hydrated-jwt');
+    expect(window.localStorage.length).toBe(0);
+
+    const [refreshUrl, refreshOpts] = globalThis.fetch.mock.calls[0];
+    expect(refreshUrl).toContain('/api/auth/refresh');
+    expect(refreshOpts.method).toBe('POST');
+    expect(refreshOpts.credentials).toBe('include');
+    expect(refreshOpts.headers['X-Requested-With']).toBe('XMLHttpRequest');
+  });
+
+  it('automatically refreshes and retries once on 401 with single-flight deduplication', async () => {
+    setToken('stale-in-memory-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
+
+    let ordersAttempt = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url) => {
+      if (String(url).includes('/api/auth/refresh')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            accessToken: 'fresh-jwt',
+            expiresInMs: 900000,
+            email: 'op@virex.com',
+            role: 'OPERATOR',
+          }),
+        });
+      }
+      ordersAttempt += 1;
+      if (ordersAttempt <= 2) {
+        return Promise.resolve({ ok: false, status: 401, statusText: 'Unauthorized' });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ content: [] }),
+      });
+    });
+
+    const [r1, r2] = await Promise.all([api.get('/api/orders'), api.get('/api/orders')]);
+    expect(r1).toEqual({ content: [] });
+    expect(r2).toEqual({ content: [] });
+
+    const refreshCalls = globalThis.fetch.mock.calls.filter(([u]) =>
+      String(u).includes('/api/auth/refresh')
+    );
+    expect(refreshCalls).toHaveLength(1);
+    expect(getToken()).toBe('fresh-jwt');
+  });
+
+  it('calls POST /api/auth/logout with credentials include and clears memory store', async () => {
+    setToken('active-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
+    await logoutSession();
+
+    const [logoutUrl, logoutOpts] = globalThis.fetch.mock.calls[0];
+    expect(logoutUrl).toContain('/api/auth/logout');
+    expect(logoutOpts.method).toBe('POST');
+    expect(logoutOpts.credentials).toBe('include');
+    expect(logoutOpts.headers['X-Requested-With']).toBe('XMLHttpRequest');
+    expect(getToken()).toBeNull();
   });
 });

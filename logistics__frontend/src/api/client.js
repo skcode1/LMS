@@ -1,95 +1,91 @@
+import {
+  getToken,
+  getTokenExpiry,
+  getSessionUser,
+  setToken,
+  clearToken,
+  isTokenExpiringSoon,
+  purgeLegacyStorage,
+} from './tokenStore';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const DEFAULT_EXPIRY_MS = 900000;
+const REFRESH_THRESHOLD_MS = 60000;
 
-const TOKEN_KEY = 'virex_token';
-const TOKEN_EXPIRY_KEY = 'virex_token_expiry';
-const DEFAULT_EXPIRY_MS = 86400000;
-const REFRESH_THRESHOLD_MS = 120000;
+export {
+  getToken,
+  getTokenExpiry,
+  getSessionUser,
+  setToken,
+  clearToken,
+  isTokenExpiringSoon,
+  purgeLegacyStorage,
+};
 
-export function getTokenExpiry() {
-  try {
-    const raw = localStorage.getItem(TOKEN_EXPIRY_KEY);
-    if (!raw) return null;
-    const parsed = parseInt(raw, 10);
-    return Number.isFinite(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+const authExpiredListeners = new Set();
+
+export function onAuthExpired(listener) {
+  authExpiredListeners.add(listener);
+  return () => {
+    authExpiredListeners.delete(listener);
+  };
 }
 
-export function getToken() {
-  try {
-    const token = localStorage.getItem(TOKEN_KEY);
-    const expiry = getTokenExpiry();
-    if (!token || !expiry) return null;
-    if (Date.now() > expiry) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(TOKEN_EXPIRY_KEY);
-      return null;
+function notifyAuthExpired() {
+  authExpiredListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
     }
-    return token;
-  } catch {
-    return null;
-  }
+  });
 }
 
-export function setToken(token, expiresInMs) {
-  localStorage.setItem(TOKEN_KEY, token);
-  if (expiresInMs) {
-    localStorage.setItem(TOKEN_EXPIRY_KEY, String(Date.now() + expiresInMs));
-  }
-}
-
-export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(TOKEN_EXPIRY_KEY);
-}
-
-export function isTokenExpiringSoon(thresholdMs = REFRESH_THRESHOLD_MS) {
-  const expiry = getTokenExpiry();
-  if (!expiry) return false;
-  return expiry - Date.now() <= thresholdMs;
+function isAuthEndpoint(path) {
+  return (
+    path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/register') ||
+    path.startsWith('/api/auth/refresh') ||
+    path.startsWith('/api/auth/logout')
+  );
 }
 
 let pendingRefreshPromise = null;
 
 /**
- * Ensures a valid, non-expired JWT is available before establishing or reconnecting
- * a WebSocket session. Proactively refreshes the token if it is near expiration.
+ * Single-flight silent refresh via HttpOnly refresh cookie.
+ * Concurrent API/STOMP callers share one in-flight POST /api/auth/refresh request.
  */
-export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
-  const token = getToken();
-  if (!token) {
-    return null;
-  }
-  if (!isTokenExpiringSoon(thresholdMs)) {
-    return token;
-  }
-
+export async function refreshAccessToken() {
   if (!pendingRefreshPromise) {
     pendingRefreshPromise = (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
           method: 'POST',
+          credentials: 'include',
           headers: {
-            Authorization: `Bearer ${token}`,
+            'X-Requested-With': 'XMLHttpRequest',
             'Content-Type': 'application/json',
           },
         });
         if (!res.ok) {
           if (res.status === 401 || res.status === 403) {
             clearToken();
-            return null;
+            notifyAuthExpired();
           }
-          return token;
+          return null;
         }
         const data = await res.json();
-        if (data?.token) {
-          setToken(data.token, data.expiresInMs || DEFAULT_EXPIRY_MS);
-          return data.token;
+        const nextToken = data?.accessToken || data?.token;
+        if (!nextToken) {
+          return null;
         }
-        return token;
+        setToken(nextToken, data.expiresInMs || DEFAULT_EXPIRY_MS, {
+          email: data.email,
+          role: data.role,
+        });
+        return nextToken;
       } catch {
-        // Network still recovering; return current non-expired token if still valid
         return getToken();
       } finally {
         pendingRefreshPromise = null;
@@ -98,6 +94,53 @@ export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
   }
 
   return pendingRefreshPromise;
+}
+
+/**
+ * Restores an authenticated browser session cleanly from the HttpOnly refresh cookie.
+ */
+export async function hydrateSession() {
+  purgeLegacyStorage();
+  const existingToken = getToken();
+  if (existingToken && !isTokenExpiringSoon(REFRESH_THRESHOLD_MS)) {
+    const existingUser = getSessionUser();
+    if (existingUser) {
+      return existingUser;
+    }
+  }
+  const refreshedToken = await refreshAccessToken();
+  if (!refreshedToken) {
+    return null;
+  }
+  return getSessionUser();
+}
+
+/**
+ * Ensures a valid, non-expired JWT is available in memory before API or WebSocket use.
+ */
+export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
+  const token = getToken();
+  if (token && !isTokenExpiringSoon(thresholdMs)) {
+    return token;
+  }
+  return refreshAccessToken();
+}
+
+export async function logoutSession() {
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+  } catch {
+    // Always clear local in-memory session even if network is unavailable
+  } finally {
+    clearToken();
+    notifyAuthExpired();
+  }
 }
 
 function buildUrl(path, params) {
@@ -131,33 +174,58 @@ function splitOptions(optionsOrHeaders) {
   return { headers: optionsOrHeaders, params: undefined };
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, retried = false) {
   const url = buildUrl(path, options.params);
+  const authEndpoint = isAuthEndpoint(path);
+
+  let token = getToken();
+  if (!authEndpoint && !retried && getTokenExpiry() !== null && isTokenExpiringSoon(REFRESH_THRESHOLD_MS)) {
+    token = await ensureValidToken(REFRESH_THRESHOLD_MS);
+  }
+
   const headers = { ...options.headers };
-  const token = getToken();
-  if (token) {
+  if (token && !authEndpoint) {
     headers.Authorization = `Bearer ${token}`;
+  }
+  if (authEndpoint) {
+    headers['X-Requested-With'] = 'XMLHttpRequest';
   }
   if (options.body && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
+
   const { params: _params, ...fetchOptions } = options;
+  if (authEndpoint) {
+    fetchOptions.credentials = 'include';
+  }
+
   const res = await fetch(url, { ...fetchOptions, headers });
-  if (res.status === 401) {
+
+  if (res.status === 401 && !authEndpoint) {
+    if (!retried) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
+        return request(path, options, true);
+      }
+    }
     clearToken();
-    window.location.href = '/';
+    notifyAuthExpired();
     throw new Error('Unauthorized');
   }
+
   if (!res.ok) {
     let detail = res.statusText;
     try {
       const body = await res.json();
       detail = body.error || body.validationErrors || JSON.stringify(body);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     const err = new Error(detail);
     err.status = res.status;
     throw err;
   }
+
   if (res.status === 204) return null;
   return res.json();
 }

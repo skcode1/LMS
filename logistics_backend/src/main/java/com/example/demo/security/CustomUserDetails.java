@@ -52,6 +52,10 @@ public class CustomUserDetails implements UserDetails {
         return user.isEnabled();
     }
 
+    public Long getId() {
+        return user.getId();
+    }
+
     public User getUser() {
         return user;
     }
