@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getToken, setToken, clearToken } from '../api/client';
+import { disconnectSharedStompService } from '../websocket/stompClient';
 
 const AuthContext = createContext(null);
 
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    disconnectSharedStompService();
     clearToken();
     setUser(null);
   };

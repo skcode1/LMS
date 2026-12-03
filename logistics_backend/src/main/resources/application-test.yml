@@ -31,3 +31,8 @@ jwt:
 
 cors:
   allowed-origins: http://localhost:5173
+
+app:
+  websocket:
+    allowed-origins: http://localhost:5173
+    redis-channel: lms:websocket:broadcast:test

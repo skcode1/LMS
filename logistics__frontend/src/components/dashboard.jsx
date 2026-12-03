@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Package, Truck, Activity, AlertTriangle, TrendingUp, Clock } from "lucide-react";
 import { api } from '../api/client';
+import { useStompSubscription } from '../hooks/useStompSubscription';
 
 const StatCard = ({ title, value, trend, icon, subtitle }) => (
   <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
@@ -69,6 +70,13 @@ const Dashboard = () => {
   const [etaResult, setEtaResult] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const handleTelemetryEvent = useCallback((event) => {
+    if (!event || typeof event !== 'object') return;
+    setEvents((prev) => [event, ...prev].slice(0, 50));
+  }, []);
+
+  const { status: wsStatus } = useStompSubscription('/topic/telemetry', handleTelemetryEvent);
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -133,10 +141,21 @@ const Dashboard = () => {
           <EtaChart result={etaResult} />
         </div>
         <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-          <h3 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
-            <Clock size={20} className="text-slate-400" />
-            Live Event Stream
-          </h3>
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <Clock size={20} className="text-slate-400" />
+              Live Event Stream
+            </h3>
+            <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
+              wsStatus === 'connected'
+                ? 'bg-emerald-50 text-emerald-700'
+                : wsStatus === 'reconnecting' || wsStatus === 'connecting'
+                  ? 'bg-amber-50 text-amber-700'
+                  : 'bg-slate-100 text-slate-500'
+            }`}>
+              {wsStatus === 'connected' ? 'LIVE' : wsStatus === 'reconnecting' || wsStatus === 'connecting' ? 'SYNCING' : 'OFFLINE'}
+            </span>
+          </div>
           <div className="space-y-6">
             {events.length > 0 ? (
               events.map((e, i) => {

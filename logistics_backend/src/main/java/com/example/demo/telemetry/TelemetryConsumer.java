@@ -1,21 +1,23 @@
 package com.example.demo.telemetry;
 
+import com.example.demo.websocket.RedisWebSocketBridge;
+import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
+import org.springframework.data.redis.connection.stream.ReadOffset;
+import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import jakarta.annotation.PostConstruct;
 
 @Slf4j
 @Component
@@ -26,7 +28,8 @@ public class TelemetryConsumer {
     private static final String CONSUMER_GROUP = "logistics-webui";
 
     private final StringRedisTemplate redisTemplate;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final RedisWebSocketBridge webSocketBridge;
+    private final String consumerName = "node-" + UUID.randomUUID().toString().substring(0, 8);
 
     @PostConstruct
     public void init() {
@@ -42,18 +45,22 @@ public class TelemetryConsumer {
     public void consumeOnce() {
         try {
             List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
-                    .read(Consumer.from(STREAM_KEY, CONSUMER_GROUP),
+                    .read(Consumer.from(CONSUMER_GROUP, consumerName),
                             StreamReadOptions.empty().count(10)
-                                    .block(Duration.ofMillis(500)));
+                                    .block(Duration.ofMillis(500)),
+                            StreamOffset.create(STREAM_KEY, ReadOffset.lastConsumed()));
+            if (records == null || records.isEmpty()) {
+                return;
+            }
             for (MapRecord<String, Object, Object> record : records) {
                 Map<Object, Object> raw = record.getValue();
                 Map<String, String> value = new HashMap<>();
                 raw.forEach((k, v) -> value.put(String.valueOf(k), String.valueOf(v)));
-                messagingTemplate.convertAndSend("/topic/telemetry", Map.of(
-                        "type", value.get("type"),
-                        "description", value.get("description"),
-                        "entityId", value.get("entityId"),
-                        "timestamp", value.get("timestamp")
+                webSocketBridge.broadcast("/topic/telemetry", Map.of(
+                        "type", value.getOrDefault("type", ""),
+                        "description", value.getOrDefault("description", ""),
+                        "entityId", value.getOrDefault("entityId", ""),
+                        "timestamp", value.getOrDefault("timestamp", "")
                 ));
                 redisTemplate.opsForStream().acknowledge(STREAM_KEY, CONSUMER_GROUP, record.getId());
             }

@@ -114,4 +114,24 @@ class AuthControllerTest {
             .content(objectMapper.writeValueAsString(req)))
             .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void refresh_withValidBearerToken_returnsNewToken() throws Exception {
+        CustomUserDetails details = new CustomUserDetails(new User("a@b.com", "pass", User.Role.OPERATOR));
+        when(jwtUtil.extractEmail("old-token")).thenReturn("a@b.com");
+        when(jwtUtil.validateToken("old-token", details)).thenReturn(true);
+        when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(details);
+        when(jwtUtil.generateToken("a@b.com", "OPERATOR")).thenReturn("refreshed-token");
+
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("Authorization", "Bearer old-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("refreshed-token"));
+    }
+
+    @Test
+    void refresh_withoutAuth_rejected() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh"))
+                .andExpect(status().isForbidden());
+    }
 }
