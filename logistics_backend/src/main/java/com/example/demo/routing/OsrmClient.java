@@ -2,7 +2,6 @@ package com.example.demo.routing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +16,9 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 public class OsrmClient {
 
     private final OsrmProperties properties;
-    private RestTemplate restTemplate;
+    private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
+
     public OsrmClient(OsrmProperties properties,
                       @Autowired(required = false) RestTemplateBuilder restTemplateBuilder,
                       ObjectMapper objectMapper) {
@@ -29,6 +29,8 @@ public class OsrmClient {
                     .setConnectTimeout(java.time.Duration.ofMillis(properties.getConnectTimeoutMs()))
                     .setReadTimeout(java.time.Duration.ofMillis(properties.getReadTimeoutMs()))
                     .build();
+        } else {
+            this.restTemplate = new RestTemplate();
         }
     }
 

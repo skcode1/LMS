@@ -11,6 +11,8 @@ import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -33,14 +35,16 @@ public class TelemetryConsumer {
         } catch (Exception e) {
             log.debug("Consumer group may already exist: {}", e.getMessage());
         }
-        consumeOnce();
     }
 
+    @Async
+    @Scheduled(fixedDelayString = "${logistics.telemetry.poll.delay.ms:2000}")
     public void consumeOnce() {
         try {
             List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
                     .read(Consumer.from(STREAM_KEY, CONSUMER_GROUP),
-                            StreamReadOptions.empty().count(10).block(Duration.ofSeconds(2)));
+                            StreamReadOptions.empty().count(10)
+                                    .block(Duration.ofMillis(500)));
             for (MapRecord<String, Object, Object> record : records) {
                 Map<Object, Object> raw = record.getValue();
                 Map<String, String> value = new HashMap<>();
