@@ -3,12 +3,15 @@ package com.example.demo.config;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.UserDetailsServiceImpl;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -25,6 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -37,15 +41,50 @@ public class SecurityConfig {
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
     private final List<String> allowedOrigins;
+    private final Environment environment;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
+                          Environment environment,
                           @Value("${cors.allowed-origins:http://localhost:5173}") String allowedOriginsCsv) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
+        this.environment = environment;
         this.allowedOrigins = List.of(allowedOriginsCsv.split("\\s*,\\s*"));
     }
 
+    /**
+     * Dedicated filter chain for the isolated management port (e.g. 8081).
+     * Uses AntPathRequestMatcher exclusively so it never requires root DispatcherServlet
+     * registration inside Spring Boot's secondary management ServletContext.
+     */
     @Bean
+    @Order(1)
+    public SecurityFilterChain managementPortSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher(this::matchesSeparateManagementPortRequest)
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                AntPathRequestMatcher.antMatcher("/actuator/health"),
+                                AntPathRequestMatcher.antMatcher("/actuator/health/liveness"),
+                                AntPathRequestMatcher.antMatcher("/actuator/health/readiness")
+                        ).permitAll()
+                        .requestMatchers(
+                                AntPathRequestMatcher.antMatcher("/actuator/prometheus"),
+                                AntPathRequestMatcher.antMatcher("/actuator/info")
+                        ).access(internalNetworkOrAdminAuthorizationManager())
+                        .requestMatchers(AntPathRequestMatcher.antMatcher("/actuator/**")).hasRole("ADMIN")
+                        .anyRequest().denyAll()
+                )
+                .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userDetailsService),
+                        UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -56,10 +95,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/refresh").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/ws/**", "/telemetry/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/actuator/prometheus").access(prometheusScrapeAuthorizationManager())
-                        .requestMatchers("/actuator/**").hasRole("ADMIN")
+                        .requestMatchers("/v3/api-docs/**", "/v3/api-docs", "/swagger-ui/**", "/swagger-ui.html")
+                                .hasRole("ADMIN")
+                        .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")
+                                .access(singlePortHealthAuthorizationManager())
+                        .requestMatchers("/actuator/prometheus", "/actuator/info")
+                                .access(singlePortInternalAuthorizationManager())
+                        .requestMatchers("/actuator/**")
+                                .access(singlePortAdminAuthorizationManager())
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated()
@@ -69,19 +112,86 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Allows Prometheus scraping from internal/loopback Docker networks or authenticated ADMIN users,
-     * while blocking unauthenticated public internet requests to /actuator/prometheus.
-     */
-    private AuthorizationManager<RequestAuthorizationContext> prometheusScrapeAuthorizationManager() {
+    private boolean matchesSeparateManagementPortRequest(HttpServletRequest request) {
+        Integer separateManagementPort = resolveSeparateManagementPort();
+        return separateManagementPort != null && request.getLocalPort() == separateManagementPort;
+    }
+
+    private AuthorizationManager<RequestAuthorizationContext> internalNetworkOrAdminAuthorizationManager() {
         return (authenticationSupplier, context) -> {
-            Authentication auth = authenticationSupplier.get();
-            boolean isAdmin = auth != null && auth.isAuthenticated()
-                    && auth.getAuthorities().stream()
-                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            boolean isInternalNetwork = isInternalIpAddress(context.getRequest().getRemoteAddr());
-            return new AuthorizationDecision(isAdmin || isInternalNetwork);
+            boolean admin = isAdmin(authenticationSupplier.get());
+            boolean internal = isInternalIpAddress(context.getRequest().getRemoteAddr());
+            return new AuthorizationDecision(admin || internal);
         };
+    }
+
+    /**
+     * When a separate management port is active, all /actuator/** traffic arriving on the public
+     * API port is unconditionally denied. In single-port test contexts, probes remain permitted.
+     */
+    private AuthorizationManager<RequestAuthorizationContext> singlePortHealthAuthorizationManager() {
+        return (authenticationSupplier, context) ->
+                new AuthorizationDecision(resolveSeparateManagementPort() == null);
+    }
+
+    private AuthorizationManager<RequestAuthorizationContext> singlePortInternalAuthorizationManager() {
+        return (authenticationSupplier, context) -> {
+            if (resolveSeparateManagementPort() != null) {
+                return new AuthorizationDecision(false);
+            }
+            boolean admin = isAdmin(authenticationSupplier.get());
+            boolean internal = isInternalIpAddress(context.getRequest().getRemoteAddr());
+            return new AuthorizationDecision(admin || internal);
+        };
+    }
+
+    private AuthorizationManager<RequestAuthorizationContext> singlePortAdminAuthorizationManager() {
+        return (authenticationSupplier, context) -> {
+            if (resolveSeparateManagementPort() != null) {
+                return new AuthorizationDecision(false);
+            }
+            return new AuthorizationDecision(isAdmin(authenticationSupplier.get()));
+        };
+    }
+
+    private boolean isAdmin(Authentication auth) {
+        return auth != null && auth.isAuthenticated()
+                && auth.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private Integer resolveSeparateManagementPort() {
+        Integer localMgmtPort = environment.getProperty("local.management.port", Integer.class);
+        Integer localServerPort = environment.getProperty("local.server.port", Integer.class);
+        if (localMgmtPort != null && localMgmtPort > 0) {
+            if (localServerPort != null && localMgmtPort.equals(localServerPort)) {
+                return null;
+            }
+            return localMgmtPort;
+        }
+
+        Integer configuredMgmtPort = parsePort(environment.getProperty("management.server.port"));
+        if (configuredMgmtPort != null && configuredMgmtPort > 0) {
+            Integer configuredServerPort = parsePort(environment.getProperty("server.port"));
+            int effectiveServerPort = localServerPort != null
+                    ? localServerPort
+                    : (configuredServerPort != null ? configuredServerPort : 8080);
+            if (!configuredMgmtPort.equals(effectiveServerPort)) {
+                return configuredMgmtPort;
+            }
+        }
+        return null;
+    }
+
+    private Integer parsePort(String rawPort) {
+        if (rawPort == null || rawPort.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(rawPort.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private boolean isInternalIpAddress(String remoteAddr) {

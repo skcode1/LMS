@@ -33,6 +33,12 @@ cors:
   allowed-origins: http://localhost:5173
 
 management:
+  server:
+    port:
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
   tracing:
     sampling:
       probability: 0.0
