@@ -47,4 +47,16 @@ class DataSeederTest {
 
         verify(repo, never()).save(any());
     }
+
+    @Test
+    void skipsSeedingWhenCredentialsAreBlank() {
+        UserRepository repo = mock(UserRepository.class);
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(repo.count()).thenReturn(0L);
+
+        DataSeeder seeder = new DataSeeder(repo, encoder, "admin@virex.com", " ", "", "op-pass");
+        seeder.run();
+
+        verify(repo, never()).save(any());
+    }
 }

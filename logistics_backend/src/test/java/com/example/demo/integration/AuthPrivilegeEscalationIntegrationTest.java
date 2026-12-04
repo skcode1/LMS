@@ -1,6 +1,8 @@
 package com.example.demo.integration;
 
+import com.example.demo.entity.SecurityAuditLog;
 import com.example.demo.entity.User;
+import com.example.demo.repository.SecurityAuditLogRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtUtil;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,9 +10,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -30,15 +34,22 @@ class AuthPrivilegeEscalationIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
+    @Autowired private SecurityAuditLogRepository securityAuditLogRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtUtil jwtUtil;
     @Autowired private ObjectMapper objectMapper;
+
+    @Value("${app.seed.admin-email}") private String seedAdminEmail;
+    @Value("${app.seed.admin-password}") private String seedAdminPassword;
+    @Value("${app.seed.operator-email}") private String seedOperatorEmail;
+    @Value("${app.seed.operator-password}") private String seedOperatorPassword;
 
     private String adminToken;
     private String operatorToken;
 
     @BeforeEach
     void setUp() {
+        securityAuditLogRepository.deleteAll();
         userRepository.deleteAll();
         userRepository.save(new User("sec-admin@virex.com", passwordEncoder.encode("secret123"), User.Role.ADMIN));
         userRepository.save(new User("sec-op@virex.com", passwordEncoder.encode("secret123"), User.Role.OPERATOR));
@@ -139,5 +150,83 @@ class AuthPrivilegeEscalationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"bad@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"SUPERUSER\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void strictPortalRoleIsolationBlocksCrossPortalLoginsAndLogsAuditEvents() throws Exception {
+        // Seed designated ADMIN and OPERATOR using configured bootstrap properties
+        userRepository.save(new User(seedAdminEmail, passwordEncoder.encode(seedAdminPassword), User.Role.ADMIN));
+        userRepository.save(new User(seedOperatorEmail, passwordEncoder.encode(seedOperatorPassword), User.Role.OPERATOR));
+
+        // Public registration with spoofed ADMIN role creates CUSTOMER
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+
+        // 1. CUSTOMER + expectedRole CUSTOMER -> 200 OK
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"CUSTOMER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+
+        // 2. CUSTOMER + expectedRole ADMIN -> 401 Unauthorized + audit logged
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"ADMIN\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        // 3. CUSTOMER + expectedRole OPERATOR -> 401 Unauthorized
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"OPERATOR\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        // 4. Designated ADMIN + expectedRole ADMIN -> 200 OK
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + seedAdminEmail + "\",\"password\":\"" + seedAdminPassword + "\",\"expectedRole\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        // 5. Designated ADMIN + expectedRole CUSTOMER -> 401 Unauthorized
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + seedAdminEmail + "\",\"password\":\"" + seedAdminPassword + "\",\"expectedRole\":\"CUSTOMER\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        // 6. Designated OPERATOR + expectedRole OPERATOR -> 200 OK
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + seedOperatorEmail + "\",\"password\":\"" + seedOperatorPassword + "\",\"expectedRole\":\"OPERATOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("OPERATOR"));
+
+        // 7. Designated OPERATOR + expectedRole CUSTOMER -> 401 Unauthorized
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + seedOperatorEmail + "\",\"password\":\"" + seedOperatorPassword + "\",\"expectedRole\":\"CUSTOMER\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        // Verify wrong-password message matches cross-portal error message (no enumeration)
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"WrongPass#2026\",\"expectedRole\":\"CUSTOMER\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        // Verify security audit logs recorded all 4 PORTAL_ROLE_MISMATCH attempts
+        var mismatchLogs = securityAuditLogRepository.findByEventTypeOrderByCreatedAtDesc(
+                "PORTAL_ROLE_MISMATCH", PageRequest.of(0, 10));
+        assertEquals(4, mismatchLogs.getTotalElements());
+        SecurityAuditLog latestLog = mismatchLogs.getContent().get(0);
+        assertEquals("FAILURE", latestLog.getOutcome());
+        assertTrue(latestLog.getDetails().contains("Expected portal role="));
     }
 }

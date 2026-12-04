@@ -1,8 +1,8 @@
 package com.example.demo.dto;
 
+import com.example.demo.entity.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 
 public class LoginRequest {
 
@@ -12,6 +12,8 @@ public class LoginRequest {
 
     @NotBlank
     private String password;
+
+    private User.Role expectedRole;
 
     public LoginRequest() {
     }
@@ -30,5 +32,13 @@ public class LoginRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public User.Role getExpectedRole() {
+        return expectedRole;
+    }
+
+    public void setExpectedRole(User.Role expectedRole) {
+        this.expectedRole = expectedRole;
     }
 }

@@ -36,6 +36,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -122,6 +123,21 @@ public class AuthController {
 
         CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserByUsername(normalizedEmail);
         User user = userDetails.getUser();
+
+        if (request.getExpectedRole() != null && user.getRole() != request.getExpectedRole()) {
+            auditService.record(
+                    "PORTAL_ROLE_MISMATCH",
+                    user.getEmail(),
+                    user.getEmail(),
+                    ipAddress,
+                    userAgent,
+                    "FAILURE",
+                    "Expected portal role=" + request.getExpectedRole() + ", actual role=" + user.getRole()
+            );
+            loginProtectionService.recordFailedLogin(
+                    normalizedEmail, ipAddress, userAgent, "LOGIN_FAILURE");
+            throw new BadCredentialsException("Invalid credentials or selected portal");
+        }
 
         if (user.isMfaEnabled()) {
             String challengeToken = jwtUtil.generateMfaChallengeToken(user.getEmail());

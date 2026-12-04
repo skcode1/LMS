@@ -47,8 +47,10 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -117,6 +119,48 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.accessToken").value("token-123"))
             .andExpect(jsonPath("$.email").value("a@b.com"))
             .andExpect(jsonPath("$.role").value("ADMIN"));
+    }
+
+    @Test
+    void login_crossPortalMismatch_returnsUnauthorizedRecordsAuditAndBlocksMfaChallenge() throws Exception {
+        User user = new User("op@virex.com", "pass", User.Role.OPERATOR);
+        user.setId(8L);
+        user.setMfaEnabled(true);
+        UserDetails ud = new CustomUserDetails(user);
+        when(userRepository.findByEmail("op@virex.com")).thenReturn(Optional.of(user));
+        when(userDetailsService.loadUserByUsername("op@virex.com")).thenReturn(ud);
+
+        LoginRequest req = new LoginRequest();
+        req.setEmail("op@virex.com");
+        req.setPassword("VirexPass#2026");
+        req.setExpectedRole(User.Role.ADMIN);
+
+        mockMvc.perform(post("/api/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(req)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
+
+        verify(auditService).record(
+                eq("PORTAL_ROLE_MISMATCH"),
+                eq("op@virex.com"),
+                eq("op@virex.com"),
+                any(),
+                any(),
+                eq("FAILURE"),
+                contains("Expected portal role=ADMIN, actual role=OPERATOR")
+        );
+        verify(loginProtectionService).recordFailedLogin(eq("op@virex.com"), any(), any(), eq("LOGIN_FAILURE"));
+        verify(jwtUtil, never()).generateMfaChallengeToken(any());
+        verify(jwtUtil, never()).generateToken(any(), any());
+    }
+
+    @Test
+    void login_invalidExpectedRoleEnum_returnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"a@b.com\",\"password\":\"VirexPass#2026\",\"expectedRole\":\"SUPERUSER\"}"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

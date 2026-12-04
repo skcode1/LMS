@@ -115,6 +115,11 @@ app:
     authenticated-requests-per-minute: ${API_RATE_LIMIT_AUTH_RPM:120}
     anonymous-requests-per-minute: ${API_RATE_LIMIT_ANON_RPM:30}
     write-requests-per-minute: ${API_RATE_LIMIT_WRITE_RPM:40}
+  seed:
+    admin-email: ${SEED_ADMIN_EMAIL:}
+    admin-password: ${SEED_ADMIN_PASSWORD:}
+    operator-email: ${SEED_OPERATOR_EMAIL:}
+    operator-password: ${SEED_OPERATOR_PASSWORD:}
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:${CORS_ALLOWED_ORIGINS:}}
 

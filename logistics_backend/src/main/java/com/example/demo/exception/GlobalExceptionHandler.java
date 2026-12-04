@@ -113,7 +113,7 @@ public class GlobalExceptionHandler {
         ApiError apiError = new ApiError(
                 Instant.now(),
                 HttpStatus.UNAUTHORIZED.value(),
-                "Invalid email or password",
+                "Invalid credentials or selected portal",
                 null,
                 request.getDescription(false)
         );
