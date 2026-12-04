@@ -84,7 +84,7 @@ public class JwtProperties {
 
         private String name = "lms_refresh_token";
         private boolean secure = false;
-        private String sameSite = "Lax";
+        private String sameSite = "Strict";
         private String path = "/api/auth";
 
         public String getName() {

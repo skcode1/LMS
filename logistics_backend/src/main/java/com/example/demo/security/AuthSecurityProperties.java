@@ -28,7 +28,8 @@ public class AuthSecurityProperties {
 
     public static class RateLimit {
 
-        private int maxAttemptsPerIp = 15;
+        private int maxAttemptsPerIp = 10;
+        private int maxAttemptsPerEmail = 10;
         private int windowSeconds = 60;
 
         public int getMaxAttemptsPerIp() {
@@ -37,6 +38,14 @@ public class AuthSecurityProperties {
 
         public void setMaxAttemptsPerIp(int maxAttemptsPerIp) {
             this.maxAttemptsPerIp = maxAttemptsPerIp;
+        }
+
+        public int getMaxAttemptsPerEmail() {
+            return maxAttemptsPerEmail;
+        }
+
+        public void setMaxAttemptsPerEmail(int maxAttemptsPerEmail) {
+            this.maxAttemptsPerEmail = maxAttemptsPerEmail;
         }
 
         public int getWindowSeconds() {

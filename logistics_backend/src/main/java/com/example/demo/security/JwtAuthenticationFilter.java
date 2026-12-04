@@ -6,8 +6,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Collections;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -64,8 +66,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (customUser.isEnabled()
                         && customUser.isAccountNonLocked()
                         && jwtUtil.validateToken(jwt, customUser)) {
+                    boolean passwordChangeOnly = jwtUtil.isPasswordChangeOnlyToken(jwt);
+                    if (passwordChangeOnly && !isPasswordRotationPath(request.getRequestURI())) {
+                        SecurityContextHolder.clearContext();
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json");
+                        response.getWriter().write(
+                                "{\"error\":\"Password change required before accessing this resource\",\"code\":\"PASSWORD_EXPIRED\"}");
+                        return;
+                    }
+                    var authorities = passwordChangeOnly
+                            ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_PASSWORD_CHANGE_ONLY"))
+                            : customUser.getAuthorities();
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            customUser, null, customUser.getAuthorities());
+                            customUser, null, authorities);
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 } else {
@@ -98,5 +112,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json");
         response.getWriter().write("{\"error\":\"Access token expired, revoked, or invalid\"}");
+    }
+
+    private boolean isPasswordRotationPath(String path) {
+        return "/api/auth/change-password".equals(path)
+                || "/api/auth/logout".equals(path)
+                || "/api/auth/logout-all".equals(path);
     }
 }

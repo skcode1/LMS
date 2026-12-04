@@ -1,5 +1,6 @@
 package com.example.demo.security;
 
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
 import java.time.Duration;
@@ -7,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
@@ -16,8 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Enforces per-IP sliding-window rate limits (Redis atomic INCR + EXPIRE with in-memory fallback)
- * and progressive account lockout tracking backed by the users table.
+ * Enforces per-IP and per-normalized-email sliding-window rate limits (Redis atomic INCR + EXPIRE
+ * with an in-memory fallback) and progressive account lockout tracking backed by the users table.
  */
 @Slf4j
 @Service
@@ -43,32 +45,27 @@ public class LoginProtectionService {
 
     public void checkRateLimit(String action, String ipAddress, String actorEmail, String userAgent) {
         String safeIp = (ipAddress == null || ipAddress.isBlank()) ? "unknown" : ipAddress.trim();
-        int maxAttempts = Math.max(1, properties.getRateLimit().getMaxAttemptsPerIp());
+        int maxPerIp = Math.max(1, properties.getRateLimit().getMaxAttemptsPerIp());
         int windowSeconds = Math.max(1, properties.getRateLimit().getWindowSeconds());
 
-        String key = action + ":" + safeIp;
-        try {
-            String redisKey = RATE_LIMIT_PREFIX + key;
-            Long count = redisTemplate.opsForValue().increment(redisKey);
-            if (count != null && count == 1L) {
-                redisTemplate.expire(redisKey, Duration.ofSeconds(windowSeconds));
-            }
-            if (count != null && count > maxAttempts) {
-                Long ttlSeconds = redisTemplate.getExpire(redisKey);
-                long retryAfter = (ttlSeconds != null && ttlSeconds > 0) ? ttlSeconds : windowSeconds;
-                logRateLimited(action, actorEmail, safeIp, userAgent, retryAfter);
-                throw new RateLimitExceededException("Too many authentication attempts. Please retry later.", retryAfter);
-            }
-            return;
-        } catch (DataAccessException ex) {
-            log.warn("Redis unavailable for auth rate limit; using in-memory sliding window fallback: {}",
-                    ex.getMessage());
+        long ipRetryAfter = incrementAndCheckWindow(action + ":ip:" + safeIp, maxPerIp, windowSeconds);
+        if (ipRetryAfter > 0) {
+            logRateLimited(action, actorEmail, safeIp, userAgent, ipRetryAfter, "IP limit exceeded");
+            throw new RateLimitExceededException(
+                    "Too many authentication attempts. Please retry later.", ipRetryAfter);
         }
 
-        long retryAfter = checkFallbackRateLimit(key, maxAttempts, windowSeconds);
-        if (retryAfter > 0) {
-            logRateLimited(action, actorEmail, safeIp, userAgent, retryAfter);
-            throw new RateLimitExceededException("Too many authentication attempts. Please retry later.", retryAfter);
+        if (actorEmail != null && !actorEmail.isBlank()) {
+            String normalizedEmail = actorEmail.trim().toLowerCase(Locale.ROOT);
+            int maxPerEmail = Math.max(1, properties.getRateLimit().getMaxAttemptsPerEmail());
+            long emailRetryAfter = incrementAndCheckWindow(
+                    action + ":email:" + normalizedEmail, maxPerEmail, windowSeconds);
+            if (emailRetryAfter > 0) {
+                logRateLimited(action, normalizedEmail, safeIp, userAgent, emailRetryAfter,
+                        "Account email rate limit exceeded");
+                throw new RateLimitExceededException(
+                        "Too many authentication attempts for this account. Please retry later.", emailRetryAfter);
+            }
         }
     }
 
@@ -85,12 +82,15 @@ public class LoginProtectionService {
         if (lockedUntil.isAfter(now)) {
             long retryAfter = Math.max(1L, Duration.between(now, lockedUntil).getSeconds());
             auditService.record(
-                    "ACCOUNT_LOCKED",
+                    SecurityAuditEventType.ACCOUNT_LOCKED,
                     user.getEmail(),
                     user.getEmail(),
+                    user.getRole().name(),
+                    null,
                     ipAddress,
                     userAgent,
-                    "BLOCKED",
+                    "FAILURE",
+                    "Account locked until " + lockedUntil,
                     "Login attempted while account is temporarily locked"
             );
             throw new AccountLockedException(
@@ -105,15 +105,19 @@ public class LoginProtectionService {
 
     @Transactional(noRollbackFor = AccountLockedException.class)
     public void recordFailedLogin(String normalizedEmail, String ipAddress, String userAgent, String auditEvent) {
+        SecurityAuditEventType eventType = resolveAuditEventType(auditEvent, SecurityAuditEventType.LOGIN_FAILED);
         User user = userRepository.findByEmail(normalizedEmail).orElse(null);
         if (user == null) {
             auditService.record(
-                    auditEvent,
+                    eventType,
                     normalizedEmail,
                     normalizedEmail,
+                    null,
+                    null,
                     ipAddress,
                     userAgent,
                     "FAILURE",
+                    "Invalid credentials",
                     "Invalid credentials"
             );
             return;
@@ -131,12 +135,15 @@ public class LoginProtectionService {
 
             long retryAfter = durationMinutes * 60L;
             auditService.record(
-                    "ACCOUNT_LOCKED",
+                    SecurityAuditEventType.ACCOUNT_LOCKED,
                     normalizedEmail,
                     normalizedEmail,
+                    user.getRole().name(),
+                    null,
                     ipAddress,
                     userAgent,
-                    "BLOCKED",
+                    "FAILURE",
+                    "Exceeded max failed login attempts (" + nextFailures + "/" + maxFailures + ")",
                     "Account locked for " + durationMinutes + " minutes after " + nextFailures + " failed attempts"
             );
             throw new AccountLockedException(
@@ -145,12 +152,15 @@ public class LoginProtectionService {
 
         userRepository.save(user);
         auditService.record(
-                auditEvent,
+                eventType,
                 normalizedEmail,
                 normalizedEmail,
+                user.getRole().name(),
+                null,
                 ipAddress,
                 userAgent,
                 "FAILURE",
+                "Authentication failure (" + nextFailures + "/" + maxFailures + ")",
                 "Attempt " + nextFailures + " of " + maxFailures
         );
     }
@@ -167,6 +177,48 @@ public class LoginProtectionService {
         }
     }
 
+    @Transactional
+    public void unlockAccount(User targetUser, String adminActor, String ipAddress, String userAgent) {
+        if (targetUser == null) {
+            return;
+        }
+        targetUser.setFailedLoginAttempts(0);
+        targetUser.setLockedUntil(null);
+        userRepository.save(targetUser);
+
+        auditService.record(
+                SecurityAuditEventType.ADMIN_ACCOUNT_UNLOCKED,
+                adminActor,
+                targetUser.getEmail(),
+                targetUser.getRole().name(),
+                null,
+                ipAddress,
+                userAgent,
+                "SUCCESS",
+                null,
+                "Account manually unlocked by administrator"
+        );
+    }
+
+    private long incrementAndCheckWindow(String key, int maxAttempts, int windowSeconds) {
+        try {
+            String redisKey = RATE_LIMIT_PREFIX + key;
+            Long count = redisTemplate.opsForValue().increment(redisKey);
+            if (count != null && count == 1L) {
+                redisTemplate.expire(redisKey, Duration.ofSeconds(windowSeconds));
+            }
+            if (count != null && count > maxAttempts) {
+                Long ttlSeconds = redisTemplate.getExpire(redisKey);
+                return (ttlSeconds != null && ttlSeconds > 0) ? ttlSeconds : windowSeconds;
+            }
+            return 0L;
+        } catch (DataAccessException ex) {
+            log.warn("Redis unavailable for auth rate limit; using in-memory sliding window fallback: {}",
+                    ex.getMessage());
+            return checkFallbackRateLimit(key, maxAttempts, windowSeconds);
+        }
+    }
+
     private long checkFallbackRateLimit(String key, int maxAttempts, int windowSeconds) {
         Instant now = Instant.now();
         Instant cutoff = now.minusSeconds(windowSeconds);
@@ -177,26 +229,44 @@ public class LoginProtectionService {
             }
             if (timestamps.size() >= maxAttempts) {
                 Instant oldest = timestamps.peekFirst();
-                long retryAfter = oldest != null
+                return oldest != null
                         ? Math.max(1L, Duration.between(now, oldest.plusSeconds(windowSeconds)).getSeconds())
                         : windowSeconds;
-                return retryAfter;
             }
             timestamps.addLast(now);
             return 0L;
         }
     }
 
-    private void logRateLimited(String action, String actorEmail, String ipAddress, String userAgent, long retryAfter) {
+    private void logRateLimited(String action,
+                                String actorEmail,
+                                String ipAddress,
+                                String userAgent,
+                                long retryAfter,
+                                String reason) {
         auditService.record(
-                "RATE_LIMITED",
+                SecurityAuditEventType.RATE_LIMIT_EXCEEDED,
                 actorEmail,
                 actorEmail,
+                null,
+                null,
                 ipAddress,
                 userAgent,
-                "BLOCKED",
+                "FAILURE",
+                reason,
                 "Rate limit exceeded for action=" + action + " retryAfterSeconds=" + retryAfter
         );
+    }
+
+    private SecurityAuditEventType resolveAuditEventType(String rawEvent, SecurityAuditEventType fallback) {
+        if (rawEvent == null || rawEvent.isBlank()) {
+            return fallback;
+        }
+        try {
+            return SecurityAuditEventType.valueOf(rawEvent);
+        } catch (IllegalArgumentException ex) {
+            return fallback;
+        }
     }
 
     public static class RateLimitExceededException extends RuntimeException {

@@ -1,5 +1,6 @@
 package com.example.demo.integration;
 
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.RefreshTokenRepository;
 import com.example.demo.repository.SecurityAuditLogRepository;
@@ -109,12 +110,12 @@ class IamSafeguardsIntegrationTest {
                             return req;
                         })
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"valid-user@virex.com\",\"password\":\"Str0ng!Virex#99\"}"))
+                        .content("{\"email\":\"valid-user@virex.com\",\"password\":\"Str0ng!Logi#99\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
         assertTrue(auditLogRepository.findAll().stream()
-                .anyMatch(log -> "PASSWORD_REJECTED".equals(log.getEventType())));
+                .anyMatch(log -> SecurityAuditEventType.PASSWORD_REJECTED == log.getEventType()));
     }
 
     @Test

@@ -2,9 +2,12 @@ package com.example.demo.config;
 
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.security.PasswordPolicyValidator;
+import java.time.Instant;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +24,7 @@ public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordPolicyValidator passwordPolicyValidator;
     private final String adminEmail;
     private final String adminPassword;
     private final String operatorEmail;
@@ -28,12 +32,24 @@ public class DataSeeder implements CommandLineRunner {
 
     public DataSeeder(UserRepository userRepository,
                       PasswordEncoder passwordEncoder,
+                      String adminEmail,
+                      String adminPassword,
+                      String operatorEmail,
+                      String operatorPassword) {
+        this(userRepository, passwordEncoder, null, adminEmail, adminPassword, operatorEmail, operatorPassword);
+    }
+
+    @Autowired
+    public DataSeeder(UserRepository userRepository,
+                      PasswordEncoder passwordEncoder,
+                      PasswordPolicyValidator passwordPolicyValidator,
                       @Value("${app.seed.admin-email:}") String adminEmail,
                       @Value("${app.seed.admin-password:}") String adminPassword,
                       @Value("${app.seed.operator-email:}") String operatorEmail,
                       @Value("${app.seed.operator-password:}") String operatorPassword) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.passwordPolicyValidator = passwordPolicyValidator;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
         this.operatorEmail = operatorEmail;
@@ -54,7 +70,18 @@ public class DataSeeder implements CommandLineRunner {
             return;
         }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-        userRepository.save(new User(normalizedEmail, passwordEncoder.encode(rawPassword), role));
+        if (passwordPolicyValidator != null && !passwordPolicyValidator.isCompliant(rawPassword, normalizedEmail)) {
+            log.warn("Bootstrap {} password for {} does not meet PasswordPolicyValidator complexity rules; "
+                    + "rotate via SEED_{}_PASSWORD or /api/auth/change-password",
+                    role, normalizedEmail, role);
+        }
+
+        User user = new User(normalizedEmail, passwordEncoder.encode(rawPassword), role);
+        user.setPasswordChangedAt(Instant.now());
+        User saved = userRepository.save(user);
+        if (passwordPolicyValidator != null && saved != null && saved.getId() != null) {
+            passwordPolicyValidator.recordPasswordHash(saved.getId(), saved.getPassword());
+        }
         log.info("Seeded default user: {} ({})", normalizedEmail, role);
     }
 }

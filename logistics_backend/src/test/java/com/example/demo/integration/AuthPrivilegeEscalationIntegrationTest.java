@@ -1,5 +1,6 @@
 package com.example.demo.integration;
 
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.SecurityAuditLog;
 import com.example.demo.entity.User;
 import com.example.demo.repository.SecurityAuditLogRepository;
@@ -61,7 +62,7 @@ class AuthPrivilegeEscalationIntegrationTest {
     void publicRegisterIgnoresAdminAndOperatorRolesAndEnforcesCustomerRbac() throws Exception {
         MvcResult adminAttempt = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"Attacker-Admin@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"ADMIN\"}"))
+                        .content("{\"email\":\"Attacker-Admin@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andReturn();
@@ -75,7 +76,7 @@ class AuthPrivilegeEscalationIntegrationTest {
 
         MvcResult operatorAttempt = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"attacker-op@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"OPERATOR\"}"))
+                        .content("{\"email\":\"attacker-op@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"OPERATOR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andReturn();
@@ -109,7 +110,7 @@ class AuthPrivilegeEscalationIntegrationTest {
 
     @Test
     void adminProvisioningRequiresAdminRoleAndValidatesRoles() throws Exception {
-        String payload = "{\"email\":\"new-op@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"OPERATOR\"}";
+        String payload = "{\"email\":\"new-op@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"OPERATOR\"}";
 
         // Unauthenticated -> 403
         mockMvc.perform(post("/api/admin/users")
@@ -136,19 +137,28 @@ class AuthPrivilegeEscalationIntegrationTest {
         User createdOp = userRepository.findByEmail("new-op@virex.com").orElseThrow();
         assertEquals(User.Role.OPERATOR, createdOp.getRole());
 
-        // ADMIN provisions ADMIN -> 201 Created
+        // ADMIN provisions ADMIN -> 201 Created (with mustChangePassword=true)
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"new-admin@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"ADMIN\"}"))
+                        .content("{\"email\":\"new-admin@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("ADMIN"));
+                .andExpect(jsonPath("$.role").value("ADMIN"))
+                .andExpect(jsonPath("$.mustChangePassword").value(true));
+
+        // ADMIN attempting to provision CUSTOMER -> 400 Bad Request
+        mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"bad-role@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"CUSTOMER\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("INVALID_PROVISIONING_ROLE")));
 
         // Invalid role enum -> 400 Bad Request
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"bad@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"SUPERUSER\"}"))
+                        .content("{\"email\":\"bad@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"SUPERUSER\"}"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -161,28 +171,28 @@ class AuthPrivilegeEscalationIntegrationTest {
         // Public registration with spoofed ADMIN role creates CUSTOMER
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"role\":\"ADMIN\"}"))
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
         // 1. CUSTOMER + expectedRole CUSTOMER -> 200 OK
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"CUSTOMER\"}"))
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"CUSTOMER\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
         // 2. CUSTOMER + expectedRole ADMIN -> 401 Unauthorized + audit logged
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"ADMIN\"}"))
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"ADMIN\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
         // 3. CUSTOMER + expectedRole OPERATOR -> 401 Unauthorized
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"VirexCust#2026\",\"expectedRole\":\"OPERATOR\"}"))
+                        .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"OPERATOR\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
@@ -223,7 +233,7 @@ class AuthPrivilegeEscalationIntegrationTest {
 
         // Verify security audit logs recorded all 4 PORTAL_ROLE_MISMATCH attempts
         var mismatchLogs = securityAuditLogRepository.findByEventTypeOrderByCreatedAtDesc(
-                "PORTAL_ROLE_MISMATCH", PageRequest.of(0, 10));
+                SecurityAuditEventType.PORTAL_ROLE_MISMATCH, PageRequest.of(0, 10));
         assertEquals(4, mismatchLogs.getTotalElements());
         SecurityAuditLog latestLog = mismatchLogs.getContent().get(0);
         assertEquals("FAILURE", latestLog.getOutcome());

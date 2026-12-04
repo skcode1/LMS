@@ -28,6 +28,7 @@ public class JwtUtil {
 
     public static final String TOKEN_USE_ACCESS = "access";
     public static final String TOKEN_USE_MFA_CHALLENGE = "mfa_challenge";
+    public static final String TOKEN_USE_PASSWORD_CHANGE_ONLY = "password_change_only";
 
     private final String activeKeyId;
     private final SecretKey activeSigningKey;
@@ -101,14 +102,24 @@ public class JwtUtil {
     }
 
     public String generateToken(String email, String role) {
+        return generateToken(email, role, 0, false);
+    }
+
+    public String generateToken(String email, String role, int tokenVersion) {
+        return generateToken(email, role, tokenVersion, false);
+    }
+
+    public String generateToken(String email, String role, int tokenVersion, boolean passwordExpired) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessExpirationMs);
+        String tokenUse = passwordExpired ? TOKEN_USE_PASSWORD_CHANGE_ONLY : TOKEN_USE_ACCESS;
         return Jwts.builder()
                 .header().keyId(activeKeyId).and()
                 .id(UUID.randomUUID().toString())
                 .subject(email)
                 .claim("role", role)
-                .claim("token_use", TOKEN_USE_ACCESS)
+                .claim("tokenVersion", tokenVersion)
+                .claim("token_use", tokenUse)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(activeSigningKey, Jwts.SIG.HS256)
@@ -146,6 +157,22 @@ public class JwtUtil {
         Claims claims = extractAllClaims(token);
         Object tokenUse = claims.get("token_use");
         return tokenUse != null ? String.valueOf(tokenUse) : TOKEN_USE_ACCESS;
+    }
+
+    public int extractTokenVersion(String token) {
+        Claims claims = extractAllClaims(token);
+        Object raw = claims.get("tokenVersion");
+        if (raw instanceof Number num) {
+            return num.intValue();
+        }
+        if (raw instanceof String str && !str.isBlank()) {
+            return Integer.parseInt(str);
+        }
+        return 0;
+    }
+
+    public boolean isPasswordChangeOnlyToken(String token) {
+        return TOKEN_USE_PASSWORD_CHANGE_ONLY.equals(extractTokenUse(token));
     }
 
     public Date extractExpiration(String token) {
@@ -186,8 +213,10 @@ public class JwtUtil {
     public boolean validateToken(String token, CustomUserDetails userDetails) {
         final String email = extractEmail(token);
         final String tokenUse = extractTokenUse(token);
+        final int tokenVersion = extractTokenVersion(token);
         return !TOKEN_USE_MFA_CHALLENGE.equals(tokenUse)
                 && email.equals(userDetails.getUsername())
+                && tokenVersion == userDetails.getTokenVersion()
                 && !isTokenExpired(token);
     }
 

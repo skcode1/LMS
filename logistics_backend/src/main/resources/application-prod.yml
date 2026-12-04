@@ -95,12 +95,13 @@ jwt:
   cookie:
     name: ${JWT_COOKIE_NAME:lms_refresh_token}
     secure: ${JWT_COOKIE_SECURE:true}
-    same-site: ${JWT_COOKIE_SAME_SITE:Lax}
+    same-site: ${JWT_COOKIE_SAME_SITE:Strict}
     path: ${JWT_COOKIE_PATH:/api/auth}
 
 auth:
   rate-limit:
-    max-attempts-per-ip: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:15}
+    max-attempts-per-ip: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:10}
+    max-attempts-per-email: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_EMAIL:10}
     window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
   lockout:
     max-failed-attempts: ${AUTH_LOCKOUT_MAX_FAILED_ATTEMPTS:5}
@@ -120,6 +121,11 @@ app:
     admin-password: ${SEED_ADMIN_PASSWORD:}
     operator-email: ${SEED_OPERATOR_EMAIL:}
     operator-password: ${SEED_OPERATOR_PASSWORD:}
+  security:
+    password-max-age-days: ${APP_SECURITY_PASSWORD_MAX_AGE_DAYS:90}
+    customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
+    password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}
+    mfa-encryption-key: ${APP_MFA_ENCRYPTION_KEY:}
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:${CORS_ALLOWED_ORIGINS:}}
 

@@ -1,7 +1,10 @@
 package com.example.demo.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -20,14 +23,21 @@ public class SecurityAuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "event_type", nullable = false, length = 64)
-    private String eventType;
+    private SecurityAuditEventType eventType;
 
     @Column(name = "actor_email", length = 255)
     private String actorEmail;
 
     @Column(name = "target_email", length = 255)
     private String targetEmail;
+
+    @Column(length = 32)
+    private String role;
+
+    @Column(name = "portal_requested", length = 32)
+    private String portalRequested;
 
     @Column(name = "ip_address", length = 64)
     private String ipAddress;
@@ -37,6 +47,12 @@ public class SecurityAuditLog {
 
     @Column(nullable = false, length = 32)
     private String outcome;
+
+    @Column(name = "failure_reason", length = 512)
+    private String failureReason;
+
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
 
     @Column(length = 512)
     private String details;
@@ -52,11 +68,11 @@ public class SecurityAuditLog {
         this.id = id;
     }
 
-    public String getEventType() {
+    public SecurityAuditEventType getEventType() {
         return eventType;
     }
 
-    public void setEventType(String eventType) {
+    public void setEventType(SecurityAuditEventType eventType) {
         this.eventType = eventType;
     }
 
@@ -74,6 +90,22 @@ public class SecurityAuditLog {
 
     public void setTargetEmail(String targetEmail) {
         this.targetEmail = targetEmail;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public String getPortalRequested() {
+        return portalRequested;
+    }
+
+    public void setPortalRequested(String portalRequested) {
+        this.portalRequested = portalRequested;
     }
 
     public String getIpAddress() {
@@ -100,6 +132,22 @@ public class SecurityAuditLog {
         this.outcome = outcome;
     }
 
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
+    }
+
     public String getDetails() {
         return details;
     }
@@ -114,5 +162,10 @@ public class SecurityAuditLog {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    @JsonProperty("timestamp")
+    public Instant getTimestamp() {
+        return createdAt;
     }
 }

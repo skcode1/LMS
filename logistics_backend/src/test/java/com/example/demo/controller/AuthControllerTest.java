@@ -3,16 +3,20 @@ package com.example.demo.controller;
 import com.example.demo.config.SecurityConfig;
 import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.RegisterRequest;
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.repository.PasswordHistoryRepository;
 import com.example.demo.repository.RefreshTokenRepository;
 import com.example.demo.repository.SecurityAuditLogRepository;
 import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.TelemetryEventRepository;
+import com.example.demo.repository.UserMfaRecoveryCodeRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
+import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
@@ -47,6 +51,8 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -62,7 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration.class,
         org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration.class
     })
-@Import({JwtProperties.class, SecurityConfig.class})
+@Import({JwtProperties.class, AppSecurityProperties.class, SecurityConfig.class})
 class AuthControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -77,6 +83,8 @@ class AuthControllerTest {
     @MockBean private MfaService mfaService;
     @MockBean private SecurityAuditService auditService;
     @MockBean private UserRepository userRepository;
+    @MockBean private PasswordHistoryRepository passwordHistoryRepository;
+    @MockBean private UserMfaRecoveryCodeRepository userMfaRecoveryCodeRepository;
     @MockBean private RefreshTokenRepository refreshTokenRepository;
     @MockBean private SecurityAuditLogRepository securityAuditLogRepository;
     @MockBean private PasswordEncoder passwordEncoder;
@@ -97,7 +105,7 @@ class AuthControllerTest {
         UserDetails ud = new CustomUserDetails(user);
         when(userRepository.findByEmail("a@b.com")).thenReturn(Optional.of(user));
         when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(ud);
-        when(jwtUtil.generateToken("a@b.com", "ADMIN")).thenReturn("token-123");
+        when(jwtUtil.generateToken("a@b.com", "ADMIN", 0)).thenReturn("token-123");
         when(refreshTokenService.issueNewSession(eq(7L), eq("a@b.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-raw-1", "hash-1", "fam-1", Instant.now().plusSeconds(3600)));
 
@@ -113,7 +121,7 @@ class AuthControllerTest {
                     containsString("lms_refresh_token=refresh-raw-1"),
                     containsString("HttpOnly"),
                     containsString("Path=/api/auth"),
-                    containsString("SameSite=Lax")
+                    containsString("SameSite=Strict")
             )))
             .andExpect(jsonPath("$.token").value("token-123"))
             .andExpect(jsonPath("$.accessToken").value("token-123"))
@@ -142,15 +150,18 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
         verify(auditService).record(
-                eq("PORTAL_ROLE_MISMATCH"),
+                eq(SecurityAuditEventType.PORTAL_ROLE_MISMATCH),
                 eq("op@virex.com"),
                 eq("op@virex.com"),
+                eq("OPERATOR"),
+                eq("ADMIN"),
                 any(),
                 any(),
                 eq("FAILURE"),
+                anyString(),
                 contains("Expected portal role=ADMIN, actual role=OPERATOR")
         );
-        verify(loginProtectionService).recordFailedLogin(eq("op@virex.com"), any(), any(), eq("LOGIN_FAILURE"));
+        verify(loginProtectionService).recordFailedLogin(eq("op@virex.com"), any(), any(), eq("LOGIN_FAILED"));
         verify(jwtUtil, never()).generateMfaChallengeToken(any());
         verify(jwtUtil, never()).generateToken(any(), any());
     }
@@ -170,7 +181,7 @@ class AuthControllerTest {
         User saved = new User("a@b.com", "encoded", User.Role.CUSTOMER);
         saved.setId(1L);
         when(userRepository.save(any(User.class))).thenReturn(saved);
-        when(jwtUtil.generateToken("a@b.com", "CUSTOMER")).thenReturn("token-reg");
+        when(jwtUtil.generateToken("a@b.com", "CUSTOMER", 0)).thenReturn("token-reg");
         when(refreshTokenService.issueNewSession(eq(1L), eq("a@b.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-reg-1", "hash-reg", "fam-reg", Instant.now().plusSeconds(3600)));
 
@@ -185,7 +196,7 @@ class AuthControllerTest {
             .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
                     containsString("lms_refresh_token=refresh-reg-1"),
                     containsString("HttpOnly"),
-                    containsString("SameSite=Lax")
+                    containsString("SameSite=Strict")
             )))
             .andExpect(jsonPath("$.token").value("token-reg"))
             .andExpect(jsonPath("$.accessToken").value("token-reg"))
@@ -206,7 +217,7 @@ class AuthControllerTest {
             u.setId(9L);
             return u;
         });
-        when(jwtUtil.generateToken("hacker@virex.com", "CUSTOMER")).thenReturn("cust-token");
+        when(jwtUtil.generateToken("hacker@virex.com", "CUSTOMER", 0)).thenReturn("cust-token");
         when(refreshTokenService.issueNewSession(eq(9L), eq("hacker@virex.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-hack", "hash-hack", "fam-hack", Instant.now().plusSeconds(3600)));
 
@@ -257,7 +268,7 @@ class AuthControllerTest {
                         new RefreshTokenService.IssuedRefreshToken("new-cookie", "new-hash", "fam-5", Instant.now().plusSeconds(3600))
                 ));
         when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(details);
-        when(jwtUtil.generateToken("a@b.com", "OPERATOR")).thenReturn("refreshed-token");
+        when(jwtUtil.generateToken("a@b.com", "OPERATOR", 0)).thenReturn("refreshed-token");
 
         mockMvc.perform(post("/api/auth/refresh")
                 .header("X-Requested-With", "XMLHttpRequest")
@@ -267,7 +278,7 @@ class AuthControllerTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
                         containsString("lms_refresh_token=new-cookie"),
                         containsString("HttpOnly"),
-                        containsString("SameSite=Lax")
+                        containsString("SameSite=Strict")
                 )))
                 .andExpect(jsonPath("$.accessToken").value("refreshed-token"))
                 .andExpect(jsonPath("$.role").value("OPERATOR"));

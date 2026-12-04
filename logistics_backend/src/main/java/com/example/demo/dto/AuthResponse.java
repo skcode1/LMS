@@ -13,6 +13,7 @@ public class AuthResponse {
     private String role;
     private boolean mfaRequired;
     private String mfaChallengeToken;
+    private boolean passwordExpired;
 
     public AuthResponse(String token, String type) {
         this(token, type, null, null, null);
@@ -36,6 +37,12 @@ public class AuthResponse {
         AuthResponse resp = new AuthResponse(null, "Bearer", null, email, role);
         resp.setMfaRequired(true);
         resp.setMfaChallengeToken(mfaChallengeToken);
+        return resp;
+    }
+
+    public static AuthResponse passwordExpired(String restrictedToken, String email, String role) {
+        AuthResponse resp = new AuthResponse(restrictedToken, "Bearer", null, email, role);
+        resp.setPasswordExpired(true);
         return resp;
     }
 
@@ -107,5 +114,13 @@ public class AuthResponse {
 
     public void setMfaChallengeToken(String mfaChallengeToken) {
         this.mfaChallengeToken = mfaChallengeToken;
+    }
+
+    public boolean isPasswordExpired() {
+        return passwordExpired;
+    }
+
+    public void setPasswordExpired(boolean passwordExpired) {
+        this.passwordExpired = passwordExpired;
     }
 }

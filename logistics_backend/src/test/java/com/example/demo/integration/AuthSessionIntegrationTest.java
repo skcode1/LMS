@@ -52,7 +52,7 @@ class AuthSessionIntegrationTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(
                         containsString("lms_refresh_token="),
                         containsString("HttpOnly"),
-                        containsString("SameSite=Lax"),
+                        containsString("SameSite=Strict"),
                         containsString("Path=/api/auth")
                 )))
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())

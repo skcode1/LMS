@@ -1,6 +1,7 @@
 package com.example.demo.security;
 
 import com.example.demo.entity.RefreshToken;
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.RefreshTokenRepository;
 import com.example.demo.repository.UserRepository;
@@ -137,7 +138,7 @@ class RefreshTokenServiceTest {
                 () -> service.rotate(rotated.nextToken().rawToken()));
 
         verify(auditService, times(2))
-                .record(eq("TOKEN_REUSE_DETECTED"), any(), any(), any(), any(), eq("BLOCKED"), anyString());
+                .record(eq(SecurityAuditEventType.REFRESH_TOKEN_REUSE_DETECTED), any(), any(), any(), any(), any(), any(), eq("FAILURE"), anyString(), anyString());
     }
 
     @Test

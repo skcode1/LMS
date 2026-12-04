@@ -1,6 +1,7 @@
 package com.example.demo.security;
 
 import com.example.demo.entity.RefreshToken;
+import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.RefreshTokenRepository;
 import com.example.demo.repository.UserRepository;
@@ -26,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Manages cryptographically random 256-bit single-use rotating refresh tokens.
  * Tokens are stored hashed (SHA-256) in the durable `refresh_tokens` table and cached
- * in Redis with TTL matching refresh lifetime; token reuse revokes the entire token family
- * and all active user sessions immediately.
+ * in Redis with TTL matching refresh lifetime; token reuse revokes the entire token family,
+ * increments the user's tokenVersion, and invalidates all active user sessions immediately.
  */
 @Slf4j
 @Service
@@ -94,13 +95,20 @@ public class RefreshTokenService {
                     userEmail, existing.getFamilyId());
             revokeFamily(existing.getFamilyId());
             revokeAllForUser(existing.getUserId());
+            userRepository.findById(existing.getUserId()).ifPresent(user -> {
+                user.incrementTokenVersion();
+                userRepository.save(user);
+            });
             auditService.record(
-                    "TOKEN_REUSE_DETECTED",
+                    SecurityAuditEventType.REFRESH_TOKEN_REUSE_DETECTED,
                     userEmail,
                     userEmail,
+                    null,
+                    null,
                     ipAddress,
                     userAgent,
-                    "BLOCKED",
+                    "FAILURE",
+                    "Rotated or revoked refresh token replayed",
                     "Rotated/revoked refresh token replayed; family=" + existing.getFamilyId()
             );
             throw new RefreshTokenException("Refresh token reuse detected; session family revoked");
@@ -119,7 +127,7 @@ public class RefreshTokenService {
         persistTokenUpdate(existing, userEmail);
 
         auditService.record(
-                "TOKEN_REFRESHED",
+                SecurityAuditEventType.REFRESH_TOKEN_ROTATED,
                 userEmail,
                 userEmail,
                 ipAddress,
@@ -278,54 +286,66 @@ public class RefreshTokenService {
     }
 
     private void saveToRedis(String tokenHash, RefreshTokenCache cache) {
-        Duration remaining = Duration.between(Instant.now(),
-                cache.getExpiresAt() != null ? cache.getExpiresAt() : Instant.now().plusMillis(jwtProperties.getRefreshExpirationMs()));
-        if (remaining.isZero() || remaining.isNegative()) {
-            remaining = Duration.ofSeconds(60);
+        long ttlMs = cache.getExpiresAt() != null
+                ? Duration.between(Instant.now(), cache.getExpiresAt()).toMillis()
+                : jwtProperties.getRefreshExpirationMs();
+        if (ttlMs <= 0) {
+            return;
         }
         try {
-            String json = objectMapper.writeValueAsString(cache);
-            redisTemplate.opsForValue().set(TOKEN_KEY_PREFIX + tokenHash, json, remaining);
+            redisTemplate.opsForValue().set(
+                    TOKEN_KEY_PREFIX + tokenHash,
+                    objectMapper.writeValueAsString(cache),
+                    Duration.ofMillis(ttlMs));
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Failed to serialize refresh token cache entry", ex);
         }
     }
 
     private RefreshTokenCache loadFromRedis(String tokenHash) {
-        String json = redisTemplate.opsForValue().get(TOKEN_KEY_PREFIX + tokenHash);
-        if (json == null || json.isBlank()) {
+        String raw = redisTemplate.opsForValue().get(TOKEN_KEY_PREFIX + tokenHash);
+        if (raw == null || raw.isBlank()) {
             return null;
         }
         try {
-            return objectMapper.readValue(json, RefreshTokenCache.class);
+            return objectMapper.readValue(raw, RefreshTokenCache.class);
         } catch (JsonProcessingException ex) {
-            log.warn("Corrupt refresh token entry in Redis for hash prefix={}",
-                    tokenHash.substring(0, Math.min(8, tokenHash.length())));
             return null;
         }
     }
 
     private String resolveEmail(Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        return userRepository.findById(userId).map(User::getEmail).orElse(null);
+        return userRepository.findById(userId)
+                .map(User::getEmail)
+                .orElse("user#" + userId);
     }
 
-    private String truncate(String value, int maxLen) {
+    public static String sha256Hex(String rawToken) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashBytes);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
+        }
+    }
+
+    private String truncate(String value, int maxLength) {
         if (value == null) {
             return null;
         }
-        return value.length() <= maxLen ? value : value.substring(0, maxLen);
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
-    static String sha256Hex(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 algorithm unavailable", ex);
+    public record IssuedRefreshToken(String rawToken, String tokenHash, String tokenFamilyId, Instant expiresAt) {
+    }
+
+    public record RotationResult(Long userId, String email, IssuedRefreshToken nextToken) {
+    }
+
+    public static class RefreshTokenException extends RuntimeException {
+        public RefreshTokenException(String message) {
+            super(message);
         }
     }
 
@@ -383,18 +403,6 @@ public class RefreshTokenService {
 
         public void setRevoked(boolean revoked) {
             this.revoked = revoked;
-        }
-    }
-
-    public record IssuedRefreshToken(String rawToken, String tokenHash, String tokenFamilyId, Instant expiresAt) {
-    }
-
-    public record RotationResult(Long userId, String email, IssuedRefreshToken nextToken) {
-    }
-
-    public static class RefreshTokenException extends RuntimeException {
-        public RefreshTokenException(String message) {
-            super(message);
         }
     }
 }

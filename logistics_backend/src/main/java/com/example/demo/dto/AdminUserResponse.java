@@ -8,16 +8,19 @@ public class AdminUserResponse {
     private String email;
     private String role;
     private boolean enabled;
+    private boolean mustChangePassword;
     private Instant createdAt;
 
     public AdminUserResponse() {
     }
 
-    public AdminUserResponse(Long id, String email, String role, boolean enabled, Instant createdAt) {
+    public AdminUserResponse(Long id, String email, String role, boolean enabled,
+                             boolean mustChangePassword, Instant createdAt) {
         this.id = id;
         this.email = email;
         this.role = role;
         this.enabled = enabled;
+        this.mustChangePassword = mustChangePassword;
         this.createdAt = createdAt;
     }
 
@@ -51,6 +54,14 @@ public class AdminUserResponse {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
     }
 
     public Instant getCreatedAt() {

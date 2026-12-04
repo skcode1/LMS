@@ -36,12 +36,13 @@ jwt:
   cookie:
     name: lms_refresh_token
     secure: false
-    same-site: Lax
+    same-site: Strict
     path: /api/auth
 
 auth:
   rate-limit:
     max-attempts-per-ip: 50
+    max-attempts-per-email: 50
     window-seconds: 60
   lockout:
     max-failed-attempts: 5

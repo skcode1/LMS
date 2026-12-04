@@ -1,6 +1,8 @@
 package com.example.demo.security;
 
 import com.example.demo.entity.User;
+import com.example.demo.entity.UserMfaRecoveryCode;
+import com.example.demo.repository.UserMfaRecoveryCodeRepository;
 import com.example.demo.repository.UserRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,26 +11,36 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Pure Java RFC 6238 HMAC-SHA1 TOTP authenticator and BCrypt-hashed one-time
- * recovery code manager.
+ * Pure Java RFC 6238 HMAC-SHA1 TOTP authenticator with AES-256-GCM encrypted TOTP
+ * secrets and BCrypt-hashed single-use recovery codes persisted in `user_mfa_recovery_codes`.
  */
 @Service
 public class MfaService {
 
     private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private static final String RECOVERY_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final String ISSUER = "VIREX LOGI";
+    private static final String ISSUER = "VIREX-LOGI";
+    private static final String ENCRYPTED_PREFIX = "enc:v1:";
+    private static final int GCM_IV_LENGTH = 12;
+    private static final int GCM_TAG_BITS = 128;
     private static final int SECRET_BYTES = 20;
     private static final int TOTP_DIGITS = 6;
     private static final long TIME_STEP_SECONDS = 30L;
@@ -38,20 +50,80 @@ public class MfaService {
     private final SecureRandom secureRandom = new SecureRandom();
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
+    private final UserMfaRecoveryCodeRepository recoveryCodeRepository;
     private final ObjectMapper objectMapper;
+    private final SecretKey aesGcmKey;
 
+    @Autowired
     public MfaService(PasswordEncoder passwordEncoder,
                       UserRepository userRepository,
-                      ObjectMapper objectMapper) {
+                      UserMfaRecoveryCodeRepository recoveryCodeRepository,
+                      ObjectMapper objectMapper,
+                      AppSecurityProperties appSecurityProperties,
+                      JwtProperties jwtProperties) {
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
+        this.recoveryCodeRepository = recoveryCodeRepository;
         this.objectMapper = objectMapper;
+        String keyMaterial = (appSecurityProperties != null
+                && appSecurityProperties.getMfaEncryptionKey() != null
+                && !appSecurityProperties.getMfaEncryptionKey().isBlank())
+                ? appSecurityProperties.getMfaEncryptionKey()
+                : (jwtProperties != null && jwtProperties.getSecret() != null
+                        ? jwtProperties.getSecret()
+                        : "default-mfa-encryption-key-material");
+        this.aesGcmKey = deriveAesKey(keyMaterial);
     }
 
     public String generateSecret() {
         byte[] bytes = new byte[SECRET_BYTES];
         secureRandom.nextBytes(bytes);
         return encodeBase32(bytes);
+    }
+
+    public String encryptSecret(String rawBase32Secret) {
+        if (rawBase32Secret == null || rawBase32Secret.isBlank()) {
+            return null;
+        }
+        try {
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            secureRandom.nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, aesGcmKey, new GCMParameterSpec(GCM_TAG_BITS, iv));
+            byte[] ciphertext = cipher.doFinal(rawBase32Secret.getBytes(StandardCharsets.UTF_8));
+            byte[] combined = new byte[iv.length + ciphertext.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(ciphertext, 0, combined, iv.length, ciphertext.length);
+            return ENCRYPTED_PREFIX + Base64.getEncoder().encodeToString(combined);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Failed to encrypt MFA secret", ex);
+        }
+    }
+
+    public String decryptSecret(String storedSecret) {
+        if (storedSecret == null || storedSecret.isBlank()) {
+            return null;
+        }
+        if (!storedSecret.startsWith(ENCRYPTED_PREFIX)) {
+            return storedSecret;
+        }
+        try {
+            byte[] combined = Base64.getDecoder().decode(storedSecret.substring(ENCRYPTED_PREFIX.length()));
+            if (combined.length <= GCM_IV_LENGTH) {
+                throw new IllegalArgumentException("Corrupt encrypted MFA secret");
+            }
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            byte[] ciphertext = new byte[combined.length - GCM_IV_LENGTH];
+            System.arraycopy(combined, 0, iv, 0, GCM_IV_LENGTH);
+            System.arraycopy(combined, GCM_IV_LENGTH, ciphertext, 0, ciphertext.length);
+
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, aesGcmKey, new GCMParameterSpec(GCM_TAG_BITS, iv));
+            byte[] plaintext = cipher.doFinal(ciphertext);
+            return new String(plaintext, StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Failed to decrypt MFA secret", ex);
+        }
     }
 
     public String buildOtpAuthUri(String email, String base32Secret) {
@@ -63,8 +135,9 @@ public class MfaService {
                 + "&period=" + TIME_STEP_SECONDS;
     }
 
-    public boolean verifyTotpCode(String base32Secret, String code) {
-        return verifyTotpCodeAtTime(base32Secret, code, Instant.now());
+    public boolean verifyTotpCode(String storedOrPlainSecret, String code) {
+        String plainSecret = decryptSecret(storedOrPlainSecret);
+        return verifyTotpCodeAtTime(plainSecret, code, Instant.now());
     }
 
     public boolean verifyTotpCodeAtTime(String base32Secret, String code, Instant instant) {
@@ -95,22 +168,36 @@ public class MfaService {
         return false;
     }
 
+    @Transactional
     public List<String> generateAndStoreRecoveryCodes(User user) {
+        if (user.getId() != null) {
+            recoveryCodeRepository.deleteByUserId(user.getId());
+        }
         List<String> plaintextCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
-        List<String> hashedCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        List<UserMfaRecoveryCode> entities = new ArrayList<>(RECOVERY_CODE_COUNT);
         for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
             String rawCode = generateSingleRecoveryCode();
             plaintextCodes.add(rawCode);
-            hashedCodes.add(passwordEncoder.encode(normalizeRecoveryCode(rawCode)));
+
+            UserMfaRecoveryCode entity = new UserMfaRecoveryCode();
+            entity.setUserId(user.getId());
+            entity.setCodeHash(passwordEncoder.encode(normalizeRecoveryCode(rawCode)));
+            entity.setUsed(false);
+            entities.add(entity);
         }
-        try {
-            user.setMfaRecoveryCodes(objectMapper.writeValueAsString(hashedCodes));
-        } catch (Exception ex) {
-            throw new IllegalStateException("Failed to serialize recovery codes", ex);
-        }
+        recoveryCodeRepository.saveAll(entities);
+        user.setMfaRecoveryCodes(null);
         return plaintextCodes;
     }
 
+    public int countRemainingRecoveryCodes(Long userId) {
+        if (userId == null) {
+            return 0;
+        }
+        return (int) recoveryCodeRepository.countByUserIdAndUsedFalse(userId);
+    }
+
+    @Transactional
     public boolean verifyTotpOrConsumeRecoveryCode(User user, String submittedCode) {
         if (user == null || submittedCode == null || submittedCode.isBlank()) {
             return false;
@@ -121,14 +208,42 @@ public class MfaService {
         return consumeRecoveryCode(user, submittedCode);
     }
 
+    @Transactional
+    public void clearMfa(User user) {
+        if (user == null) {
+            return;
+        }
+        if (user.getId() != null) {
+            recoveryCodeRepository.deleteByUserId(user.getId());
+        }
+        user.setMfaEnabled(false);
+        user.setMfaSecret(null);
+        user.setMfaRecoveryCodes(null);
+        user.incrementTokenVersion();
+        userRepository.save(user);
+    }
+
     private boolean consumeRecoveryCode(User user, String rawCode) {
+        String normalized = normalizeRecoveryCode(rawCode);
+        if (user.getId() != null) {
+            List<UserMfaRecoveryCode> activeCodes = recoveryCodeRepository.findByUserIdAndUsedFalse(user.getId());
+            for (UserMfaRecoveryCode code : activeCodes) {
+                if (passwordEncoder.matches(normalized, code.getCodeHash())) {
+                    code.setUsed(true);
+                    code.setUsedAt(Instant.now());
+                    recoveryCodeRepository.save(code);
+                    return true;
+                }
+            }
+        }
+
+        // Legacy JSON column fallback for pre-V4 records
         String storedJson = user.getMfaRecoveryCodes();
         if (storedJson == null || storedJson.isBlank()) {
             return false;
         }
         try {
             List<String> hashes = objectMapper.readValue(storedJson, new TypeReference<>() {});
-            String normalized = normalizeRecoveryCode(rawCode);
             for (int i = 0; i < hashes.size(); i++) {
                 if (passwordEncoder.matches(normalized, hashes.get(i))) {
                     hashes.remove(i);
@@ -143,8 +258,19 @@ public class MfaService {
         }
     }
 
-    public String generateCurrentTotpForSecret(String base32Secret) {
-        return generateTotpForCounter(decodeBase32(base32Secret), Instant.now().getEpochSecond() / TIME_STEP_SECONDS);
+    public String generateCurrentTotpForSecret(String storedOrPlainSecret) {
+        String plainSecret = decryptSecret(storedOrPlainSecret);
+        return generateTotpForCounter(decodeBase32(plainSecret), Instant.now().getEpochSecond() / TIME_STEP_SECONDS);
+    }
+
+    private static SecretKey deriveAesKey(String material) {
+        try {
+            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+            byte[] keyBytes = sha256.digest(material.getBytes(StandardCharsets.UTF_8));
+            return new SecretKeySpec(keyBytes, "AES");
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
     }
 
     private String generateTotpForCounter(byte[] secretBytes, long counter) {
