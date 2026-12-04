@@ -52,11 +52,32 @@ docker compose up -d --scale backend=2 --no-recreate
 ## 3. Configuration & Secrets Management
 
 1. **Production Profile**: `SPRING_PROFILES_ACTIVE=prod` is required in Docker/production so Hibernate uses MySQL (`validate` mode) and Flyway owns schema migrations.
-2. **Secrets**: Never commit `.env` files. Override defaults in production:
-   - `JWT_SECRET` (minimum 32 random characters; rotate via staged rollout)
+2. **Secrets & IAM Safeguards**: Never commit `.env` files. Override defaults in production:
+   - `JWT_SECRET` (minimum 32 random characters; rotate via Zero-Downtime procedure below)
+   - `JWT_ACTIVE_KEY_ID` (key identifier included in JWT `kid` header, e.g., `v1`, `v2`)
+   - `JWT_PREVIOUS_KEYS` (comma-separated `kid:secret` pairs verified during key rotation windows)
+   - `JWT_ACCESS_EXPIRATION_MS` (default `900000` = 15m), `JWT_REFRESH_EXPIRATION_MS` (default `604800000` = 7d)
+   - `JWT_COOKIE_SECURE` (`true` in HTTPS production, `false` only for local HTTP dev)
+   - `AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP` (`15`), `AUTH_LOCKOUT_MAX_FAILED_ATTEMPTS` (`5`), `AUTH_LOCKOUT_DURATION_MINUTES` (`15`)
    - `DB_PASSWORD`, `DB_ROOT_PASSWORD`
    - `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_PASSWORD` (used only when `users` table is empty)
    - `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`
+
+### Zero-Downtime JWT Secret Rotation Procedure
+1. **Stage Previous Signing Key**: Move the current production `JWT_SECRET` (and its `JWT_ACTIVE_KEY_ID`, e.g., `v1`) into `JWT_PREVIOUS_KEYS`:
+   ```bash
+   JWT_ACTIVE_KEY_ID=v2
+   JWT_SECRET="<newly-generated-256-bit-secret-v2>"
+   JWT_PREVIOUS_KEYS="v1:<previous-secret-v1>"
+   ```
+2. **Rolling Deploy Backend**: Deploy/restart backend instances (`docker compose up -d --no-deps backend`). New access tokens are signed with `v2` (`kid=v2`), while in-flight `v1` tokens (`kid=v1`) continue validating seamlessly against `JWT_PREVIOUS_KEYS`.
+3. **Wait One Access-Token TTL Window**: Wait at least `JWT_ACCESS_EXPIRATION_MS` (`15 minutes` by default) so all `v1` access JWTs expire naturally or are refreshed onto `v2`.
+4. **Retire Old Key**: Remove `v1:...` from `JWT_PREVIOUS_KEYS` and perform a rolling restart to complete key retirement without dropping active user sessions.
+
+### IAM Security Audit & MFA Operations
+- **Password Policy**: Public registration, admin provisioning, and password changes enforce `12–128` characters, mixed case + digit + special character, email substring exclusion, and common-password blocklist checks.
+- **TOTP MFA & Recovery Codes**: Users enroll via `POST /api/auth/mfa/setup` and `POST /api/auth/mfa/enable` (8 BCrypt-hashed one-time recovery codes). Logins with MFA enabled require `POST /api/auth/mfa/verify` before issuing an access JWT or `HttpOnly` refresh cookie.
+- **Audit Log Inspection**: `GET /api/admin/audit-logs` (requires `ROLE_ADMIN`) returns persisted `security_audit_logs` events (`LOGIN_SUCCESS`, `LOGIN_FAILURE`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `MFA_ENROLLED`, `TOKEN_REFRESHED`, `TOKEN_REUSE_DETECTED`, `LOGOUT`, `ADMIN_USER_PROVISIONED`).
 3. **CORS & WebSocket Origins**: Set `CORS_ALLOWED_ORIGINS` and `WS_ALLOWED_ORIGINS` to explicit production HTTPS origins (comma-separated). Never use `*` in production.
 4. **Actuator & Swagger Security**: Swagger/OpenAPI (`springdoc.api-docs.enabled`, `springdoc.swagger-ui.enabled`) is disabled by default in `prod` (`false`) and restricted to `ROLE_ADMIN`. Actuator is isolated on internal management port `8081` (`MANAGEMENT_SERVER_PORT=8081`, unpublished in Docker Compose) with `show-details: never`, `show-components: never`, and sensitive endpoints (`env`, `configprops`, `beans`, `heapdump`, `threaddump`, `mappings`) disabled. Only `/actuator/health`, `/actuator/health/liveness`, and `/actuator/health/readiness` accept unauthenticated container probes on port `8081`; `/actuator/prometheus` and `/actuator/info` allow internal/loopback scrapes or `ROLE_ADMIN` on port `8081`.
 5. **OSRM & Simulation Tuning**:

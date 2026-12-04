@@ -66,7 +66,7 @@ class LogisticsIntegrationTest {
 
         RegisterRequest reg = new RegisterRequest();
         reg.setEmail("customer@virex.com");
-        reg.setPassword("secret123");
+        reg.setPassword("VirexCust#2026");
         ResponseEntity<String> regResp = restTemplate.postForEntity(
                 base + "/api/auth/register", reg, String.class);
         Assertions.assertTrue(
@@ -75,7 +75,7 @@ class LogisticsIntegrationTest {
 
         LoginRequest login = new LoginRequest();
         login.setEmail("customer@virex.com");
-        login.setPassword("secret123");
+        login.setPassword("VirexCust#2026");
         ResponseEntity<Map> loginResp = restTemplate.postForEntity(
                 base + "/api/auth/login", login, Map.class);
         Assertions.assertEquals(200, loginResp.getStatusCodeValue());

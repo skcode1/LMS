@@ -2,7 +2,9 @@ package com.example.demo.config;
 
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.StompSecurityChannelInterceptor;
+import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
@@ -26,13 +28,16 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final WebSocketProperties properties;
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
+    private final ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider;
 
     public WebSocketConfig(WebSocketProperties properties,
                            JwtUtil jwtUtil,
-                           UserDetailsServiceImpl userDetailsService) {
+                           UserDetailsServiceImpl userDetailsService,
+                           ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider) {
         this.properties = properties;
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
+        this.tokenRevocationServiceProvider = tokenRevocationServiceProvider;
     }
 
     @Bean
@@ -48,7 +53,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Bean
     public StompSecurityChannelInterceptor stompSecurityChannelInterceptor() {
-        return new StompSecurityChannelInterceptor(jwtUtil, userDetailsService);
+        return new StompSecurityChannelInterceptor(
+                jwtUtil,
+                userDetailsService,
+                tokenRevocationServiceProvider.getIfAvailable());
     }
 
     @Override

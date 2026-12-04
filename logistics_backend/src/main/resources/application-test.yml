@@ -27,14 +27,25 @@ logging:
 
 jwt:
   secret: test-secret-key-for-testing-only-minimum-32-chars-long
+  active-key-id: v1
+  previous-keys: ""
   expiration: 900000
   access-expiration-ms: 900000
   refresh-expiration-ms: 604800000
+  mfa-challenge-expiration-ms: 300000
   cookie:
     name: lms_refresh_token
     secure: false
     same-site: Lax
     path: /api/auth
+
+auth:
+  rate-limit:
+    max-attempts-per-ip: 50
+    window-seconds: 60
+  lockout:
+    max-failed-attempts: 5
+    duration-minutes: 15
 
 cors:
   allowed-origins: http://localhost:5173

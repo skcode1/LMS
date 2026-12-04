@@ -8,6 +8,7 @@ import {
   MapPin, 
   ClipboardEdit, 
   LayoutDashboard,
+  Shield,
   User,
   Menu,
   X 
@@ -22,6 +23,7 @@ export default function Navbar() {
     { icon: <Package size={18} />, label: "Inventory", path: "/inventory" },
     { icon: <MapPin size={18} />, label: "Shipments", path: "/shipments" },
     { icon: <ClipboardEdit size={18} />, label: "Orders", path: "/orders" },
+    { icon: <Shield size={18} />, label: "Security", path: "/security" },
   ];
 
   return (

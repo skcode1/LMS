@@ -3,6 +3,7 @@ import {
   setToken,
   hydrateSession,
   logoutSession,
+  logoutAllSessions,
   onAuthExpired,
   purgeLegacyStorage,
 } from '../api/client';
@@ -54,8 +55,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const logoutAll = async () => {
+    await disconnectSharedStompService();
+    await logoutAllSessions();
+    setUser(null);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, logoutAll, loading }}>
       {children}
     </AuthContext.Provider>
   );

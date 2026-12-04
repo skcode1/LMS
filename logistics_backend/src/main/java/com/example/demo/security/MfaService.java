@@ -1,0 +1,230 @@
+package com.example.demo.security;
+
+import com.example.demo.entity.User;
+import com.example.demo.repository.UserRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URLEncoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+/**
+ * Pure Java RFC 6238 HMAC-SHA1 TOTP authenticator and BCrypt-hashed one-time
+ * recovery code manager.
+ */
+@Service
+public class MfaService {
+
+    private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    private static final String RECOVERY_CHARSET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final String ISSUER = "VIREX LOGI";
+    private static final int SECRET_BYTES = 20;
+    private static final int TOTP_DIGITS = 6;
+    private static final long TIME_STEP_SECONDS = 30L;
+    private static final int ALLOWED_WINDOW_STEPS = 1;
+    private static final int RECOVERY_CODE_COUNT = 8;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final PasswordEncoder passwordEncoder;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
+
+    public MfaService(PasswordEncoder passwordEncoder,
+                      UserRepository userRepository,
+                      ObjectMapper objectMapper) {
+        this.passwordEncoder = passwordEncoder;
+        this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
+    }
+
+    public String generateSecret() {
+        byte[] bytes = new byte[SECRET_BYTES];
+        secureRandom.nextBytes(bytes);
+        return encodeBase32(bytes);
+    }
+
+    public String buildOtpAuthUri(String email, String base32Secret) {
+        String label = urlEncode(ISSUER) + ":" + urlEncode(email);
+        return "otpauth://totp/" + label
+                + "?secret=" + urlEncode(base32Secret)
+                + "&issuer=" + urlEncode(ISSUER)
+                + "&algorithm=SHA1&digits=" + TOTP_DIGITS
+                + "&period=" + TIME_STEP_SECONDS;
+    }
+
+    public boolean verifyTotpCode(String base32Secret, String code) {
+        return verifyTotpCodeAtTime(base32Secret, code, Instant.now());
+    }
+
+    public boolean verifyTotpCodeAtTime(String base32Secret, String code, Instant instant) {
+        if (base32Secret == null || base32Secret.isBlank() || code == null) {
+            return false;
+        }
+        String normalizedCode = code.trim();
+        if (!normalizedCode.matches("\\d{" + TOTP_DIGITS + "}")) {
+            return false;
+        }
+
+        byte[] secretBytes;
+        try {
+            secretBytes = decodeBase32(base32Secret);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+
+        long currentBucket = instant.getEpochSecond() / TIME_STEP_SECONDS;
+        for (int offset = -ALLOWED_WINDOW_STEPS; offset <= ALLOWED_WINDOW_STEPS; offset++) {
+            String candidate = generateTotpForCounter(secretBytes, currentBucket + offset);
+            if (MessageDigest.isEqual(
+                    candidate.getBytes(StandardCharsets.US_ASCII),
+                    normalizedCode.getBytes(StandardCharsets.US_ASCII))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public List<String> generateAndStoreRecoveryCodes(User user) {
+        List<String> plaintextCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        List<String> hashedCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
+            String rawCode = generateSingleRecoveryCode();
+            plaintextCodes.add(rawCode);
+            hashedCodes.add(passwordEncoder.encode(normalizeRecoveryCode(rawCode)));
+        }
+        try {
+            user.setMfaRecoveryCodes(objectMapper.writeValueAsString(hashedCodes));
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to serialize recovery codes", ex);
+        }
+        return plaintextCodes;
+    }
+
+    public boolean verifyTotpOrConsumeRecoveryCode(User user, String submittedCode) {
+        if (user == null || submittedCode == null || submittedCode.isBlank()) {
+            return false;
+        }
+        if (verifyTotpCode(user.getMfaSecret(), submittedCode)) {
+            return true;
+        }
+        return consumeRecoveryCode(user, submittedCode);
+    }
+
+    private boolean consumeRecoveryCode(User user, String rawCode) {
+        String storedJson = user.getMfaRecoveryCodes();
+        if (storedJson == null || storedJson.isBlank()) {
+            return false;
+        }
+        try {
+            List<String> hashes = objectMapper.readValue(storedJson, new TypeReference<>() {});
+            String normalized = normalizeRecoveryCode(rawCode);
+            for (int i = 0; i < hashes.size(); i++) {
+                if (passwordEncoder.matches(normalized, hashes.get(i))) {
+                    hashes.remove(i);
+                    user.setMfaRecoveryCodes(objectMapper.writeValueAsString(hashes));
+                    userRepository.save(user);
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    public String generateCurrentTotpForSecret(String base32Secret) {
+        return generateTotpForCounter(decodeBase32(base32Secret), Instant.now().getEpochSecond() / TIME_STEP_SECONDS);
+    }
+
+    private String generateTotpForCounter(byte[] secretBytes, long counter) {
+        byte[] counterBytes = ByteBuffer.allocate(8).putLong(counter).array();
+        try {
+            Mac mac = Mac.getInstance("HmacSHA1");
+            mac.init(new SecretKeySpec(secretBytes, "HmacSHA1"));
+            byte[] hmac = mac.doFinal(counterBytes);
+            int offset = hmac[hmac.length - 1] & 0x0F;
+            int binary = ((hmac[offset] & 0x7F) << 24)
+                    | ((hmac[offset + 1] & 0xFF) << 16)
+                    | ((hmac[offset + 2] & 0xFF) << 8)
+                    | (hmac[offset + 3] & 0xFF);
+            int otp = binary % 1_000_000;
+            return String.format(Locale.ROOT, "%0" + TOTP_DIGITS + "d", otp);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Failed to compute HMAC-SHA1 TOTP", ex);
+        }
+    }
+
+    private String generateSingleRecoveryCode() {
+        StringBuilder sb = new StringBuilder(9);
+        for (int i = 0; i < 8; i++) {
+            if (i == 4) {
+                sb.append('-');
+            }
+            sb.append(RECOVERY_CHARSET.charAt(secureRandom.nextInt(RECOVERY_CHARSET.length())));
+        }
+        return sb.toString();
+    }
+
+    private String normalizeRecoveryCode(String rawCode) {
+        return rawCode.trim().toUpperCase(Locale.ROOT).replace("-", "");
+    }
+
+    private String urlEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    static String encodeBase32(byte[] data) {
+        StringBuilder out = new StringBuilder((data.length * 8 + 4) / 5);
+        int buffer = 0;
+        int bitsLeft = 0;
+        for (byte b : data) {
+            buffer = (buffer << 8) | (b & 0xFF);
+            bitsLeft += 8;
+            while (bitsLeft >= 5) {
+                int index = (buffer >> (bitsLeft - 5)) & 0x1F;
+                out.append(BASE32_ALPHABET.charAt(index));
+                bitsLeft -= 5;
+            }
+        }
+        if (bitsLeft > 0) {
+            int index = (buffer << (5 - bitsLeft)) & 0x1F;
+            out.append(BASE32_ALPHABET.charAt(index));
+        }
+        return out.toString();
+    }
+
+    static byte[] decodeBase32(String base32) {
+        String normalized = base32.trim().replace("=", "").replace(" ", "").toUpperCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Empty Base32 secret");
+        }
+        byte[] result = new byte[(normalized.length() * 5) / 8];
+        int buffer = 0;
+        int bitsLeft = 0;
+        int outIdx = 0;
+        for (int i = 0; i < normalized.length(); i++) {
+            int val = BASE32_ALPHABET.indexOf(normalized.charAt(i));
+            if (val < 0) {
+                throw new IllegalArgumentException("Invalid Base32 character: " + normalized.charAt(i));
+            }
+            buffer = (buffer << 5) | val;
+            bitsLeft += 5;
+            if (bitsLeft >= 8) {
+                result[outIdx++] = (byte) ((buffer >> (bitsLeft - 8)) & 0xFF);
+                bitsLeft -= 8;
+            }
+        }
+        return result;
+    }
+}

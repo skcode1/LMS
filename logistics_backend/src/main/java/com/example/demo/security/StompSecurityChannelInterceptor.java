@@ -36,10 +36,18 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
 
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
+    private final TokenRevocationService tokenRevocationService;
 
     public StompSecurityChannelInterceptor(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService) {
+        this(jwtUtil, userDetailsService, null);
+    }
+
+    public StompSecurityChannelInterceptor(JwtUtil jwtUtil,
+                                           UserDetailsServiceImpl userDetailsService,
+                                           TokenRevocationService tokenRevocationService) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Override
@@ -76,6 +84,10 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
         }
 
         try {
+            String jti = jwtUtil.extractJti(token);
+            if (tokenRevocationService != null && jti != null && tokenRevocationService.isRevoked(jti)) {
+                throw new AccessDeniedException("JWT token has been revoked");
+            }
             String email = jwtUtil.extractEmail(token);
             if (email == null || email.isBlank()) {
                 throw new AccessDeniedException("Invalid JWT subject");

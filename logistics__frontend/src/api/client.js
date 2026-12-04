@@ -41,12 +41,26 @@ function notifyAuthExpired() {
   });
 }
 
-function isAuthEndpoint(path) {
+function isAnyAuthPath(path) {
+  return path.startsWith('/api/auth/');
+}
+
+function isUnauthenticatedAuthFlow(path) {
   return (
     path.startsWith('/api/auth/login') ||
     path.startsWith('/api/auth/register') ||
     path.startsWith('/api/auth/refresh') ||
-    path.startsWith('/api/auth/logout')
+    path.startsWith('/api/auth/logout') && !path.startsWith('/api/auth/logout-all') ||
+    path.startsWith('/api/auth/mfa/verify')
+  );
+}
+
+function shouldOmitBearer(path) {
+  return (
+    path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/register') ||
+    path.startsWith('/api/auth/refresh') ||
+    path.startsWith('/api/auth/mfa/verify')
   );
 }
 
@@ -127,13 +141,40 @@ export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
 }
 
 export async function logoutSession() {
+  const token = getToken();
+  const headers = {
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   try {
     await fetch(`${API_BASE_URL}/api/auth/logout`, {
       method: 'POST',
       credentials: 'include',
-      headers: {
-        'X-Requested-With': 'XMLHttpRequest',
-      },
+      headers,
+    });
+  } catch {
+    // Always clear local in-memory session even if network is unavailable
+  } finally {
+    clearToken();
+    notifyAuthExpired();
+  }
+}
+
+export async function logoutAllSessions() {
+  const token = getToken();
+  const headers = {
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout-all`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
     });
   } catch {
     // Always clear local in-memory session even if network is unavailable
@@ -176,18 +217,20 @@ function splitOptions(optionsOrHeaders) {
 
 async function request(path, options = {}, retried = false) {
   const url = buildUrl(path, options.params);
-  const authEndpoint = isAuthEndpoint(path);
+  const authPath = isAnyAuthPath(path);
+  const unauthenticatedAuth = isUnauthenticatedAuthFlow(path);
+  const omitBearer = shouldOmitBearer(path);
 
   let token = getToken();
-  if (!authEndpoint && !retried && getTokenExpiry() !== null && isTokenExpiringSoon(REFRESH_THRESHOLD_MS)) {
+  if (!unauthenticatedAuth && !retried && getTokenExpiry() !== null && isTokenExpiringSoon(REFRESH_THRESHOLD_MS)) {
     token = await ensureValidToken(REFRESH_THRESHOLD_MS);
   }
 
   const headers = { ...options.headers };
-  if (token && !authEndpoint) {
+  if (token && !omitBearer) {
     headers.Authorization = `Bearer ${token}`;
   }
-  if (authEndpoint) {
+  if (authPath) {
     headers['X-Requested-With'] = 'XMLHttpRequest';
   }
   if (options.body && !(options.body instanceof FormData)) {
@@ -195,13 +238,13 @@ async function request(path, options = {}, retried = false) {
   }
 
   const { params: _params, ...fetchOptions } = options;
-  if (authEndpoint) {
+  if (authPath) {
     fetchOptions.credentials = 'include';
   }
 
   const res = await fetch(url, { ...fetchOptions, headers });
 
-  if (res.status === 401 && !authEndpoint) {
+  if (res.status === 401 && !unauthenticatedAuth) {
     if (!retried) {
       const refreshed = await refreshAccessToken();
       if (refreshed) {
@@ -217,12 +260,23 @@ async function request(path, options = {}, retried = false) {
     let detail = res.statusText;
     try {
       const body = await res.json();
-      detail = body.error || body.validationErrors || JSON.stringify(body);
+      if (body.validationErrors && typeof body.validationErrors === 'object') {
+        detail = Object.values(body.validationErrors).join(', ');
+      } else {
+        detail = body.error || JSON.stringify(body);
+      }
     } catch {
       /* ignore */
     }
     const err = new Error(detail);
     err.status = res.status;
+    const retryAfterHeader = res.headers?.get?.('Retry-After');
+    if (retryAfterHeader) {
+      const parsed = parseInt(retryAfterHeader, 10);
+      if (Number.isFinite(parsed)) {
+        err.retryAfterSeconds = parsed;
+      }
+    }
     throw err;
   }
 

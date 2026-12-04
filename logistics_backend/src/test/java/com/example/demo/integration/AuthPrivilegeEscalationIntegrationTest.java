@@ -50,7 +50,7 @@ class AuthPrivilegeEscalationIntegrationTest {
     void publicRegisterIgnoresAdminAndOperatorRolesAndEnforcesCustomerRbac() throws Exception {
         MvcResult adminAttempt = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"Attacker-Admin@virex.com\",\"password\":\"secret123\",\"role\":\"ADMIN\"}"))
+                        .content("{\"email\":\"Attacker-Admin@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andReturn();
@@ -64,7 +64,7 @@ class AuthPrivilegeEscalationIntegrationTest {
 
         MvcResult operatorAttempt = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"attacker-op@virex.com\",\"password\":\"secret123\",\"role\":\"OPERATOR\"}"))
+                        .content("{\"email\":\"attacker-op@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"OPERATOR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"))
                 .andReturn();
@@ -98,7 +98,7 @@ class AuthPrivilegeEscalationIntegrationTest {
 
     @Test
     void adminProvisioningRequiresAdminRoleAndValidatesRoles() throws Exception {
-        String payload = "{\"email\":\"new-op@virex.com\",\"password\":\"secret123\",\"role\":\"OPERATOR\"}";
+        String payload = "{\"email\":\"new-op@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"OPERATOR\"}";
 
         // Unauthenticated -> 403
         mockMvc.perform(post("/api/admin/users")
@@ -129,7 +129,7 @@ class AuthPrivilegeEscalationIntegrationTest {
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"new-admin@virex.com\",\"password\":\"secret123\",\"role\":\"ADMIN\"}"))
+                        .content("{\"email\":\"new-admin@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
 
@@ -137,7 +137,7 @@ class AuthPrivilegeEscalationIntegrationTest {
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"bad@virex.com\",\"password\":\"secret123\",\"role\":\"SUPERUSER\"}"))
+                        .content("{\"email\":\"bad@virex.com\",\"password\":\"VirexSec#2026\",\"role\":\"SUPERUSER\"}"))
                 .andExpect(status().isBadRequest());
     }
 }

@@ -8,9 +8,12 @@ import org.springframework.context.annotation.Configuration;
 public class JwtProperties {
 
     private String secret;
+    private String activeKeyId = "v1";
+    private String previousKeys = "";
     private long expiration = 900000L;
     private long accessExpirationMs = 900000L;
     private long refreshExpirationMs = 604800000L;
+    private long mfaChallengeExpirationMs = 300000L;
     private Cookie cookie = new Cookie();
 
     public String getSecret() {
@@ -19,6 +22,22 @@ public class JwtProperties {
 
     public void setSecret(String secret) {
         this.secret = secret;
+    }
+
+    public String getActiveKeyId() {
+        return activeKeyId;
+    }
+
+    public void setActiveKeyId(String activeKeyId) {
+        this.activeKeyId = activeKeyId;
+    }
+
+    public String getPreviousKeys() {
+        return previousKeys;
+    }
+
+    public void setPreviousKeys(String previousKeys) {
+        this.previousKeys = previousKeys;
     }
 
     public long getExpiration() {
@@ -43,6 +62,14 @@ public class JwtProperties {
 
     public void setRefreshExpirationMs(long refreshExpirationMs) {
         this.refreshExpirationMs = refreshExpirationMs;
+    }
+
+    public long getMfaChallengeExpirationMs() {
+        return mfaChallengeExpirationMs;
+    }
+
+    public void setMfaChallengeExpirationMs(long mfaChallengeExpirationMs) {
+        this.mfaChallengeExpirationMs = mfaChallengeExpirationMs;
     }
 
     public Cookie getCookie() {

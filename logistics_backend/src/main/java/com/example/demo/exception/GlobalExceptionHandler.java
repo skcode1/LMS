@@ -1,11 +1,14 @@
 package com.example.demo.exception;
 
 import com.example.demo.routing.RoutingServiceUnavailableException;
+import com.example.demo.security.LoginProtectionService;
+import com.example.demo.security.PasswordPolicyValidator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -124,6 +127,49 @@ public class GlobalExceptionHandler {
                 request.getDescription(false)
         );
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(apiError);
+    }
+
+    @ExceptionHandler(PasswordPolicyValidator.PasswordPolicyException.class)
+    public ResponseEntity<ApiError> handlePasswordPolicy(PasswordPolicyValidator.PasswordPolicyException ex,
+                                                         WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.badRequest().body(apiError);
+    }
+
+    @ExceptionHandler(LoginProtectionService.RateLimitExceededException.class)
+    public ResponseEntity<ApiError> handleRateLimit(LoginProtectionService.RateLimitExceededException ex,
+                                                      WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(apiError);
+    }
+
+    @ExceptionHandler(LoginProtectionService.AccountLockedException.class)
+    public ResponseEntity<ApiError> handleAccountLocked(LoginProtectionService.AccountLockedException ex,
+                                                          WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.LOCKED.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.LOCKED)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(apiError);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

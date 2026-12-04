@@ -7,6 +7,7 @@ import Navbar from './components/navbar';
 import Inventory from './components/inventory';
 import Shipments from './components/shipment';
 import Orders from './components/orders';
+import SecuritySettings from './components/SecuritySettings';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -35,6 +36,7 @@ export default function App() {
             <Route path="inventory" element={<Inventory />} />
             <Route path="shipments" element={<Shipments />} />
             <Route path="orders" element={<Orders />} />
+            <Route path="security" element={<SecuritySettings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

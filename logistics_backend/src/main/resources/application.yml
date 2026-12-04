@@ -95,14 +95,25 @@ logging:
 
 jwt:
   secret: ${JWT_SECRET:change-me-in-production-min-32-chars}
+  active-key-id: ${JWT_ACTIVE_KEY_ID:v1}
+  previous-keys: ${JWT_PREVIOUS_KEYS:}
   expiration: ${JWT_EXPIRATION_MS:900000}
   access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
+  mfa-challenge-expiration-ms: ${JWT_MFA_CHALLENGE_EXPIRATION_MS:300000}
   cookie:
     name: ${JWT_COOKIE_NAME:lms_refresh_token}
     secure: ${JWT_COOKIE_SECURE:false}
     same-site: ${JWT_COOKIE_SAME_SITE:Lax}
     path: ${JWT_COOKIE_PATH:/api/auth}
+
+auth:
+  rate-limit:
+    max-attempts-per-ip: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:15}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+  lockout:
+    max-failed-attempts: ${AUTH_LOCKOUT_MAX_FAILED_ATTEMPTS:5}
+    duration-minutes: ${AUTH_LOCKOUT_DURATION_MINUTES:15}
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

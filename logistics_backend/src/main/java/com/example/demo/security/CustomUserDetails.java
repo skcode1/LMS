@@ -1,6 +1,7 @@
 package com.example.demo.security;
 
 import com.example.demo.entity.User;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.stream.Collectors;
 import org.springframework.security.core.GrantedAuthority;
@@ -39,7 +40,8 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        Instant lockedUntil = user.getLockedUntil();
+        return lockedUntil == null || !lockedUntil.isAfter(Instant.now());
     }
 
     @Override

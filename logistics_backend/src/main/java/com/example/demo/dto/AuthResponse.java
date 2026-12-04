@@ -1,5 +1,8 @@
 package com.example.demo.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class AuthResponse {
 
     private String token;
@@ -8,6 +11,8 @@ public class AuthResponse {
     private Long expiresInMs;
     private String email;
     private String role;
+    private boolean mfaRequired;
+    private String mfaChallengeToken;
 
     public AuthResponse(String token, String type) {
         this(token, type, null, null, null);
@@ -24,6 +29,14 @@ public class AuthResponse {
         this.expiresInMs = expiresInMs;
         this.email = email;
         this.role = role;
+        this.mfaRequired = false;
+    }
+
+    public static AuthResponse mfaChallenge(String mfaChallengeToken, String email, String role) {
+        AuthResponse resp = new AuthResponse(null, "Bearer", null, email, role);
+        resp.setMfaRequired(true);
+        resp.setMfaChallengeToken(mfaChallengeToken);
+        return resp;
     }
 
     public String getToken() {
@@ -78,5 +91,21 @@ public class AuthResponse {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isMfaRequired() {
+        return mfaRequired;
+    }
+
+    public void setMfaRequired(boolean mfaRequired) {
+        this.mfaRequired = mfaRequired;
+    }
+
+    public String getMfaChallengeToken() {
+        return mfaChallengeToken;
+    }
+
+    public void setMfaChallengeToken(String mfaChallengeToken) {
+        this.mfaChallengeToken = mfaChallengeToken;
     }
 }

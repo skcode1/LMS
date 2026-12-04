@@ -2,11 +2,13 @@ package com.example.demo.config;
 
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,14 +44,24 @@ public class SecurityConfig {
     private final UserDetailsServiceImpl userDetailsService;
     private final List<String> allowedOrigins;
     private final Environment environment;
+    private final ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
+                          ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
                           @Value("${cors.allowed-origins:http://localhost:5173}") String allowedOriginsCsv) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
         this.environment = environment;
+        this.tokenRevocationServiceProvider = tokenRevocationServiceProvider;
         this.allowedOrigins = List.of(allowedOriginsCsv.split("\\s*,\\s*"));
+    }
+
+    private JwtAuthenticationFilter buildJwtFilter() {
+        return new JwtAuthenticationFilter(
+                jwtUtil,
+                userDetailsService,
+                tokenRevocationServiceProvider.getIfAvailable());
     }
 
     /**
@@ -78,7 +90,7 @@ public class SecurityConfig {
                         .requestMatchers(AntPathRequestMatcher.antMatcher("/actuator/**")).hasRole("ADMIN")
                         .anyRequest().denyAll()
                 )
-                .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userDetailsService),
+                .addFilterBefore(buildJwtFilter(),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
@@ -92,6 +104,14 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/api/auth/logout-all",
+                                "/api/auth/change-password",
+                                "/api/auth/mfa/setup",
+                                "/api/auth/mfa/enable",
+                                "/api/auth/mfa/disable",
+                                "/api/auth/mfa/status"
+                        ).authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/ws/**", "/telemetry/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/v3/api-docs", "/swagger-ui/**", "/swagger-ui.html")
@@ -106,7 +126,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userDetailsService),
+                .addFilterBefore(buildJwtFilter(),
                         UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

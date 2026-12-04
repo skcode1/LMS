@@ -1,5 +1,9 @@
 package com.example.demo.security;
 
+import com.example.demo.entity.RefreshToken;
+import com.example.demo.entity.User;
+import com.example.demo.repository.RefreshTokenRepository;
+import com.example.demo.repository.UserRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
@@ -10,20 +14,20 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Manages cryptographically random, single-use rotating refresh tokens.
- * Tokens are stored hashed with SHA-256 at rest in Redis (with TTL matching refresh lifetime)
- * and backed by an in-memory fallback store when Redis is unavailable.
+ * Manages cryptographically random 256-bit single-use rotating refresh tokens.
+ * Tokens are stored hashed (SHA-256) in the durable `refresh_tokens` table and cached
+ * in Redis with TTL matching refresh lifetime; token reuse revokes the entire token family
+ * and all active user sessions immediately.
  */
 @Slf4j
 @Service
@@ -31,81 +35,124 @@ public class RefreshTokenService {
 
     private static final String TOKEN_KEY_PREFIX = "lms:auth:refresh:";
     private static final String FAMILY_KEY_PREFIX = "lms:auth:refresh:family:";
-    private static final int TOKEN_BYTE_LENGTH = 48;
+    private static final int TOKEN_BYTE_LENGTH = 32;
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final JwtProperties jwtProperties;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final UserRepository userRepository;
+    private final SecurityAuditService auditService;
     private final SecureRandom secureRandom = new SecureRandom();
-
-    private final ConcurrentMap<String, RefreshTokenEntry> fallbackTokenStore = new ConcurrentHashMap<>();
-    private final ConcurrentMap<String, Set<String>> fallbackFamilyIndex = new ConcurrentHashMap<>();
 
     public RefreshTokenService(StringRedisTemplate redisTemplate,
                                ObjectMapper objectMapper,
-                               JwtProperties jwtProperties) {
+                               JwtProperties jwtProperties,
+                               RefreshTokenRepository refreshTokenRepository,
+                               UserRepository userRepository,
+                               SecurityAuditService auditService) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.jwtProperties = jwtProperties;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
+    @Transactional
     public IssuedRefreshToken issueNewSession(Long userId, String email) {
-        String familyId = UUID.randomUUID().toString();
-        return createAndStoreToken(userId, email, familyId);
+        return issueNewSession(userId, email, null, null);
     }
 
+    @Transactional
+    public IssuedRefreshToken issueNewSession(Long userId, String email, String ipAddress, String userAgent) {
+        String familyId = UUID.randomUUID().toString();
+        return createAndStoreToken(userId, email, familyId, ipAddress, userAgent);
+    }
+
+    @Transactional(noRollbackFor = RefreshTokenException.class)
     public RotationResult rotate(String rawRefreshToken) {
+        return rotate(rawRefreshToken, null, null);
+    }
+
+    @Transactional(noRollbackFor = RefreshTokenException.class)
+    public RotationResult rotate(String rawRefreshToken, String ipAddress, String userAgent) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             throw new RefreshTokenException("Missing refresh token");
         }
 
         String tokenHash = sha256Hex(rawRefreshToken);
-        RefreshTokenEntry existing = loadEntry(tokenHash);
+        RefreshToken existing = loadToken(tokenHash);
         if (existing == null) {
             throw new RefreshTokenException("Invalid or expired refresh token");
         }
 
+        String userEmail = resolveEmail(existing.getUserId());
+
         if (existing.isRevoked()) {
-            log.warn("Security audit: refresh token reuse detected for user={} familyId={}; revoking family",
-                    existing.getEmail(), existing.getTokenFamilyId());
-            revokeFamily(existing.getTokenFamilyId());
+            log.warn("Security audit: refresh token reuse detected for user={} familyId={}; revoking all sessions",
+                    userEmail, existing.getFamilyId());
+            revokeFamily(existing.getFamilyId());
+            revokeAllForUser(existing.getUserId());
+            auditService.record(
+                    "TOKEN_REUSE_DETECTED",
+                    userEmail,
+                    userEmail,
+                    ipAddress,
+                    userAgent,
+                    "BLOCKED",
+                    "Rotated/revoked refresh token replayed; family=" + existing.getFamilyId()
+            );
             throw new RefreshTokenException("Refresh token reuse detected; session family revoked");
         }
 
         if (existing.getExpiresAt() == null || Instant.now().isAfter(existing.getExpiresAt())) {
-            markTokenRevoked(existing);
+            existing.setRevoked(true);
+            persistTokenUpdate(existing, userEmail);
             throw new RefreshTokenException("Refresh token expired");
         }
 
-        markTokenRevoked(existing);
-        IssuedRefreshToken next = createAndStoreToken(existing.getUserId(), existing.getEmail(), existing.getTokenFamilyId());
-        return new RotationResult(existing.getUserId(), existing.getEmail(), next);
+        IssuedRefreshToken next = createAndStoreToken(
+                existing.getUserId(), userEmail, existing.getFamilyId(), ipAddress, userAgent);
+        existing.setRevoked(true);
+        existing.setReplacedByHash(next.tokenHash());
+        persistTokenUpdate(existing, userEmail);
+
+        auditService.record(
+                "TOKEN_REFRESHED",
+                userEmail,
+                userEmail,
+                ipAddress,
+                userAgent,
+                "SUCCESS",
+                "Refresh token rotated in family=" + existing.getFamilyId()
+        );
+        return new RotationResult(existing.getUserId(), userEmail, next);
     }
 
+    @Transactional
     public void revokeToken(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
             return;
         }
         String tokenHash = sha256Hex(rawRefreshToken);
-        RefreshTokenEntry entry = loadEntry(tokenHash);
+        RefreshToken entry = loadToken(tokenHash);
         if (entry != null) {
-            revokeFamily(entry.getTokenFamilyId());
+            revokeFamily(entry.getFamilyId());
         }
     }
 
+    @Transactional
     public void revokeFamily(String familyId) {
         if (familyId == null || familyId.isBlank()) {
             return;
         }
-
-        // Revoke in fallback store unconditionally so local state stays synchronized
-        Set<String> localHashes = fallbackFamilyIndex.get(familyId);
-        if (localHashes != null) {
-            for (String hash : localHashes) {
-                RefreshTokenEntry entry = fallbackTokenStore.get(hash);
-                if (entry != null) {
-                    entry.setRevoked(true);
-                }
+        List<RefreshToken> familyTokens = refreshTokenRepository.findByFamilyId(familyId);
+        for (RefreshToken token : familyTokens) {
+            if (!token.isRevoked()) {
+                token.setRevoked(true);
+                refreshTokenRepository.save(token);
+                syncRevokedToRedis(token);
             }
         }
 
@@ -113,20 +160,36 @@ public class RefreshTokenService {
             Set<String> redisHashes = redisTemplate.opsForSet().members(FAMILY_KEY_PREFIX + familyId);
             if (redisHashes != null) {
                 for (String hash : redisHashes) {
-                    RefreshTokenEntry entry = loadFromRedis(hash);
-                    if (entry != null && !entry.isRevoked()) {
-                        entry.setRevoked(true);
-                        saveToRedis(hash, entry);
+                    RefreshTokenCache cached = loadFromRedis(hash);
+                    if (cached != null && !cached.isRevoked()) {
+                        cached.setRevoked(true);
+                        saveToRedis(hash, cached);
                     }
                 }
             }
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable during refresh family revocation; revoked fallback store only: {}",
-                    ex.getMessage());
+            log.warn("Redis unavailable during refresh family revocation; revoked in DB: {}", ex.getMessage());
         }
     }
 
-    private IssuedRefreshToken createAndStoreToken(Long userId, String email, String familyId) {
+    @Transactional
+    public void revokeAllForUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        List<RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(userId);
+        for (RefreshToken token : activeTokens) {
+            token.setRevoked(true);
+            refreshTokenRepository.save(token);
+            syncRevokedToRedis(token);
+        }
+    }
+
+    private IssuedRefreshToken createAndStoreToken(Long userId,
+                                                   String email,
+                                                   String familyId,
+                                                   String ipAddress,
+                                                   String userAgent) {
         byte[] randomBytes = new byte[TOKEN_BYTE_LENGTH];
         secureRandom.nextBytes(randomBytes);
         String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
@@ -134,72 +197,107 @@ public class RefreshTokenService {
         long ttlMs = jwtProperties.getRefreshExpirationMs();
         Instant expiresAt = Instant.now().plusMillis(ttlMs);
 
-        RefreshTokenEntry entry = new RefreshTokenEntry();
-        entry.setTokenHash(tokenHash);
-        entry.setUserId(userId);
-        entry.setEmail(email);
-        entry.setTokenFamilyId(familyId);
-        entry.setExpiresAt(expiresAt);
-        entry.setRevoked(false);
+        RefreshToken entity = new RefreshToken();
+        entity.setTokenHash(tokenHash);
+        entity.setFamilyId(familyId);
+        entity.setUserId(userId);
+        entity.setExpiresAt(expiresAt);
+        entity.setRevoked(false);
+        entity.setCreatedIp(truncate(ipAddress, 64));
+        entity.setUserAgent(truncate(userAgent, 255));
+        entity.setCreatedAt(Instant.now());
+        refreshTokenRepository.save(entity);
 
-        persistEntry(entry);
+        persistToRedis(entity, email);
         return new IssuedRefreshToken(rawToken, tokenHash, familyId, expiresAt);
     }
 
-    private void persistEntry(RefreshTokenEntry entry) {
-        saveToFallback(entry);
-        try {
-            saveToRedis(entry.getTokenHash(), entry);
-            String familyKey = FAMILY_KEY_PREFIX + entry.getTokenFamilyId();
-            redisTemplate.opsForSet().add(familyKey, entry.getTokenHash());
-            redisTemplate.expire(familyKey, Duration.ofMillis(jwtProperties.getRefreshExpirationMs()));
-        } catch (DataAccessException ex) {
-            log.warn("Redis unavailable storing refresh token; using in-memory fallback: {}", ex.getMessage());
+    private RefreshToken loadToken(String tokenHash) {
+        RefreshToken dbToken = refreshTokenRepository.findByTokenHash(tokenHash).orElse(null);
+        if (dbToken != null) {
+            return dbToken;
         }
-    }
-
-    private RefreshTokenEntry loadEntry(String tokenHash) {
         try {
-            RefreshTokenEntry redisEntry = loadFromRedis(tokenHash);
-            if (redisEntry != null) {
-                return redisEntry;
+            RefreshTokenCache cached = loadFromRedis(tokenHash);
+            if (cached != null) {
+                RefreshToken reconstructed = new RefreshToken();
+                reconstructed.setTokenHash(cached.getTokenHash());
+                reconstructed.setFamilyId(cached.getTokenFamilyId());
+                reconstructed.setUserId(cached.getUserId());
+                reconstructed.setExpiresAt(cached.getExpiresAt());
+                reconstructed.setRevoked(cached.isRevoked());
+                return reconstructed;
             }
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable reading refresh token; checking in-memory fallback: {}", ex.getMessage());
+            log.warn("Redis unavailable reading refresh token; DB lookup returned empty: {}", ex.getMessage());
         }
-        return loadFromFallback(tokenHash);
+        return null;
     }
 
-    private void markTokenRevoked(RefreshTokenEntry entry) {
-        entry.setRevoked(true);
-        saveToFallback(entry);
+    private void persistTokenUpdate(RefreshToken entity, String email) {
+        if (entity.getId() != null || refreshTokenRepository.findByTokenHash(entity.getTokenHash()).isPresent()) {
+            refreshTokenRepository.save(entity);
+        }
+        persistToRedis(entity, email);
+    }
+
+    private void persistToRedis(RefreshToken entity, String email) {
+        RefreshTokenCache cache = new RefreshTokenCache();
+        cache.setTokenHash(entity.getTokenHash());
+        cache.setUserId(entity.getUserId());
+        cache.setEmail(email);
+        cache.setTokenFamilyId(entity.getFamilyId());
+        cache.setExpiresAt(entity.getExpiresAt());
+        cache.setRevoked(entity.isRevoked());
+
         try {
-            saveToRedis(entry.getTokenHash(), entry);
+            saveToRedis(entity.getTokenHash(), cache);
+            String familyKey = FAMILY_KEY_PREFIX + entity.getFamilyId();
+            redisTemplate.opsForSet().add(familyKey, entity.getTokenHash());
+            redisTemplate.expire(familyKey, Duration.ofMillis(jwtProperties.getRefreshExpirationMs()));
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable marking refresh token revoked; updated fallback store: {}", ex.getMessage());
+            log.warn("Redis unavailable persisting refresh token; backed by DB: {}", ex.getMessage());
         }
     }
 
-    private void saveToRedis(String tokenHash, RefreshTokenEntry entry) {
-        Duration remaining = remainingTtl(entry.getExpiresAt());
+    private void syncRevokedToRedis(RefreshToken token) {
+        try {
+            RefreshTokenCache cached = loadFromRedis(token.getTokenHash());
+            if (cached == null) {
+                cached = new RefreshTokenCache();
+                cached.setTokenHash(token.getTokenHash());
+                cached.setUserId(token.getUserId());
+                cached.setTokenFamilyId(token.getFamilyId());
+                cached.setExpiresAt(token.getExpiresAt());
+            }
+            cached.setRevoked(true);
+            saveToRedis(token.getTokenHash(), cached);
+        } catch (DataAccessException ex) {
+            log.warn("Redis unavailable syncing revoked refresh token: {}", ex.getMessage());
+        }
+    }
+
+    private void saveToRedis(String tokenHash, RefreshTokenCache cache) {
+        Duration remaining = Duration.between(Instant.now(),
+                cache.getExpiresAt() != null ? cache.getExpiresAt() : Instant.now().plusMillis(jwtProperties.getRefreshExpirationMs()));
         if (remaining.isZero() || remaining.isNegative()) {
             remaining = Duration.ofSeconds(60);
         }
         try {
-            String json = objectMapper.writeValueAsString(entry);
+            String json = objectMapper.writeValueAsString(cache);
             redisTemplate.opsForValue().set(TOKEN_KEY_PREFIX + tokenHash, json, remaining);
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Failed to serialize refresh token entry", ex);
+            throw new IllegalStateException("Failed to serialize refresh token cache entry", ex);
         }
     }
 
-    private RefreshTokenEntry loadFromRedis(String tokenHash) {
+    private RefreshTokenCache loadFromRedis(String tokenHash) {
         String json = redisTemplate.opsForValue().get(TOKEN_KEY_PREFIX + tokenHash);
         if (json == null || json.isBlank()) {
             return null;
         }
         try {
-            return objectMapper.readValue(json, RefreshTokenEntry.class);
+            return objectMapper.readValue(json, RefreshTokenCache.class);
         } catch (JsonProcessingException ex) {
             log.warn("Corrupt refresh token entry in Redis for hash prefix={}",
                     tokenHash.substring(0, Math.min(8, tokenHash.length())));
@@ -207,37 +305,18 @@ public class RefreshTokenService {
         }
     }
 
-    private void saveToFallback(RefreshTokenEntry entry) {
-        pruneExpiredFallbackEntries();
-        fallbackTokenStore.put(entry.getTokenHash(), entry);
-        fallbackFamilyIndex
-                .computeIfAbsent(entry.getTokenFamilyId(), k -> ConcurrentHashMap.newKeySet())
-                .add(entry.getTokenHash());
+    private String resolveEmail(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userRepository.findById(userId).map(User::getEmail).orElse(null);
     }
 
-    private RefreshTokenEntry loadFromFallback(String tokenHash) {
-        pruneExpiredFallbackEntries();
-        return fallbackTokenStore.get(tokenHash);
-    }
-
-    private void pruneExpiredFallbackEntries() {
-        if (fallbackTokenStore.size() < 1000) {
-            return;
+    private String truncate(String value, int maxLen) {
+        if (value == null) {
+            return null;
         }
-        Instant cutoff = Instant.now().minusSeconds(60);
-        for (Map.Entry<String, RefreshTokenEntry> item : fallbackTokenStore.entrySet()) {
-            Instant exp = item.getValue().getExpiresAt();
-            if (exp != null && exp.isBefore(cutoff)) {
-                fallbackTokenStore.remove(item.getKey());
-            }
-        }
-    }
-
-    private Duration remainingTtl(Instant expiresAt) {
-        if (expiresAt == null) {
-            return Duration.ofMillis(jwtProperties.getRefreshExpirationMs());
-        }
-        return Duration.between(Instant.now(), expiresAt);
+        return value.length() <= maxLen ? value : value.substring(0, maxLen);
     }
 
     static String sha256Hex(String value) {
@@ -250,7 +329,7 @@ public class RefreshTokenService {
         }
     }
 
-    public static class RefreshTokenEntry {
+    public static class RefreshTokenCache {
         private String tokenHash;
         private Long userId;
         private String email;

@@ -18,10 +18,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
+    private final TokenRevocationService tokenRevocationService;
 
     public JwtAuthenticationFilter(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService) {
+        this(jwtUtil, userDetailsService, null);
+    }
+
+    public JwtAuthenticationFilter(JwtUtil jwtUtil,
+                                   UserDetailsServiceImpl userDetailsService,
+                                   TokenRevocationService tokenRevocationService) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Override
@@ -43,12 +51,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
+            String jti = jwtUtil.extractJti(jwt);
+            if (tokenRevocationService != null && jti != null && tokenRevocationService.isRevoked(jti)) {
+                rejectInvalidBearerIfProtected(request, response, filterChain);
+                return;
+            }
+
             String userEmail = jwtUtil.extractEmail(jwt);
             if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
-                if (jwtUtil.validateToken(jwt, (CustomUserDetails) userDetails)) {
+                CustomUserDetails customUser = (CustomUserDetails) userDetails;
+                if (customUser.isEnabled()
+                        && customUser.isAccountNonLocked()
+                        && jwtUtil.validateToken(jwt, customUser)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
+                            customUser, null, customUser.getAuthorities());
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 } else {
@@ -70,12 +87,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws IOException, ServletException {
         SecurityContextHolder.clearContext();
         String path = request.getRequestURI();
-        if (path != null && path.startsWith("/api/auth/")) {
+        if (path != null && (path.equals("/api/auth/login")
+                || path.equals("/api/auth/register")
+                || path.equals("/api/auth/refresh")
+                || path.equals("/api/auth/logout")
+                || path.equals("/api/auth/mfa/verify"))) {
             filterChain.doFilter(request, response);
             return;
         }
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json");
-        response.getWriter().write("{\"error\":\"Access token expired or invalid\"}");
+        response.getWriter().write("{\"error\":\"Access token expired, revoked, or invalid\"}");
     }
 }

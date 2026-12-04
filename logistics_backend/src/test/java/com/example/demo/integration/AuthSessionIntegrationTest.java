@@ -111,19 +111,26 @@ class AuthSessionIntegrationTest {
                         .cookie(refreshCookie2))
                 .andExpect(status().isUnauthorized());
 
-        // Re-login and verify logout revokes refresh token and clears cookie
+        // Re-login and verify logout revokes both refresh cookie and active access token jti
         MvcResult relogin = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"session-op@virex.com\",\"password\":\"secret123\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         Cookie activeCookie = extractRefreshCookie(relogin);
+        String activeJwt = objectMapper.readTree(
+                relogin.getResponse().getContentAsString()).get("accessToken").asText();
 
         mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer " + activeJwt)
                         .header("X-Requested-With", "XMLHttpRequest")
                         .cookie(activeCookie))
                 .andExpect(status().isNoContent())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+        mockMvc.perform(get("/api/orders")
+                        .header("Authorization", "Bearer " + activeJwt))
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(post("/api/auth/refresh")
                         .header("X-Requested-With", "XMLHttpRequest")

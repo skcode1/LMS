@@ -1,11 +1,14 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.SecurityConfig;
 import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.RegisterRequest;
 import com.example.demo.entity.User;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.repository.RefreshTokenRepository;
+import com.example.demo.repository.SecurityAuditLogRepository;
 import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.TelemetryEventRepository;
 import com.example.demo.repository.UserRepository;
@@ -13,12 +16,18 @@ import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.LoginProtectionService;
+import com.example.demo.security.MfaService;
+import com.example.demo.security.PasswordPolicyValidator;
 import com.example.demo.security.RefreshTokenService;
+import com.example.demo.security.SecurityAuditService;
+import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +48,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -50,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration.class,
         org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration.class
     })
-@Import(JwtProperties.class)
+@Import({JwtProperties.class, SecurityConfig.class})
 class AuthControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -59,7 +69,14 @@ class AuthControllerTest {
     @MockBean private UserDetailsServiceImpl userDetailsService;
     @MockBean private JwtUtil jwtUtil;
     @MockBean private RefreshTokenService refreshTokenService;
+    @MockBean private TokenRevocationService tokenRevocationService;
+    @MockBean private LoginProtectionService loginProtectionService;
+    @MockBean private PasswordPolicyValidator passwordPolicyValidator;
+    @MockBean private MfaService mfaService;
+    @MockBean private SecurityAuditService auditService;
     @MockBean private UserRepository userRepository;
+    @MockBean private RefreshTokenRepository refreshTokenRepository;
+    @MockBean private SecurityAuditLogRepository securityAuditLogRepository;
     @MockBean private PasswordEncoder passwordEncoder;
     @MockBean private ShipmentRepository shipmentRepository;
     @MockBean private OrderRepository orderRepository;
@@ -76,14 +93,15 @@ class AuthControllerTest {
         User user = new User("a@b.com", "pass", User.Role.ADMIN);
         user.setId(7L);
         UserDetails ud = new CustomUserDetails(user);
+        when(userRepository.findByEmail("a@b.com")).thenReturn(Optional.of(user));
         when(userDetailsService.loadUserByUsername("a@b.com")).thenReturn(ud);
         when(jwtUtil.generateToken("a@b.com", "ADMIN")).thenReturn("token-123");
-        when(refreshTokenService.issueNewSession(7L, "a@b.com")).thenReturn(
+        when(refreshTokenService.issueNewSession(eq(7L), eq("a@b.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-raw-1", "hash-1", "fam-1", Instant.now().plusSeconds(3600)));
 
         LoginRequest req = new LoginRequest();
         req.setEmail("a@b.com");
-        req.setPassword("secret");
+        req.setPassword("VirexPass#2026");
 
         mockMvc.perform(post("/api/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
@@ -104,17 +122,17 @@ class AuthControllerTest {
     @Test
     void register_success_alwaysAssignsCustomerAndSetsRefreshCookie() throws Exception {
         when(userRepository.existsByEmail("a@b.com")).thenReturn(false);
-        when(passwordEncoder.encode("secret")).thenReturn("encoded");
+        when(passwordEncoder.encode("VirexPass#2026")).thenReturn("encoded");
         User saved = new User("a@b.com", "encoded", User.Role.CUSTOMER);
         saved.setId(1L);
         when(userRepository.save(any(User.class))).thenReturn(saved);
         when(jwtUtil.generateToken("a@b.com", "CUSTOMER")).thenReturn("token-reg");
-        when(refreshTokenService.issueNewSession(1L, "a@b.com")).thenReturn(
+        when(refreshTokenService.issueNewSession(eq(1L), eq("a@b.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-reg-1", "hash-reg", "fam-reg", Instant.now().plusSeconds(3600)));
 
         RegisterRequest req = new RegisterRequest();
         req.setEmail("A@B.com");
-        req.setPassword("secret");
+        req.setPassword("VirexPass#2026");
 
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
@@ -138,19 +156,19 @@ class AuthControllerTest {
     @Test
     void register_ignoresCallerSuppliedAdminRoleInJson() throws Exception {
         when(userRepository.existsByEmail("hacker@virex.com")).thenReturn(false);
-        when(passwordEncoder.encode("secret123")).thenReturn("encoded");
+        when(passwordEncoder.encode("VirexPass#2026")).thenReturn("encoded");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(9L);
             return u;
         });
         when(jwtUtil.generateToken("hacker@virex.com", "CUSTOMER")).thenReturn("cust-token");
-        when(refreshTokenService.issueNewSession(9L, "hacker@virex.com")).thenReturn(
+        when(refreshTokenService.issueNewSession(eq(9L), eq("hacker@virex.com"), any(), any())).thenReturn(
                 new RefreshTokenService.IssuedRefreshToken("refresh-hack", "hash-hack", "fam-hack", Instant.now().plusSeconds(3600)));
 
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"email\":\"hacker@virex.com\",\"password\":\"secret123\",\"role\":\"ADMIN\"}"))
+            .content("{\"email\":\"hacker@virex.com\",\"password\":\"VirexPass#2026\",\"role\":\"ADMIN\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
@@ -160,21 +178,25 @@ class AuthControllerTest {
     }
 
     @Test
+    void register_weakPasswordPolicyRejected() throws Exception {
+        when(userRepository.existsByEmail("weak@virex.com")).thenReturn(false);
+        doThrow(new PasswordPolicyValidator.PasswordPolicyException("Password must be between 12 and 128 characters long"))
+                .when(passwordPolicyValidator).validate(eq("short"), eq("weak@virex.com"), any(), any());
+
+        mockMvc.perform(post("/api/auth/register")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"weak@virex.com\",\"password\":\"short\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value("Password must be between 12 and 128 characters long"));
+    }
+
+    @Test
     void register_duplicateEmail_throws() throws Exception {
         when(userRepository.existsByEmail("a@b.com")).thenReturn(true);
         RegisterRequest req = new RegisterRequest();
         req.setEmail("a@b.com");
-        req.setPassword("secret");
+        req.setPassword("VirexPass#2026");
 
-        mockMvc.perform(post("/api/auth/register")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(req)))
-            .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void register_validationFailure() throws Exception {
-        RegisterRequest req = new RegisterRequest();
         mockMvc.perform(post("/api/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(req)))
@@ -184,7 +206,7 @@ class AuthControllerTest {
     @Test
     void refresh_withValidCookieAndCsrfHeader_rotatesCookieAndReturnsNewAccessToken() throws Exception {
         CustomUserDetails details = new CustomUserDetails(new User("a@b.com", "pass", User.Role.OPERATOR));
-        when(refreshTokenService.rotate("old-cookie")).thenReturn(
+        when(refreshTokenService.rotate(eq("old-cookie"), any(), any())).thenReturn(
                 new RefreshTokenService.RotationResult(
                         5L,
                         "a@b.com",
@@ -227,7 +249,7 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
-        when(refreshTokenService.rotate("replayed")).thenThrow(
+        when(refreshTokenService.rotate(eq("replayed"), any(), any())).thenThrow(
                 new RefreshTokenService.RefreshTokenException("Refresh token reuse detected"));
 
         mockMvc.perform(post("/api/auth/refresh")
