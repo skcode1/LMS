@@ -2,14 +2,18 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.PageResponse;
-import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentCreateRequest;
+import com.example.demo.dto.ShipmentDto;
+import com.example.demo.security.SortAllowListValidator;
+import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.MonteCarloEtaService;
 import com.example.demo.service.ShipmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,10 +26,14 @@ public class ShipmentController {
 
     private final ShipmentService shipmentService;
     private final MonteCarloEtaService etaService;
+    private final ObjectProvider<IdempotencyService> idempotencyServiceProvider;
 
-    public ShipmentController(ShipmentService shipmentService, MonteCarloEtaService etaService) {
+    public ShipmentController(ShipmentService shipmentService,
+                              MonteCarloEtaService etaService,
+                              ObjectProvider<IdempotencyService> idempotencyServiceProvider) {
         this.shipmentService = shipmentService;
         this.etaService = etaService;
+        this.idempotencyServiceProvider = idempotencyServiceProvider;
     }
 
     @GetMapping
@@ -37,16 +45,28 @@ public class ShipmentController {
             @PageableDefault(page = 0, size = 20, sort = "createdAt") Pageable pageable,
             @RequestParam(defaultValue = "createdAt") String sort,
             @RequestParam(defaultValue = "desc") String dir) {
+        Pageable validated = SortAllowListValidator.validateWithExplicitParams(
+                pageable,
+                sort,
+                dir,
+                ShipmentService.ALLOWED_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "createdAt"),
+                SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
+
         if (status != null) {
             return ResponseEntity.ok(shipmentService.findByStatus(status,
-                    pageable.getPageNumber(), pageable.getPageSize()));
+                    validated.getPageNumber(), validated.getPageSize()));
         }
         if (keyword != null && !keyword.isBlank()) {
             return ResponseEntity.ok(shipmentService.search(keyword,
-                    pageable.getPageNumber(), pageable.getPageSize()));
+                    validated.getPageNumber(), validated.getPageSize()));
         }
+        Sort.Order primaryOrder = validated.getSort().iterator().next();
         return ResponseEntity.ok(shipmentService.findAll(
-                pageable.getPageNumber(), pageable.getPageSize(), sort, dir));
+                validated.getPageNumber(),
+                validated.getPageSize(),
+                primaryOrder.getProperty(),
+                primaryOrder.getDirection().name().toLowerCase()));
     }
 
     @GetMapping("/{id}")
@@ -68,7 +88,18 @@ public class ShipmentController {
     @PostMapping
     @Operation(summary = "Create a new shipment")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<ShipmentDto> create(@Valid @RequestBody ShipmentCreateRequest request) {
+    public ResponseEntity<ShipmentDto> create(
+            @Valid @RequestBody ShipmentCreateRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "/api/shipments",
+                    request,
+                    ShipmentDto.class,
+                    () -> shipmentService.create(request));
+        }
         return ResponseEntity.ok(shipmentService.create(request));
     }
 

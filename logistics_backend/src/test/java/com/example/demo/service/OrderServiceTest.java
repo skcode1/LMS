@@ -72,7 +72,7 @@ class OrderServiceTest {
     void updateStatus_success() {
         OrderStatusUpdateRequest req = new OrderStatusUpdateRequest();
         req.setStatus("DELIVERED");
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenReturn(order);
         when(modelMapper.map(order, OrderDto.class)).thenReturn(new OrderDto());
 

@@ -56,7 +56,7 @@ class ShipmentServiceTest {
         req.setVehicleCode("TRUCK-001");
 
         when(shipmentRepository.existsByShipmentCode("SHP-001")).thenReturn(false);
-        when(vehicleRepository.findByVehicleCode("TRUCK-001")).thenReturn(Optional.of(vehicle));
+        when(vehicleRepository.findByVehicleCodeForUpdate("TRUCK-001")).thenReturn(Optional.of(vehicle));
         when(shipmentRepository.save(any(Shipment.class))).thenReturn(shipment);
         when(modelMapper.map(shipment, ShipmentDto.class)).thenReturn(new ShipmentDto());
 
@@ -81,7 +81,7 @@ class ShipmentServiceTest {
 
     @Test
     void updateProgress_beyond100_setsDelivered() {
-        when(shipmentRepository.findById(1L)).thenReturn(Optional.of(shipment));
+        when(shipmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(shipment));
         when(shipmentRepository.save(any())).thenReturn(shipment);
         when(modelMapper.map(shipment, ShipmentDto.class)).thenReturn(new ShipmentDto());
 

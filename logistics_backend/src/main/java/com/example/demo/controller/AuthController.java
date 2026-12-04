@@ -83,7 +83,7 @@ public class AuthController {
                           MfaService mfaService,
                           SecurityAuditService auditService,
                           JwtProperties jwtProperties,
-                          @Value("${cors.allowed-origins:http://localhost:5173}") String allowedOriginsCsv) {
+                          @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtUtil = jwtUtil;

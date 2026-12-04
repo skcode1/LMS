@@ -62,6 +62,11 @@ management:
       probability: 0.0
 
 app:
+  rate-limit:
+    enabled: true
+    authenticated-requests-per-minute: 500
+    anonymous-requests-per-minute: 200
+    write-requests-per-minute: 200
   websocket:
     allowed-origins: http://localhost:5173
     redis-channel: lms:websocket:broadcast:test

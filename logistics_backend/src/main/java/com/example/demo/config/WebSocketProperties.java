@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "app.websocket")
 public class WebSocketProperties {
 
-    private List<String> allowedOrigins = new ArrayList<>(List.of("http://localhost:5173"));
+    private List<String> allowedOrigins = new ArrayList<>();
     private List<String> endpoints = new ArrayList<>(List.of("/ws", "/telemetry"));
     private String redisChannel = "lms:websocket:broadcast";
     private int messageSizeLimitBytes = 65536;

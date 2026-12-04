@@ -80,7 +80,7 @@ export default function Orders() {
   const loadOrders = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await api.get('/api/orders?page=0&size=1000');
+      const data = await api.get('/api/orders?page=0&size=100');
       setOrders(data.content || []);
     } catch (e) {
       console.error('Failed to load orders', e);

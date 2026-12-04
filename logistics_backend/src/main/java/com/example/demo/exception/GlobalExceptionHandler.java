@@ -3,15 +3,19 @@ package com.example.demo.exception;
 import com.example.demo.routing.RoutingServiceUnavailableException;
 import com.example.demo.security.LoginProtectionService;
 import com.example.demo.security.PasswordPolicyValidator;
+import com.example.demo.service.IdempotencyService;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.persistence.OptimisticLockException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -170,6 +174,36 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.LOCKED)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
                 .body(apiError);
+    }
+
+    @ExceptionHandler({
+            ObjectOptimisticLockingFailureException.class,
+            OptimisticLockException.class,
+            PessimisticLockingFailureException.class
+    })
+    public ResponseEntity<ApiError> handleConcurrencyConflict(Exception ex, WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                "Concurrent modification detected. Please reload the latest version and retry.",
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+    }
+
+    @ExceptionHandler(IdempotencyService.IdempotencyConflictException.class)
+    public ResponseEntity<ApiError> handleIdempotencyConflict(
+            IdempotencyService.IdempotencyConflictException ex,
+            WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(apiError);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

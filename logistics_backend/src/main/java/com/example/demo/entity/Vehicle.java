@@ -8,13 +8,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.Instant;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "vehicles")
-public class Vehicle {
+public class Vehicle extends AuditableEntity {
 
     public enum Status {
         AVAILABLE, IN_TRANSIT, MAINTENANCE, OFFLINE
@@ -36,14 +33,6 @@ public class Vehicle {
 
     @Column(length = 20)
     private String phone;
-
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(nullable = false)
-    private Instant updatedAt;
 
     public Vehicle() {
     }
@@ -92,13 +81,5 @@ public class Vehicle {
 
     public void setPhone(String phone) {
         this.phone = phone;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

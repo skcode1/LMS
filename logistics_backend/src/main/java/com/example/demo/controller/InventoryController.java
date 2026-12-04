@@ -1,12 +1,15 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.InventoryItemDto;
 import com.example.demo.dto.InventoryItemCreateRequest;
+import com.example.demo.dto.InventoryItemDto;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,23 +33,35 @@ public class InventoryController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String stockStatus,
-            @PageableDefault(page = 0, size = 20, sort = "createdAt") org.springframework.data.domain.Pageable pageable,
+            @PageableDefault(page = 0, size = 20, sort = "createdAt") Pageable pageable,
             @RequestParam(defaultValue = "createdAt") String sort,
             @RequestParam(defaultValue = "desc") String dir) {
+        Pageable validated = SortAllowListValidator.validateWithExplicitParams(
+                pageable,
+                sort,
+                dir,
+                InventoryService.ALLOWED_SORT_FIELDS,
+                Sort.by(Sort.Direction.DESC, "createdAt"),
+                SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
+
         if (stockStatus != null) {
             return ResponseEntity.ok(inventoryService.findByStockStatus(stockStatus,
-                    pageable.getPageNumber(), pageable.getPageSize()));
+                    validated.getPageNumber(), validated.getPageSize()));
         }
         if (category != null) {
             return ResponseEntity.ok(inventoryService.findByCategory(category,
-                    pageable.getPageNumber(), pageable.getPageSize()));
+                    validated.getPageNumber(), validated.getPageSize()));
         }
         if (keyword != null && !keyword.isBlank()) {
             return ResponseEntity.ok(inventoryService.search(keyword,
-                    pageable.getPageNumber(), pageable.getPageSize()));
+                    validated.getPageNumber(), validated.getPageSize()));
         }
+        Sort.Order primaryOrder = validated.getSort().iterator().next();
         return ResponseEntity.ok(inventoryService.findAll(
-                pageable.getPageNumber(), pageable.getPageSize(), sort, dir));
+                validated.getPageNumber(),
+                validated.getPageSize(),
+                primaryOrder.getProperty(),
+                primaryOrder.getDirection().name().toLowerCase()));
     }
 
     @GetMapping("/{id}")
@@ -69,6 +84,14 @@ public class InventoryController {
     public ResponseEntity<InventoryItemDto> updateStock(@PathVariable Long id,
                                                         @RequestParam Integer stock) {
         return ResponseEntity.ok(inventoryService.updateStock(id, stock));
+    }
+
+    @PatchMapping("/{id}/deduct")
+    @Operation(summary = "Atomically deduct stock units under pessimistic lock")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<InventoryItemDto> deductStock(@PathVariable Long id,
+                                                        @RequestParam Integer quantity) {
+        return ResponseEntity.ok(inventoryService.deductStock(id, quantity != null ? quantity : 0));
     }
 
     @DeleteMapping("/{id}")

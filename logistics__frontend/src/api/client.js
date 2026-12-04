@@ -64,6 +64,26 @@ function shouldOmitBearer(path) {
   );
 }
 
+function needsIdempotencyKey(path) {
+  return (
+    path === '/api/orders' ||
+    path.startsWith('/api/orders?') ||
+    path === '/api/shipments' ||
+    path.startsWith('/api/shipments?')
+  );
+}
+
+function generateIdempotencyKey() {
+  if (typeof globalThis !== 'undefined' && typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 let pendingRefreshPromise = null;
 
 /**
@@ -257,25 +277,36 @@ async function request(path, options = {}, retried = false) {
   }
 
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail = '';
     try {
       const body = await res.json();
       if (body.validationErrors && typeof body.validationErrors === 'object') {
         detail = Object.values(body.validationErrors).join(', ');
+      } else if (body.error) {
+        detail = body.error;
       } else {
-        detail = body.error || JSON.stringify(body);
+        detail = JSON.stringify(body);
       }
     } catch {
       /* ignore */
     }
+    const retryAfterHeader = res.headers?.get?.('Retry-After');
+    const retryAfter = retryAfterHeader ? parseInt(retryAfterHeader, 10) : NaN;
+    if (!detail) {
+      if (res.status === 409) {
+        detail = 'Conflict: resource was modified concurrently. Please refresh and retry.';
+      } else if (res.status === 429) {
+        detail = Number.isFinite(retryAfter)
+          ? `Rate limit exceeded. Retry in ${retryAfter}s.`
+          : 'Too many requests. Please wait before retrying.';
+      } else {
+        detail = res.statusText || `Request failed (${res.status})`;
+      }
+    }
     const err = new Error(detail);
     err.status = res.status;
-    const retryAfterHeader = res.headers?.get?.('Retry-After');
-    if (retryAfterHeader) {
-      const parsed = parseInt(retryAfterHeader, 10);
-      if (Number.isFinite(parsed)) {
-        err.retryAfterSeconds = parsed;
-      }
+    if (Number.isFinite(retryAfter)) {
+      err.retryAfterSeconds = retryAfter;
     }
     throw err;
   }
@@ -291,10 +322,18 @@ export const api = {
   },
   post: (path, body, optionsOrHeaders) => {
     const { headers, params } = splitOptions(optionsOrHeaders);
+    const mergedHeaders = { ...headers };
+    if (
+      needsIdempotencyKey(path) &&
+      !mergedHeaders['Idempotency-Key'] &&
+      !mergedHeaders['idempotency-key']
+    ) {
+      mergedHeaders['Idempotency-Key'] = generateIdempotencyKey();
+    }
     return request(path, {
       method: 'POST',
       body: body != null ? JSON.stringify(body) : undefined,
-      headers,
+      headers: mergedHeaders,
       params,
     });
   },

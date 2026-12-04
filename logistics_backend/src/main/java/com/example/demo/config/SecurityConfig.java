@@ -1,5 +1,7 @@
 package com.example.demo.config;
 
+import com.example.demo.security.ApiRateLimitFilter;
+import com.example.demo.security.ApiRateLimitService;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.TokenRevocationService;
@@ -45,15 +47,18 @@ public class SecurityConfig {
     private final List<String> allowedOrigins;
     private final Environment environment;
     private final ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider;
+    private final ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
                           ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
-                          @Value("${cors.allowed-origins:http://localhost:5173}") String allowedOriginsCsv) {
+                          ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider,
+                          @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
         this.environment = environment;
         this.tokenRevocationServiceProvider = tokenRevocationServiceProvider;
+        this.apiRateLimitServiceProvider = apiRateLimitServiceProvider;
         this.allowedOrigins = List.of(allowedOriginsCsv.split("\\s*,\\s*"));
     }
 
@@ -62,6 +67,10 @@ public class SecurityConfig {
                 jwtUtil,
                 userDetailsService,
                 tokenRevocationServiceProvider.getIfAvailable());
+    }
+
+    private ApiRateLimitFilter buildApiRateLimitFilter() {
+        return new ApiRateLimitFilter(apiRateLimitServiceProvider.getIfAvailable());
     }
 
     /**
@@ -91,7 +100,8 @@ public class SecurityConfig {
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(buildJwtFilter(),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(buildApiRateLimitFilter(), JwtAuthenticationFilter.class);
         return http.build();
     }
 
@@ -127,7 +137,8 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(buildJwtFilter(),
-                        UsernamePasswordAuthenticationFilter.class);
+                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(buildApiRateLimitFilter(), JwtAuthenticationFilter.class);
         return http.build();
     }
 

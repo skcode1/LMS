@@ -219,7 +219,7 @@ export default function Shipments() {
       setLoading(true);
       const params = new URLSearchParams();
       if (searchTerm) params.set('keyword', searchTerm);
-      const res = await api.get(`/api/shipments?${params.toString()}&page=0&size=1000`);
+      const res = await api.get(`/api/shipments?${params.toString()}&page=0&size=100`);
       const data = res.content || [];
       const formatted = data.map(s => ({
         ...s,

@@ -73,12 +73,19 @@ class InventoryServiceTest {
 
     @Test
     void updateStock_success() {
-        when(inventoryRepository.findById(1L)).thenReturn(Optional.of(item));
+        when(inventoryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
         when(inventoryRepository.save(any())).thenReturn(item);
         when(modelMapper.map(item, InventoryItemDto.class)).thenReturn(new InventoryItemDto());
 
         InventoryItemDto result = inventoryService.updateStock(1L, 50);
         assertNotNull(result);
+    }
+
+    @Test
+    void deductStock_preventsNegativeStock() {
+        when(inventoryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.deductStock(1L, 101));
+        verify(inventoryRepository, never()).save(any());
     }
 
     @Test

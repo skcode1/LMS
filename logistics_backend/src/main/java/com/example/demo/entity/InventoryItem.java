@@ -9,13 +9,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.time.Instant;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "inventory_items")
-public class InventoryItem {
+public class InventoryItem extends AuditableEntity {
 
     public enum Category {
         ELECTRONICS, APPAREL, HOME_KITCHEN, BEAUTY, GROCERY, FURNITURE, SPORTS
@@ -60,14 +57,6 @@ public class InventoryItem {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StockStatus stockStatus = StockStatus.IN_STOCK;
-
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(nullable = false)
-    private Instant updatedAt;
 
     public InventoryItem() {
     }
@@ -177,13 +166,5 @@ public class InventoryItem {
 
     public StockStatus getStockStatus() {
         return stockStatus;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

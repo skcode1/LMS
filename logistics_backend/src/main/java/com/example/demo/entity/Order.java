@@ -9,12 +9,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "orders")
-public class Order {
+public class Order extends AuditableEntity {
 
     public enum Status {
         PENDING, IN_TRANSIT, DELIVERED, CANCELLED
@@ -39,14 +37,6 @@ public class Order {
 
     @Column(nullable = false)
     private Instant dispatchDate;
-
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(nullable = false)
-    private Instant updatedAt;
 
     public Order() {
     }
@@ -104,13 +94,5 @@ public class Order {
 
     public void setDispatchDate(Instant dispatchDate) {
         this.dispatchDate = dispatchDate;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

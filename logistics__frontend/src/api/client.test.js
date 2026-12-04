@@ -151,4 +151,36 @@ describe('api client & split-token memory session', () => {
     expect(logoutOpts.headers['X-Requested-With']).toBe('XMLHttpRequest');
     expect(getToken()).toBeNull();
   });
+
+  it('attaches automatic Idempotency-Key header on order and shipment creation and surfaces 409/429 errors', async () => {
+    setToken('op-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
+
+    await api.post('/api/orders', { orderReference: 'ORD-IDEMP-1' });
+    await api.post('/api/shipments', { shipmentCode: 'SHP-IDEMP-1' });
+    await api.post('/api/orders', { orderReference: 'ORD-CUSTOM' }, { 'Idempotency-Key': 'custom-key-42' });
+
+    expect(globalThis.fetch.mock.calls[0][1].headers['Idempotency-Key']).toBeTruthy();
+    expect(globalThis.fetch.mock.calls[1][1].headers['Idempotency-Key']).toBeTruthy();
+    expect(globalThis.fetch.mock.calls[2][1].headers['Idempotency-Key']).toBe('custom-key-42');
+
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      statusText: 'Conflict',
+      headers: { get: () => null },
+      json: async () => ({ error: 'Concurrent modification detected' }),
+    });
+    await expect(api.patch('/api/inventory/1/stock', null, { params: { stock: 10 } }))
+      .rejects.toMatchObject({ status: 409, message: 'Concurrent modification detected' });
+
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { get: (h) => (h === 'Retry-After' ? '45' : null) },
+      json: async () => ({}),
+    });
+    await expect(api.get('/api/orders'))
+      .rejects.toMatchObject({ status: 429, retryAfterSeconds: 45 });
+  });
 });
