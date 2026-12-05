@@ -59,6 +59,10 @@ class AuthSessionIntegrationTest {
                 .andExpect(jsonPath("$.expiresInMs").value(900000))
                 .andExpect(jsonPath("$.email").value("session-op@virex.com"))
                 .andExpect(jsonPath("$.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.user.email").value("session-op@virex.com"))
+                .andExpect(jsonPath("$.user.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.user.mfaEnabled").value(false))
+                .andExpect(jsonPath("$.user.mustChangePassword").value(false))
                 .andReturn();
 
         Cookie refreshCookie1 = extractRefreshCookie(loginResult);
@@ -93,7 +97,20 @@ class AuthSessionIntegrationTest {
         JsonNode refreshBody = objectMapper.readTree(refreshResult.getResponse().getContentAsString());
         String refreshedAccessToken = refreshBody.get("accessToken").asText();
 
-        // Refreshed short-lived access token works against protected API
+        // Refreshed short-lived access token works against /api/auth/me and protected APIs + emits security headers
+        mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + refreshedAccessToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+                .andExpect(header().string("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)"))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
+                .andExpect(jsonPath("$.email").value("session-op@virex.com"))
+                .andExpect(jsonPath("$.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.mfaEnabled").value(false))
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+
         mockMvc.perform(get("/api/orders")
                         .header("Authorization", "Bearer " + refreshedAccessToken))
                 .andExpect(status().isOk());
@@ -129,6 +146,10 @@ class AuthSessionIntegrationTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
         mockMvc.perform(get("/api/orders")
+                        .header("Authorization", "Bearer " + activeJwt))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer " + activeJwt))
                 .andExpect(status().isUnauthorized());
 

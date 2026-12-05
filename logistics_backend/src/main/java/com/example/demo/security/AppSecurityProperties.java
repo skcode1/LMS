@@ -11,6 +11,27 @@ public class AppSecurityProperties {
     private int customerPasswordMaxAgeDays = 90;
     private String passwordBlocklistResource = "classpath:password-blocklist.txt";
     private String mfaEncryptionKey = "";
+    private Cookie cookie = new Cookie();
+
+    public Cookie getCookie() {
+        return cookie;
+    }
+
+    public void setCookie(Cookie cookie) {
+        this.cookie = cookie;
+    }
+
+    public static class Cookie {
+        private Boolean secure;
+
+        public Boolean getSecure() {
+            return secure;
+        }
+
+        public void setSecure(Boolean secure) {
+            this.secure = secure;
+        }
+    }
 
     public int getPasswordMaxAgeDays() {
         return passwordMaxAgeDays;

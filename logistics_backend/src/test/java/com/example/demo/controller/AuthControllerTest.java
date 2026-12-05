@@ -17,6 +17,7 @@ import com.example.demo.repository.UserMfaRecoveryCodeRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.AppSecurityProperties;
+import com.example.demo.security.AuthCookieService;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
@@ -59,6 +60,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -68,7 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration.class,
         org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration.class
     })
-@Import({JwtProperties.class, AppSecurityProperties.class, SecurityConfig.class})
+@Import({JwtProperties.class, AppSecurityProperties.class, AuthCookieService.class, SecurityConfig.class})
 class AuthControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -323,5 +325,30 @@ class AuthControllerTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
         verify(refreshTokenService).revokeToken(eq("active-refresh"));
+    }
+
+    @Test
+    void me_returnsServerVerifiedUserSessionDto() throws Exception {
+        User user = new User("me@virex.com", "pass", User.Role.OPERATOR);
+        user.setId(42L);
+        user.setMfaEnabled(true);
+        user.setMustChangePassword(false);
+        CustomUserDetails details = new CustomUserDetails(user);
+
+        when(jwtUtil.extractEmail("valid-jwt")).thenReturn("me@virex.com");
+        when(jwtUtil.extractJti("valid-jwt")).thenReturn("jti-42");
+        when(jwtUtil.validateToken("valid-jwt", details)).thenReturn(true);
+        when(jwtUtil.isPasswordChangeOnlyToken("valid-jwt")).thenReturn(false);
+        when(userDetailsService.loadUserByUsername("me@virex.com")).thenReturn(details);
+        when(userRepository.findByEmail("me@virex.com")).thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/api/auth/me")
+                .header("Authorization", "Bearer valid-jwt"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.email").value("me@virex.com"))
+                .andExpect(jsonPath("$.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.mfaEnabled").value(true))
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
     }
 }

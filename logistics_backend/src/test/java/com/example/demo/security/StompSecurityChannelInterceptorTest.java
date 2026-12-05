@@ -109,6 +109,29 @@ class StompSecurityChannelInterceptorTest {
     }
 
     @Test
+    void connectWithPasswordChangeOnlyOrMismatchedTokenVersionOrRevokedJtiIsRejected() {
+        CustomUserDetails details = userDetails("operator@virex.com", User.Role.OPERATOR, true);
+        when(userDetailsService.loadUserByUsername("operator@virex.com")).thenReturn(details);
+
+        String pwdChangeOnly = jwtUtil.generateToken("operator@virex.com", "OPERATOR", 0, true);
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.CONNECT, "Bearer " + pwdChangeOnly, null, null, null), channel));
+
+        details.getUser().setTokenVersion(2);
+        String staleVersionToken = jwtUtil.generateToken("operator@virex.com", "OPERATOR", 1, false);
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.CONNECT, "Bearer " + staleVersionToken, null, null, null), channel));
+
+        TokenRevocationService revocationService = mock(TokenRevocationService.class);
+        StompSecurityChannelInterceptor revokingInterceptor =
+                new StompSecurityChannelInterceptor(jwtUtil, userDetailsService, revocationService);
+        String currentToken = jwtUtil.generateToken("operator@virex.com", "OPERATOR", 2, false);
+        when(revocationService.isRevoked(jwtUtil.extractJti(currentToken))).thenReturn(true);
+        assertThrows(AccessDeniedException.class, () -> revokingInterceptor.preSend(
+                frame(StompCommand.CONNECT, "Bearer " + currentToken, null, null, null), channel));
+    }
+
+    @Test
     void subscribeWithoutPrincipalIsRejected() {
         Message<byte[]> msg = frame(StompCommand.SUBSCRIBE, null, "/topic/telemetry", null, null);
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(msg, channel));

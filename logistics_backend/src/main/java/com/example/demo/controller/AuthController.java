@@ -7,11 +7,13 @@ import com.example.demo.dto.MfaCodeRequest;
 import com.example.demo.dto.MfaDisableRequest;
 import com.example.demo.dto.MfaVerifyRequest;
 import com.example.demo.dto.RegisterRequest;
+import com.example.demo.dto.UserSessionDto;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.PasswordHistoryRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AppSecurityProperties;
+import com.example.demo.security.AuthCookieService;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
@@ -76,6 +78,7 @@ public class AuthController {
     private final SecurityAuditService auditService;
     private final JwtProperties jwtProperties;
     private final AppSecurityProperties appSecurityProperties;
+    private final AuthCookieService authCookieService;
     private final CorsConfiguration allowedOriginValidator;
 
     public AuthController(AuthenticationManager authenticationManager,
@@ -92,6 +95,7 @@ public class AuthController {
                           SecurityAuditService auditService,
                           JwtProperties jwtProperties,
                           AppSecurityProperties appSecurityProperties,
+                          AuthCookieService authCookieService,
                           @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
@@ -107,8 +111,15 @@ public class AuthController {
         this.auditService = auditService;
         this.jwtProperties = jwtProperties;
         this.appSecurityProperties = appSecurityProperties;
+        this.authCookieService = authCookieService;
         this.allowedOriginValidator = new CorsConfiguration();
         this.allowedOriginValidator.setAllowedOriginPatterns(List.of(allowedOriginsCsv.split("\\s*,\\s*")));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserSessionDto> currentSession(Authentication authentication) {
+        User user = requireAuthenticatedUser(authentication);
+        return ResponseEntity.ok(UserSessionDto.fromUser(user, isPasswordExpired(user)));
     }
 
     @PostMapping("/login")
@@ -277,7 +288,7 @@ public class AuthController {
         loginProtectionService.checkRateLimit("refresh", ipAddress, null, userAgent);
 
         if (refreshToken == null || refreshToken.isBlank()) {
-            ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+            ResponseCookie cleared = authCookieService.clearRefreshCookie();
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .header(HttpHeaders.SET_COOKIE, cleared.toString())
                     .build();
@@ -290,22 +301,25 @@ public class AuthController {
                     || !userDetails.isEnabled()
                     || !userDetails.isAccountNonLocked()) {
                 refreshTokenService.revokeFamily(rotated.nextToken().tokenFamilyId());
-                ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+                ResponseCookie cleared = authCookieService.clearRefreshCookie();
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .header(HttpHeaders.SET_COOKIE, cleared.toString())
                         .build();
             }
 
-            String accessToken = jwtUtil.generateToken(
-                    userDetails.getUsername(), userDetails.getRole(), userDetails.getTokenVersion());
-            ResponseCookie nextCookie = buildRefreshCookie(
-                    rotated.nextToken().rawToken(), Duration.ofMillis(jwtProperties.getRefreshExpirationMs()));
+            User user = userDetails.getUser();
+            boolean expiredPassword = isPasswordExpired(user);
+            String accessToken = expiredPassword
+                    ? jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion(), true)
+                    : jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
+            ResponseCookie nextCookie = authCookieService.buildRefreshCookie(rotated.nextToken().rawToken());
+            UserSessionDto sessionUser = UserSessionDto.fromUser(user, expiredPassword);
 
             return ResponseEntity.ok()
                     .header(HttpHeaders.SET_COOKIE, nextCookie.toString())
-                    .body(buildAuthResponse(accessToken, userDetails.getUsername(), userDetails.getRole()));
+                    .body(buildAuthResponse(accessToken, sessionUser, expiredPassword));
         } catch (RefreshTokenService.RefreshTokenException ex) {
-            ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+            ResponseCookie cleared = authCookieService.clearRefreshCookie();
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .header(HttpHeaders.SET_COOKIE, cleared.toString())
                     .build();
@@ -331,7 +345,7 @@ public class AuthController {
         auditService.record(SecurityAuditEventType.LOGOUT, actorEmail, actorEmail, ipAddress, userAgent,
                 "SUCCESS", "Session refresh family and access token invalidated");
 
-        ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie cleared = authCookieService.clearRefreshCookie();
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cleared.toString())
                 .build();
@@ -361,7 +375,7 @@ public class AuthController {
                 userDetails.getRole(), null,
                 ipAddress, userAgent, "SUCCESS", null, "All active sessions revoked for user");
 
-        ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie cleared = authCookieService.clearRefreshCookie();
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cleared.toString())
                 .build();
@@ -447,7 +461,7 @@ public class AuthController {
                 user.getRole().name(), null, ipAddress, userAgent,
                 "SUCCESS", null, "TOTP multi-factor authentication disabled and sessions revoked");
 
-        ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie cleared = authCookieService.clearRefreshCookie();
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cleared.toString())
                 .body(Map.of("enabled", false));
@@ -492,7 +506,7 @@ public class AuthController {
                 user.getRole().name(), null, ipAddress, userAgent, "SUCCESS",
                 null, "Password updated and active sessions revoked");
 
-        ResponseCookie cleared = buildRefreshCookie("", Duration.ZERO);
+        ResponseCookie cleared = authCookieService.clearRefreshCookie();
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cleared.toString())
                 .build();
@@ -529,7 +543,7 @@ public class AuthController {
                 "Issued restricted password-change-only session"
         );
         return ResponseEntity.ok(
-                AuthResponse.passwordExpired(restrictedToken, user.getEmail(), user.getRole().name()));
+                AuthResponse.passwordExpired(restrictedToken, UserSessionDto.fromUser(user, true)));
     }
 
     private ResponseEntity<AuthResponse> issueAuthenticatedSession(User user,
@@ -541,15 +555,14 @@ public class AuthController {
         String accessToken = jwtUtil.generateToken(user.getEmail(), role, user.getTokenVersion());
         RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issueNewSession(
                 user.getId(), user.getEmail(), ipAddress, userAgent);
-        ResponseCookie cookie = buildRefreshCookie(
-                refresh.rawToken(), Duration.ofMillis(jwtProperties.getRefreshExpirationMs()));
+        ResponseCookie cookie = authCookieService.buildRefreshCookie(refresh.rawToken());
 
         auditService.record(auditEvent, user.getEmail(), user.getEmail(), role, null,
                 ipAddress, userAgent, "SUCCESS", null, auditDetails);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(buildAuthResponse(accessToken, user.getEmail(), role));
+                .body(buildAuthResponse(accessToken, UserSessionDto.fromUser(user, false), false));
     }
 
     private User requireAuthenticatedUser(Authentication authentication) {
@@ -582,25 +595,15 @@ public class AuthController {
         }
     }
 
-    private AuthResponse buildAuthResponse(String accessToken, String email, String role) {
-        return new AuthResponse(
+    private AuthResponse buildAuthResponse(String accessToken, UserSessionDto user, boolean passwordExpired) {
+        AuthResponse resp = new AuthResponse(
                 accessToken,
                 "Bearer",
                 jwtUtil.getAccessExpirationMs(),
-                email,
-                role
+                user
         );
-    }
-
-    private ResponseCookie buildRefreshCookie(String value, Duration maxAge) {
-        JwtProperties.Cookie cfg = jwtProperties.getCookie();
-        return ResponseCookie.from(cfg.getName(), value)
-                .httpOnly(true)
-                .secure(cfg.isSecure())
-                .sameSite(cfg.getSameSite())
-                .path(cfg.getPath())
-                .maxAge(maxAge)
-                .build();
+        resp.setPasswordExpired(passwordExpired);
+        return resp;
     }
 
     private boolean passesCsrfAndOriginCheck(HttpServletRequest request) {

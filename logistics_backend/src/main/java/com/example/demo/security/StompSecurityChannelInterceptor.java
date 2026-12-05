@@ -103,6 +103,9 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             if (!jwtUtil.validateToken(token, userDetails)) {
                 throw new AccessDeniedException("Invalid or expired JWT token");
             }
+            if (jwtUtil.isPasswordChangeOnlyToken(token)) {
+                throw new AccessDeniedException("Password rotation required before WebSocket access");
+            }
 
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
