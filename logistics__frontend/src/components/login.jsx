@@ -3,18 +3,10 @@ import { KeyRound, ShieldCheck, ArrowRight, Lock } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
-
-function extractRoleFromToken(token) {
-  try {
-    if (!token || !token.includes('.')) return null;
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.role || null;
-  } catch {
-    return null;
-  }
-}
+import { PORTAL_OPTIONS, PORTAL_ROLES, getPortalDashboardPath } from '../utils/portalRoutes';
 
 export default function Login() {
+  const [portalRole, setPortalRole] = useState(PORTAL_ROLES.CUSTOMER);
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,7 +18,8 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const isRegister = mode === 'register';
+  const isCustomerPortal = portalRole === PORTAL_ROLES.CUSTOMER;
+  const isRegister = isCustomerPortal && mode === 'register';
   const isMfaStep = Boolean(mfaChallengeToken);
 
   useEffect(() => {
@@ -39,13 +32,33 @@ export default function Login() {
 
   const completeAuthLogin = (res) => {
     const accessToken = res.accessToken || res.token;
-    const resolvedEmail = res.email || email;
-    const resolvedRole = res.role || extractRoleFromToken(accessToken) || 'CUSTOMER';
-    login(resolvedEmail, resolvedRole, accessToken, res.expiresInMs || 900000);
-    navigate('/dashboard', { replace: true });
+    const serverUser = res?.user && typeof res.user === 'object' ? res.user : {};
+    const resolvedEmail = serverUser.email || res.email || email;
+    const resolvedRole = serverUser.role || res.role || PORTAL_ROLES.CUSTOMER;
+    const passwordExpired = Boolean(res?.passwordExpired || serverUser.mustChangePassword);
+    login(resolvedEmail, resolvedRole, accessToken, res.expiresInMs || 900000, {
+      ...(serverUser.id !== undefined ? { id: serverUser.id } : {}),
+      ...(serverUser.mfaEnabled !== undefined ? { mfaEnabled: serverUser.mfaEnabled } : {}),
+      ...(serverUser.mustChangePassword !== undefined ? { mustChangePassword: serverUser.mustChangePassword } : {}),
+      passwordExpired,
+    });
+    if (passwordExpired) {
+      navigate('/security', { replace: true });
+      return;
+    }
+    navigate(getPortalDashboardPath(resolvedRole), { replace: true });
   };
 
-  const handleErrorResponse = (err, fallbackMessage) => {
+  const handlePortalChange = (nextPortal) => {
+    setPortalRole(nextPortal);
+    if (nextPortal !== PORTAL_ROLES.CUSTOMER) {
+      setMode('login');
+    }
+    setError('');
+    setRetryCountdown(0);
+  };
+
+  const handleErrorResponse = (err, fallbackMessage, wasMfaStep = false) => {
     if (err?.retryAfterSeconds > 0) {
       setRetryCountdown(err.retryAfterSeconds);
     }
@@ -61,6 +74,14 @@ export default function Login() {
         ? ` Please wait ${err.retryAfterSeconds}s before retrying.`
         : '';
       setError(`Too many authentication requests.${suffix}`);
+      return;
+    }
+    if (err?.status === 401) {
+      setError(
+        wasMfaStep
+          ? 'Invalid verification or recovery code.'
+          : 'Authentication failed: invalid credentials for the selected portal.'
+      );
       return;
     }
     setError(err?.message || fallbackMessage);
@@ -80,8 +101,17 @@ export default function Login() {
         return;
       }
 
-      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
-      const res = await api.post(endpoint, { email, password });
+      if (isRegister) {
+        const res = await api.post('/api/auth/register', { email, password });
+        completeAuthLogin(res);
+        return;
+      }
+
+      const res = await api.post('/api/auth/login', {
+        email,
+        password,
+        expectedRole: portalRole,
+      });
       if (res?.mfaRequired && res?.mfaChallengeToken) {
         setMfaChallengeToken(res.mfaChallengeToken);
         setMfaCode('');
@@ -93,7 +123,8 @@ export default function Login() {
         err,
         isMfaStep
           ? 'Invalid verification or recovery code.'
-          : 'Invalid credentials. Access denied.'
+          : 'Authentication failed: invalid credentials for the selected portal.',
+        isMfaStep
       );
     } finally {
       setLoading(false);
@@ -145,6 +176,28 @@ export default function Login() {
           ) : (
             <>
               <div className="space-y-1.5">
+                <label
+                  htmlFor="login-portal-select"
+                  className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-1"
+                >
+                  Login Portal
+                </label>
+                <select
+                  id="login-portal-select"
+                  aria-label="Login Portal"
+                  value={portalRole}
+                  onChange={(e) => handlePortalChange(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 p-4 rounded-2xl focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 outline-none text-slate-900 font-bold transition-all"
+                >
+                  {PORTAL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] ml-1">
                   Email
                 </label>
@@ -173,7 +226,7 @@ export default function Login() {
                 />
               </div>
 
-              {isRegister && (
+              {isRegister ? (
                 <div className="space-y-2 text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5">
                   <p>
                     Use 12–128 characters including uppercase, lowercase, a digit, and a special character (without your email).
@@ -181,6 +234,10 @@ export default function Login() {
                   <p>
                     Self-registration provisions a standard <span className="font-bold text-slate-700">Customer</span> account.
                   </p>
+                </div>
+              ) : !isCustomerPortal && (
+                <div className="text-[11px] font-medium text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5">
+                  Privileged {portalRole === PORTAL_ROLES.ADMIN ? 'Admin' : 'Operator'} access requires designated credentials provisioned by an administrator.
                 </div>
               )}
             </>
@@ -211,7 +268,7 @@ export default function Login() {
             >
               Back to Sign In
             </button>
-          ) : (
+          ) : isCustomerPortal ? (
             <button
               type="button"
               onClick={() => {
@@ -223,7 +280,7 @@ export default function Login() {
             >
               {isRegister ? 'Already have an account? Sign In' : 'Need an account? Create Account'}
             </button>
-          )}
+          ) : null}
         </div>
 
         <div className="mt-6 pt-6 border-t border-slate-100 flex items-center justify-center gap-2">

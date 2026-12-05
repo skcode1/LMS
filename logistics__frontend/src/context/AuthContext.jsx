@@ -23,6 +23,7 @@ export function AuthProvider({ children }) {
       if (!cancelled) {
         setUser(null);
       }
+      Promise.resolve(disconnectSharedStompService()).catch(() => {});
     });
 
     (async () => {
@@ -44,9 +45,20 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = (email, role, token, expiresInMs) => {
-    setToken(token, expiresInMs, { email, role });
-    setUser({ email, role });
+  const login = (email, role, token, expiresInMs, options = {}) => {
+    const passwordExpired = Boolean(options?.passwordExpired || options?.mustChangePassword);
+    const userInfo = {
+      ...(options?.id !== undefined ? { id: options.id } : {}),
+      email,
+      role,
+      ...(options?.mfaEnabled !== undefined ? { mfaEnabled: Boolean(options.mfaEnabled) } : {}),
+      ...(options?.mustChangePassword !== undefined
+        ? { mustChangePassword: Boolean(options.mustChangePassword) }
+        : {}),
+      ...(passwordExpired ? { passwordExpired: true } : {}),
+    };
+    setToken(token, expiresInMs, userInfo);
+    setUser(userInfo);
   };
 
   const logout = async () => {

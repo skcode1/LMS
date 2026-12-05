@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getPortalDashboardPath } from '../utils/portalRoutes';
 
-export function ProtectedRoute({ children, requiredRole }) {
+export function ProtectedRoute({ children, requiredRole, allowedRoles, allowWhenPasswordExpired = false }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
@@ -13,8 +14,25 @@ export function ProtectedRoute({ children, requiredRole }) {
     return <Navigate to="/" replace state={{ from: location }} />;
   }
 
-  if (requiredRole && user.role !== requiredRole && user.role !== 'ADMIN') {
-    return <Navigate to="/" replace />;
+  if (user.passwordExpired && !allowWhenPasswordExpired) {
+    return (
+      <Navigate
+        to="/security"
+        replace
+        state={{ passwordExpired: true, from: location }}
+      />
+    );
+  }
+
+  const permittedRoles = allowedRoles || (requiredRole ? [requiredRole] : null);
+  if (permittedRoles && !permittedRoles.includes(user.role)) {
+    return (
+      <Navigate
+        to={getPortalDashboardPath(user.role)}
+        replace
+        state={{ unauthorizedFrom: location.pathname }}
+      />
+    );
   }
 
   return children ? children : <Outlet />;

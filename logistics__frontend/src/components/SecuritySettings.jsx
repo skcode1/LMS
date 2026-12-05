@@ -1,30 +1,71 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Key, LogOut, CheckCircle2 } from 'lucide-react';
+import { Shield, Key, Lock, LogOut, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function SecuritySettings() {
-  const { user, logoutAll } = useAuth();
+  const { user, logout, logoutAll } = useAuth();
   const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [remainingRecoveryCodes, setRemainingRecoveryCodes] = useState(null);
   const [setupData, setSetupData] = useState(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
 
+  const isPasswordExpired = Boolean(user?.passwordExpired);
+
   useEffect(() => {
+    if (isPasswordExpired) {
+      return undefined;
+    }
     let active = true;
     api.get('/api/auth/mfa/status')
       .then((res) => {
-        if (active) setMfaEnabled(Boolean(res?.enabled));
+        if (active) {
+          setMfaEnabled(Boolean(res?.enabled));
+          if (typeof res?.remainingRecoveryCodes === 'number') {
+            setRemainingRecoveryCodes(res.remainingRecoveryCodes);
+          }
+        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPasswordExpired]);
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setError('');
+    setStatusMessage('');
+    if (newPassword !== confirmPassword) {
+      setError('New password and confirmation do not match.');
+      return;
+    }
+    setPasswordLoading(true);
+    try {
+      await api.post('/api/auth/change-password', {
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setStatusMessage('Password updated successfully. Please sign in again with your new password.');
+      await logout();
+    } catch (err) {
+      setError(err?.message || 'Unable to update password.');
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
 
   const handleStartSetup = async () => {
     setError('');
@@ -92,6 +133,18 @@ export default function SecuritySettings() {
           </span>
         </div>
 
+        {isPasswordExpired && (
+          <div
+            role="alert"
+            className="bg-amber-50 text-amber-900 text-xs font-semibold p-4 rounded-xl border border-amber-200 flex items-start gap-2.5"
+          >
+            <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Your password has expired or requires mandatory rotation before accessing portal dashboards. Update your password below and re-authenticate.
+            </span>
+          </div>
+        )}
+
         {error && (
           <div className="bg-red-50 text-red-700 text-xs font-semibold p-3 rounded-xl border border-red-200">
             {error}
@@ -104,7 +157,7 @@ export default function SecuritySettings() {
           </div>
         )}
 
-        {!mfaEnabled && !setupData && (
+        {!isPasswordExpired && !mfaEnabled && !setupData && (
           <button
             type="button"
             onClick={handleStartSetup}
@@ -114,7 +167,7 @@ export default function SecuritySettings() {
           </button>
         )}
 
-        {setupData && !mfaEnabled && (
+        {!isPasswordExpired && setupData && !mfaEnabled && (
           <form onSubmit={handleEnableMfa} className="space-y-4 bg-slate-50 p-5 rounded-2xl border border-slate-200">
             <div className="space-y-1">
               <p className="text-xs font-bold text-slate-700 uppercase">1. Add Secret Key to Authenticator App</p>
@@ -154,11 +207,18 @@ export default function SecuritySettings() {
           </div>
         )}
 
-        {mfaEnabled && (
+        {!isPasswordExpired && mfaEnabled && (
           <form onSubmit={handleDisableMfa} className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-            <p className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
-              <Key size={14} /> Disable Two-Factor Authentication
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                <Key size={14} /> Disable Two-Factor Authentication
+              </p>
+              {remainingRecoveryCodes !== null && (
+                <span className="text-[11px] font-bold text-slate-500">
+                  Recovery codes remaining: {remainingRecoveryCodes}
+                </span>
+              )}
+            </div>
             <input
               type="password"
               value={disablePassword}
@@ -183,6 +243,51 @@ export default function SecuritySettings() {
             </button>
           </form>
         )}
+
+        <form onSubmit={handleChangePassword} className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
+          <p className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
+            <Lock size={14} /> Change Password
+          </p>
+          <p className="text-[11px] text-slate-500">
+            Use 12–128 characters with uppercase, lowercase, a digit, and a special character. Cannot match your email or your last 5 passwords.
+          </p>
+          <input
+            type="password"
+            aria-label="Current password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Current password"
+            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
+            required
+          />
+          <input
+            type="password"
+            aria-label="New password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New strong password (12+ chars)"
+            minLength={12}
+            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
+            required
+          />
+          <input
+            type="password"
+            aria-label="Confirm new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
+            minLength={12}
+            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
+            required
+          />
+          <button
+            type="submit"
+            disabled={passwordLoading}
+            className="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-800 disabled:opacity-60"
+          >
+            {passwordLoading ? 'Updating Password...' : 'Update Password'}
+          </button>
+        </form>
 
         <div className="pt-4 border-t border-slate-100 flex justify-end">
           <button

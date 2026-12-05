@@ -66,4 +66,57 @@ describe('ProtectedRoute', () => {
     );
     expect(screen.queryByTestId('protected')).toBeNull();
   });
+
+  it('blocks cross-portal URL navigation and redirects to the user portal dashboard', () => {
+    (useAuth).mockReturnValue({ user: { email: 'cust@virex.com', role: 'CUSTOMER' }, loading: false });
+    render(
+      <MemoryRouter initialEntries={['/admin/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin/dashboard" element={<TestComponent />} />
+          </Route>
+          <Route path="/customer/dashboard" element={<div data-testid="customer-portal">Customer</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.queryByTestId('protected')).toBeNull();
+    expect(screen.getByTestId('customer-portal')).toBeInTheDocument();
+  });
+
+  it('blocks ADMIN from manually opening CUSTOMER or OPERATOR portal routes', () => {
+    (useAuth).mockReturnValue({ user: { email: 'admin@virex.com', role: 'ADMIN' }, loading: false });
+    render(
+      <MemoryRouter initialEntries={['/operator/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute allowedRoles={['OPERATOR']} />}>
+            <Route path="/operator/dashboard" element={<TestComponent />} />
+          </Route>
+          <Route path="/admin/dashboard" element={<div data-testid="admin-portal">Admin</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.queryByTestId('protected')).toBeNull();
+    expect(screen.getByTestId('admin-portal')).toBeInTheDocument();
+  });
+
+  it('redirects passwordExpired sessions away from portal dashboards to /security', () => {
+    (useAuth).mockReturnValue({
+      user: { email: 'op@virex.com', role: 'OPERATOR', passwordExpired: true },
+      loading: false,
+    });
+    render(
+      <MemoryRouter initialEntries={['/operator/dashboard']}>
+        <Routes>
+          <Route element={<ProtectedRoute allowedRoles={['OPERATOR']} />}>
+            <Route path="/operator/dashboard" element={<TestComponent />} />
+          </Route>
+          <Route element={<ProtectedRoute allowWhenPasswordExpired />}>
+            <Route path="/security" element={<div data-testid="security-page">Security</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.queryByTestId('protected')).toBeNull();
+    expect(screen.getByTestId('security-page')).toBeInTheDocument();
+  });
 });

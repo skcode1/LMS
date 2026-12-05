@@ -5,6 +5,7 @@ import {
   ExternalLink, Printer, Clock, FileText
 } from "lucide-react";
 import { api } from '../api/client';
+import ConflictBanner from './ConflictBanner';
 
 function StatCard({ title, value, color, icon }) {
   const styles = {
@@ -69,12 +70,19 @@ export default function Orders() {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [mutationAlert, setMutationAlert] = useState(null);
+  const [inventoryItems, setInventoryItems] = useState([]);
   const [newOrder, setNewOrder] = useState({
-    orderReference: "", customer: "", location: "", status: "PENDING", dispatchDate: new Date().toISOString().split('T')[0]
+    orderReference: "", customer: "", location: "", status: "PENDING",
+    dispatchDate: new Date().toISOString().split('T')[0],
+    inventoryItemId: "", quantity: 1
   });
 
   useEffect(() => {
     loadOrders();
+    api.get('/api/inventory?page=0&size=100')
+      .then((res) => setInventoryItems(res?.content || []))
+      .catch(() => {});
   }, []);
 
   const loadOrders = useCallback(async () => {
@@ -92,25 +100,47 @@ export default function Orders() {
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
+      setMutationAlert(null);
       const dispatchDateIso = newOrder.dispatchDate
         ? (newOrder.dispatchDate.includes('T')
             ? new Date(newOrder.dispatchDate).toISOString()
             : new Date(`${newOrder.dispatchDate}T00:00:00Z`).toISOString())
         : new Date().toISOString();
-      await api.post('/api/orders', {
+      const payload = {
         orderReference: newOrder.orderReference,
         customer: newOrder.customer,
         location: newOrder.location,
         status: newOrder.status,
         dispatchDate: dispatchDateIso,
-      });
+        ...(newOrder.inventoryItemId
+          ? {
+              items: [
+                {
+                  inventoryItemId: Number(newOrder.inventoryItemId),
+                  quantity: Math.max(1, Number(newOrder.quantity) || 1),
+                },
+              ],
+            }
+          : {}),
+      };
+      await api.post('/api/orders', payload);
       setIsAddModalOpen(false);
-      setNewOrder({ orderReference: "", customer: "", location: "", status: "PENDING", dispatchDate: new Date().toISOString().split('T')[0] });
+      setNewOrder({
+        orderReference: "", customer: "", location: "", status: "PENDING",
+        dispatchDate: new Date().toISOString().split('T')[0],
+        inventoryItemId: "", quantity: 1
+      });
       await loadOrders();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      setMutationAlert({
+        isConflict: e?.status === 409,
+        message: e?.message || 'Failed to create order.',
+      });
+    }
   };
 
   const startEdit = (order) => {
+    setMutationAlert(null);
     setEditingId(order.id);
     setEditForm({
       ...order,
@@ -121,19 +151,41 @@ export default function Orders() {
 
   const saveEdit = async () => {
     try {
-      await api.patch(`/api/orders/${editingId}/status`, { status: editForm.status });
+      setMutationAlert(null);
+      await api.patch(`/api/orders/${editingId}/status`, {
+        status: editForm.status,
+        ...(editForm.version !== undefined && editForm.version !== null
+          ? { version: editForm.version }
+          : {}),
+      });
       setEditingId(null);
       setEditForm({});
       await loadOrders();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      setMutationAlert({
+        isConflict: e?.status === 409,
+        message:
+          e?.status === 409
+            ? e.message || 'Order was modified concurrently. Refresh latest state and retry.'
+            : e?.message || 'Failed to update order.',
+      });
+    }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (order) => {
     if (window.confirm("Delete this transaction from history?")) {
       try {
-        await api.del(`/api/orders/${id}`);
+        setMutationAlert(null);
+        await api.del(`/api/orders/${order.id}`, {
+          params: order.version !== undefined && order.version !== null ? { version: order.version } : undefined,
+        });
         await loadOrders();
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        setMutationAlert({
+          isConflict: e?.status === 409,
+          message: e?.message || 'Failed to delete order.',
+        });
+      }
     }
   };
 
@@ -153,6 +205,16 @@ export default function Orders() {
 
   return (
     <div className="p-6 lg:p-10 space-y-8 bg-slate-50 min-h-screen font-sans">
+      <ConflictBanner
+        alert={mutationAlert}
+        onReload={() => {
+          setEditingId(null);
+          setEditForm({});
+          setMutationAlert(null);
+          loadOrders();
+        }}
+        onDismiss={() => setMutationAlert(null)}
+      />
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-blue-600 rounded-2xl shadow-lg shadow-blue-200"><ClipboardEdit className="text-white" size={24} /></div>
@@ -250,7 +312,17 @@ export default function Orders() {
                         <option>CANCELLED</option>
                       </select>
                     ) : (
-                      <StatusBadge status={order.status} />
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={order.status} />
+                        {order.reservationState && order.reservationState !== 'NONE' && (
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            {order.reservationState}
+                          </span>
+                        )}
+                        {order.version !== undefined && order.version !== null && (
+                          <span className="text-[10px] font-mono text-slate-400">v{order.version}</span>
+                        )}
+                      </div>
                     )}
                   </td>
                   <td className="px-8 py-6 text-right">
@@ -264,7 +336,7 @@ export default function Orders() {
                         <>
                           <button onClick={() => setSelectedOrder(order)} className="p-2.5 text-blue-600 hover:bg-blue-50 rounded-xl transition-all font-black text-[10px] uppercase tracking-tighter">View Detail</button>
                           <button onClick={() => startEdit(order)} className="p-2.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl"><Edit3 size={16}/></button>
-                          <button onClick={() => handleDelete(order.id)} className="p-2.5 text-red-300 hover:text-red-600 hover:bg-red-50 rounded-xl"><Trash2 size={16}/></button>
+                          <button onClick={() => handleDelete(order)} className="p-2.5 text-red-300 hover:text-red-600 hover:bg-red-50 rounded-xl"><Trash2 size={16}/></button>
                         </>
                       )}
                     </div>
@@ -306,6 +378,32 @@ export default function Orders() {
                 </div>
                 <Input label="Date" type="date" value={newOrder.dispatchDate} onChange={v => setNewOrder({...newOrder, dispatchDate: v})} required />
               </div>
+              {inventoryItems.length > 0 && (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="col-span-2 space-y-1.5">
+                    <label className="text-[10px] font-black uppercase text-slate-400 ml-1">Reserve SKU (Optional)</label>
+                    <select
+                      className="w-full p-3 bg-slate-50 border-2 border-slate-100 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:border-blue-500"
+                      value={newOrder.inventoryItemId}
+                      onChange={e => setNewOrder({ ...newOrder, inventoryItemId: e.target.value })}
+                    >
+                      <option value="">No inventory reservation</option>
+                      {inventoryItems.map((inv) => (
+                        <option key={inv.id} value={inv.id}>
+                          {inv.sku} — {inv.name} (avail: {inv.availableQuantity ?? inv.stock})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Input
+                    label="Qty"
+                    type="number"
+                    min="1"
+                    value={newOrder.quantity}
+                    onChange={v => setNewOrder({ ...newOrder, quantity: Math.max(1, parseInt(v, 10) || 1) })}
+                  />
+                </div>
+              )}
               <button type="submit" className="w-full bg-slate-900 text-white py-4 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-black transition-all shadow-xl">Deploy Transaction</button>
             </form>
           </div>

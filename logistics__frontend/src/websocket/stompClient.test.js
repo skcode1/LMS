@@ -112,4 +112,32 @@ describe('stompClient', () => {
     expect(onAuthFailure).toHaveBeenCalledTimes(1);
     expect(mockClient.deactivate).toHaveBeenCalledTimes(1);
   });
+
+  it('updates STOMP connectHeaders immediately when an access token rotates silently', () => {
+    const mockClient = {
+      active: true,
+      connected: true,
+      connectHeaders: { Authorization: 'Bearer old-jwt' },
+      activate: vi.fn(),
+      deactivate: vi.fn(),
+      subscribe: vi.fn(),
+      publish: vi.fn(),
+    };
+
+    let notifyRotation;
+    createStompService({
+      url: 'wss://ws.virex.example.com/ws',
+      tokenProvider: vi.fn().mockResolvedValue('old-jwt'),
+      tokenUpdatesSubscribe: (listener) => {
+        notifyRotation = listener;
+        return () => {};
+      },
+      clientFactory: () => mockClient,
+    });
+
+    notifyRotation('rotated-fresh-jwt');
+    expect(mockClient.connectHeaders).toEqual({
+      Authorization: 'Bearer rotated-fresh-jwt',
+    });
+  });
 });

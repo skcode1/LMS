@@ -4,10 +4,10 @@ services:
     container_name: lms_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be set}
       MYSQL_DATABASE: ${DB_NAME:-logistics}
-      MYSQL_USER: ${DB_USERNAME:-logistics}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-logistics}
+      MYSQL_USER: ${DB_USERNAME:?DB_USERNAME must be set}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
     ports:
       - "3306:3306"
     volumes:
@@ -44,26 +44,31 @@ services:
       redis:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-logistics}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      DB_USERNAME: ${DB_USERNAME:-logistics}
-      DB_PASSWORD: ${DB_PASSWORD:-logistics}
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME must be set}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       SERVER_PORT: 8080
-      MANAGEMENT_SERVER_PORT: ${MANAGEMENT_SERVER_PORT:-8081}
+      MANAGEMENT_PORT: ${MANAGEMENT_PORT:-9090}
+      MANAGEMENT_SERVER_PORT: ${MANAGEMENT_SERVER_PORT:-9090}
+      MANAGEMENT_ADDRESS: ${MANAGEMENT_ADDRESS:-0.0.0.0}
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-min-32-chars}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY must be set}
       JWT_ACTIVE_KEY_ID: ${JWT_ACTIVE_KEY_ID:-v1}
       JWT_PREVIOUS_KEYS: ${JWT_PREVIOUS_KEYS:-}
       JWT_ACCESS_EXPIRATION_MS: ${JWT_ACCESS_EXPIRATION_MS:-900000}
       JWT_REFRESH_EXPIRATION_MS: ${JWT_REFRESH_EXPIRATION_MS:-604800000}
       JWT_COOKIE_NAME: ${JWT_COOKIE_NAME:-lms_refresh_token}
-      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
-      JWT_COOKIE_SAME_SITE: ${JWT_COOKIE_SAME_SITE:-Lax}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-true}
+      APP_SECURITY_COOKIE_SECURE: ${APP_SECURITY_COOKIE_SECURE:-true}
+      JWT_COOKIE_SAME_SITE: ${JWT_COOKIE_SAME_SITE:-Strict}
       JWT_COOKIE_PATH: ${JWT_COOKIE_PATH:-/api/auth}
-      AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:-15}
+      AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_IP:-10}
+      AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_EMAIL: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS_PER_EMAIL:-10}
       AUTH_RATE_LIMIT_WINDOW_SECONDS: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}
       AUTH_LOCKOUT_MAX_FAILED_ATTEMPTS: ${AUTH_LOCKOUT_MAX_FAILED_ATTEMPTS:-5}
       AUTH_LOCKOUT_DURATION_MINUTES: ${AUTH_LOCKOUT_DURATION_MINUTES:-15}
@@ -71,16 +76,20 @@ services:
       API_RATE_LIMIT_AUTH_RPM: ${API_RATE_LIMIT_AUTH_RPM:-120}
       API_RATE_LIMIT_ANON_RPM: ${API_RATE_LIMIT_ANON_RPM:-30}
       API_RATE_LIMIT_WRITE_RPM: ${API_RATE_LIMIT_WRITE_RPM:-40}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
-      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-http://localhost:5173}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must be set}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:?WS_ALLOWED_ORIGINS must be set}
       WS_REDIS_CHANNEL: ${WS_REDIS_CHANNEL:-lms:websocket:broadcast}
-      OSRM_BASE_URL: https://router.project-osrm.org
-      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-1.0}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:?OSRM_BASE_URL must be set}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?SEED_ADMIN_EMAIL must be set}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD must be set}
+      SEED_OPERATOR_EMAIL: ${SEED_OPERATOR_EMAIL:?SEED_OPERATOR_EMAIL must be set}
+      SEED_OPERATOR_PASSWORD: ${SEED_OPERATOR_PASSWORD:?SEED_OPERATOR_PASSWORD must be set}
+      TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-0.2}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://tempo:4318/v1/traces}
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health/liveness || curl -sf http://localhost:8081/actuator/health/liveness || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/actuator/health/liveness || curl -sf http://localhost:9090/actuator/health/liveness || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -162,8 +171,8 @@ services:
     profiles: ["observability"]
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER must be set}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro

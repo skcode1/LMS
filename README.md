@@ -98,9 +98,13 @@ docker compose up --build
 - **Frontend**: `http://localhost:5173`
 - **Backend API & STOMP WebSocket**: `http://localhost:8080`
 
-### Default Seeded Accounts
-On an empty database, `DataSeeder` automatically creates:
-- **Admin**: `admin@virex.com` / `admin123` (configurable via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`)
-- **Operator**: `operator@virex.com` / `operator123` (configurable via `SEED_OPERATOR_EMAIL` / `SEED_OPERATOR_PASSWORD`)
+### Authentication & Roles
 
-New accounts can also be created directly from the UI via **Create Account** (`POST /api/auth/register`).
+- Public `/login` **Create Account** and `POST /api/auth/register` create `CUSTOMER` accounts only. The public DTO never accepts a role field, and the server explicitly assigns `CUSTOMER`.
+- Initial `ADMIN` and `OPERATOR` accounts are created by `DataSeeder` only when the `users` table is empty.
+- Ongoing privileged accounts must be created through `POST /api/admin/users` by an authenticated `ROLE_ADMIN` user.
+- All roles can use the standard `/login` flow, optional TOTP MFA under `/security`, and role-specific access enforced by Spring Security and REST/STOMP authorization rules.
+
+Production deployments must set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_EMAIL`, and `SEED_OPERATOR_PASSWORD` before the first boot. Do not use example or weak seed passwords. Bootstrap passwords must be rotated and MFA enrolled after first sign-in.
+
+See [Role-Based Access & Account Provisioning](docs/ACCESS_AND_PROVISIONING.md) for the role matrix, onboarding flows, provisioning API, audit behavior, and troubleshooting.

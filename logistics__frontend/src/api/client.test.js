@@ -5,6 +5,7 @@ import {
   getToken,
   hydrateSession,
   logoutSession,
+  onTokenUpdated,
   setToken,
 } from './client';
 
@@ -101,6 +102,49 @@ describe('api client & split-token memory session', () => {
     expect(refreshOpts.headers['X-Requested-With']).toBe('XMLHttpRequest');
   });
 
+  it('hydrates profile via GET /api/auth/me without decoding JWT when refresh omits user fields and notifies token listeners', async () => {
+    const tokenListener = vi.fn();
+    const unsub = onTokenUpdated(tokenListener);
+
+    globalThis.fetch = vi.fn().mockImplementation((url) => {
+      if (String(url).includes('/api/auth/refresh')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            accessToken: 'opaque.jwt.token',
+            expiresInMs: 900000,
+          }),
+        });
+      }
+      if (String(url).includes('/api/auth/me')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 7,
+            email: 'admin@virex.com',
+            role: 'ADMIN',
+            mfaEnabled: true,
+            mustChangePassword: false,
+          }),
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+    });
+
+    const restored = await hydrateSession();
+    expect(restored).toEqual({
+      id: 7,
+      email: 'admin@virex.com',
+      role: 'ADMIN',
+      mfaEnabled: true,
+      mustChangePassword: false,
+    });
+    expect(tokenListener).toHaveBeenCalledWith('opaque.jwt.token');
+    unsub();
+  });
+
   it('automatically refreshes and retries once on 401 with single-flight deduplication', async () => {
     setToken('stale-in-memory-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
 
@@ -182,5 +226,46 @@ describe('api client & split-token memory session', () => {
     });
     await expect(api.get('/api/orders'))
       .rejects.toMatchObject({ status: 429, retryAfterSeconds: 45 });
+  });
+
+  it('attaches Idempotency-Key across POST/PUT/PATCH/DELETE mutations and reuses same key on 401 refresh retry', async () => {
+    setToken('expiring-jwt', 900000, { email: 'op@virex.com', role: 'OPERATOR' });
+
+    await api.post('/api/inventory', { sku: 'SKU-NEW' });
+    await api.put('/api/shipments/1', { progress: 50, version: 1 });
+    await api.patch('/api/orders/2/status', { status: 'DELIVERED', version: 0 });
+    await api.del('/api/inventory/3');
+
+    expect(globalThis.fetch.mock.calls[0][1].headers['Idempotency-Key']).toBeTruthy();
+    expect(globalThis.fetch.mock.calls[1][1].headers['Idempotency-Key']).toBeTruthy();
+    expect(globalThis.fetch.mock.calls[2][1].headers['Idempotency-Key']).toBeTruthy();
+    expect(globalThis.fetch.mock.calls[3][1].headers['Idempotency-Key']).toBeTruthy();
+
+    // Verify 401 refresh retry reuses the exact same Idempotency-Key
+    const seenKeys = [];
+    globalThis.fetch = vi.fn().mockImplementation((url, opts) => {
+      if (String(url).includes('/api/auth/refresh')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            accessToken: 'refreshed-jwt',
+            expiresInMs: 900000,
+            email: 'op@virex.com',
+            role: 'OPERATOR',
+          }),
+        });
+      }
+      seenKeys.push(opts.headers['Idempotency-Key']);
+      if (seenKeys.length === 1) {
+        return Promise.resolve({ ok: false, status: 401, statusText: 'Unauthorized', json: async () => ({}) });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ id: 9 }) });
+    });
+
+    await api.post('/api/orders', { orderReference: 'ORD-RETRY-1' });
+    expect(seenKeys).toHaveLength(2);
+    expect(seenKeys[0]).toBeTruthy();
+    expect(seenKeys[1]).toBe(seenKeys[0]);
   });
 });

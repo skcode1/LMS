@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getPortalDashboardPath } from "../utils/portalRoutes";
 import { 
   LogOut, 
   ChevronDown, 
@@ -18,8 +19,10 @@ export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
 
+  const dashboardPath = user ? getPortalDashboardPath(user.role) : "/dashboard";
+
   const navLinks = [
-    { icon: <LayoutDashboard size={18} />, label: "Dashboard", path: "/dashboard" },
+    { icon: <LayoutDashboard size={18} />, label: "Dashboard", path: dashboardPath },
     { icon: <Package size={18} />, label: "Inventory", path: "/inventory" },
     { icon: <MapPin size={18} />, label: "Shipments", path: "/shipments" },
     { icon: <ClipboardEdit size={18} />, label: "Orders", path: "/orders" },
@@ -70,7 +73,7 @@ export default function Navbar() {
               </div>
               <div className="hidden sm:flex flex-col">
                 <span className="text-sm font-bold text-white leading-none">{user.email}</span>
-                <span className="text-[10px] text-slate-400 font-medium uppercase mt-1">{user.role} Access</span>
+                <span className="text-[10px] text-slate-400 font-medium uppercase mt-1">{user.role} Portal</span>
               </div>
               <ChevronDown size={14} className="text-slate-500 group-hover:text-blue-400 transition-colors" />
             </div>

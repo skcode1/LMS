@@ -2,7 +2,7 @@ import {
   getToken,
   getTokenExpiry,
   getSessionUser,
-  setToken,
+  setToken as storeSetToken,
   clearToken,
   isTokenExpiringSoon,
   purgeLegacyStorage,
@@ -12,17 +12,41 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080
 const DEFAULT_EXPIRY_MS = 900000;
 const REFRESH_THRESHOLD_MS = 60000;
 
+const authExpiredListeners = new Set();
+const tokenUpdatedListeners = new Set();
+
+export function onTokenUpdated(listener) {
+  tokenUpdatedListeners.add(listener);
+  return () => {
+    tokenUpdatedListeners.delete(listener);
+  };
+}
+
+function notifyTokenUpdated(nextToken) {
+  tokenUpdatedListeners.forEach((listener) => {
+    try {
+      listener(nextToken);
+    } catch {
+      // Ignore listener errors
+    }
+  });
+}
+
+export function setToken(token, expiresInMs = DEFAULT_EXPIRY_MS, userInfo = {}) {
+  storeSetToken(token, expiresInMs, userInfo);
+  if (token) {
+    notifyTokenUpdated(token);
+  }
+}
+
 export {
   getToken,
   getTokenExpiry,
   getSessionUser,
-  setToken,
   clearToken,
   isTokenExpiringSoon,
   purgeLegacyStorage,
 };
-
-const authExpiredListeners = new Set();
 
 export function onAuthExpired(listener) {
   authExpiredListeners.add(listener);
@@ -64,12 +88,24 @@ function shouldOmitBearer(path) {
   );
 }
 
-function needsIdempotencyKey(path) {
+function stripQuery(path) {
+  const idx = path.indexOf('?');
+  return idx >= 0 ? path.slice(0, idx) : path;
+}
+
+function needsIdempotencyKey(path, method) {
+  const upper = String(method || '').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(upper)) {
+    return false;
+  }
+  const cleanPath = stripQuery(path);
   return (
-    path === '/api/orders' ||
-    path.startsWith('/api/orders?') ||
-    path === '/api/shipments' ||
-    path.startsWith('/api/shipments?')
+    cleanPath === '/api/inventory' ||
+    cleanPath.startsWith('/api/inventory/') ||
+    cleanPath === '/api/orders' ||
+    cleanPath.startsWith('/api/orders/') ||
+    cleanPath === '/api/shipments' ||
+    cleanPath.startsWith('/api/shipments/')
   );
 }
 
@@ -114,10 +150,18 @@ export async function refreshAccessToken() {
         if (!nextToken) {
           return null;
         }
-        setToken(nextToken, data.expiresInMs || DEFAULT_EXPIRY_MS, {
-          email: data.email,
-          role: data.role,
-        });
+        const serverUser = data?.user && typeof data.user === 'object' ? data.user : {};
+        const userPayload = {
+          ...(serverUser.id !== undefined ? { id: serverUser.id } : data?.id !== undefined ? { id: data.id } : {}),
+          email: serverUser.email || data.email,
+          role: serverUser.role || data.role,
+          ...(serverUser.mfaEnabled !== undefined ? { mfaEnabled: serverUser.mfaEnabled } : {}),
+          ...(serverUser.mustChangePassword !== undefined
+            ? { mustChangePassword: serverUser.mustChangePassword }
+            : {}),
+          ...((data?.passwordExpired || serverUser.mustChangePassword) ? { passwordExpired: true } : {}),
+        };
+        setToken(nextToken, data.expiresInMs || DEFAULT_EXPIRY_MS, userPayload);
         return nextToken;
       } catch {
         return getToken();
@@ -131,7 +175,8 @@ export async function refreshAccessToken() {
 }
 
 /**
- * Restores an authenticated browser session cleanly from the HttpOnly refresh cookie.
+ * Restores an authenticated browser session cleanly from the HttpOnly refresh cookie
+ * and verifies profile/role from the server without decoding JWT claims client-side.
  */
 export async function hydrateSession() {
   purgeLegacyStorage();
@@ -145,6 +190,23 @@ export async function hydrateSession() {
   const refreshedToken = await refreshAccessToken();
   if (!refreshedToken) {
     return null;
+  }
+  const hydratedUser = getSessionUser();
+  if (hydratedUser?.email && hydratedUser?.role) {
+    return hydratedUser;
+  }
+  try {
+    const me = await request('/api/auth/me', { method: 'GET' });
+    if (me?.email) {
+      setToken(refreshedToken, DEFAULT_EXPIRY_MS, {
+        ...me,
+        ...(me.mustChangePassword ? { passwordExpired: true } : {}),
+      });
+      return getSessionUser();
+    }
+  } catch {
+    clearToken();
+    notifyAuthExpired();
   }
   return getSessionUser();
 }
@@ -278,10 +340,16 @@ async function request(path, options = {}, retried = false) {
 
   if (!res.ok) {
     let detail = '';
+    let errorCode;
+    let currentVersion;
     try {
       const body = await res.json();
+      errorCode = body?.code;
+      currentVersion = body?.currentVersion;
       if (body.validationErrors && typeof body.validationErrors === 'object') {
         detail = Object.values(body.validationErrors).join(', ');
+      } else if (body.message) {
+        detail = body.message;
       } else if (body.error) {
         detail = body.error;
       } else {
@@ -294,7 +362,7 @@ async function request(path, options = {}, retried = false) {
     const retryAfter = retryAfterHeader ? parseInt(retryAfterHeader, 10) : NaN;
     if (!detail) {
       if (res.status === 409) {
-        detail = 'Conflict: resource was modified concurrently. Please refresh and retry.';
+        detail = 'Resource was modified by another concurrent operation. Reload the latest state and retry.';
       } else if (res.status === 429) {
         detail = Number.isFinite(retryAfter)
           ? `Rate limit exceeded. Retry in ${retryAfter}s.`
@@ -305,6 +373,12 @@ async function request(path, options = {}, retried = false) {
     }
     const err = new Error(detail);
     err.status = res.status;
+    if (errorCode) {
+      err.code = errorCode;
+    }
+    if (currentVersion !== undefined && currentVersion !== null) {
+      err.currentVersion = currentVersion;
+    }
     if (Number.isFinite(retryAfter)) {
       err.retryAfterSeconds = retryAfter;
     }
@@ -315,6 +389,18 @@ async function request(path, options = {}, retried = false) {
   return res.json();
 }
 
+function withIdempotencyHeader(path, method, headers) {
+  const mergedHeaders = { ...headers };
+  if (
+    needsIdempotencyKey(path, method) &&
+    !mergedHeaders['Idempotency-Key'] &&
+    !mergedHeaders['idempotency-key']
+  ) {
+    mergedHeaders['Idempotency-Key'] = generateIdempotencyKey();
+  }
+  return mergedHeaders;
+}
+
 export const api = {
   get: (path, optionsOrHeaders) => {
     const { headers, params } = splitOptions(optionsOrHeaders);
@@ -322,18 +408,10 @@ export const api = {
   },
   post: (path, body, optionsOrHeaders) => {
     const { headers, params } = splitOptions(optionsOrHeaders);
-    const mergedHeaders = { ...headers };
-    if (
-      needsIdempotencyKey(path) &&
-      !mergedHeaders['Idempotency-Key'] &&
-      !mergedHeaders['idempotency-key']
-    ) {
-      mergedHeaders['Idempotency-Key'] = generateIdempotencyKey();
-    }
     return request(path, {
       method: 'POST',
       body: body != null ? JSON.stringify(body) : undefined,
-      headers: mergedHeaders,
+      headers: withIdempotencyHeader(path, 'POST', headers),
       params,
     });
   },
@@ -342,7 +420,7 @@ export const api = {
     return request(path, {
       method: 'PUT',
       body: body != null ? JSON.stringify(body) : undefined,
-      headers,
+      headers: withIdempotencyHeader(path, 'PUT', headers),
       params,
     });
   },
@@ -351,12 +429,16 @@ export const api = {
     return request(path, {
       method: 'PATCH',
       body: body != null ? JSON.stringify(body) : undefined,
-      headers,
+      headers: withIdempotencyHeader(path, 'PATCH', headers),
       params,
     });
   },
   del: (path, optionsOrHeaders) => {
     const { headers, params } = splitOptions(optionsOrHeaders);
-    return request(path, { method: 'DELETE', headers, params });
+    return request(path, {
+      method: 'DELETE',
+      headers: withIdempotencyHeader(path, 'DELETE', headers),
+      params,
+    });
   },
 };

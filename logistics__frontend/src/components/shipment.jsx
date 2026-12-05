@@ -7,6 +7,7 @@ import {
   Trash2, X, CheckCircle2, Navigation, Map as MapIcon, Play, AlertTriangle
 } from "lucide-react";
 import { api } from '../api/client';
+import ConflictBanner from './ConflictBanner';
 
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -189,6 +190,7 @@ export default function Shipments() {
   const [routeMeta, setRouteMeta] = useState(null);
   const [editingShipment, setEditingShipment] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [mutationAlert, setMutationAlert] = useState(null);
   const [locations, setLocations] = useState({});
   const [locationsLoading, setLocationsLoading] = useState(true);
 
@@ -245,6 +247,7 @@ export default function Shipments() {
   };
 
   const handleEdit = (s) => {
+    setMutationAlert(null);
     setEditingShipment(s.id);
     setEditForm({ ...s });
   };
@@ -256,6 +259,7 @@ export default function Shipments() {
 
   const saveEdit = async () => {
     try {
+      setMutationAlert(null);
       const oCoords = getCoords(editForm.origin);
       const dCoords = getCoords(editForm.destination);
       const payload = {
@@ -263,12 +267,23 @@ export default function Shipments() {
         sourceLat: oCoords ? oCoords[0] : editForm.sourceLat,
         sourceLng: oCoords ? oCoords[1] : editForm.sourceLng,
         destLat: dCoords ? dCoords[0] : editForm.destLat,
-        destLng: dCoords ? dCoords[1] : editForm.destLng
+        destLng: dCoords ? dCoords[1] : editForm.destLng,
+        ...(editForm.version !== undefined && editForm.version !== null
+          ? { version: editForm.version }
+          : {}),
       };
       await api.put(`/api/shipments/${editingShipment}`, payload);
       setEditingShipment(null);
       await loadShipments();
-    } catch (err) { console.error(err); }
+    } catch (err) {
+      setMutationAlert({
+        isConflict: err?.status === 409,
+        message:
+          err?.status === 409
+            ? err.message || 'Shipment was modified concurrently. Refresh the latest state and retry.'
+            : err?.message || 'Failed to save shipment changes.',
+      });
+    }
   };
 
   const handleCreate = async (e) => {
@@ -298,26 +313,55 @@ export default function Shipments() {
     finally { setFormLoading(false); }
   };
 
-  const handleDelete = async (id, e) => {
+  const handleDelete = async (shipment, e) => {
     e.stopPropagation();
     if (window.confirm('Are you sure you want to delete this shipment?')) {
       try {
-        await api.del(`/api/shipments/${id}`);
+        setMutationAlert(null);
+        await api.del(`/api/shipments/${shipment.id}`, {
+          params:
+            shipment.version !== undefined && shipment.version !== null
+              ? { version: shipment.version }
+              : undefined,
+        });
         await loadShipments();
-        if (selectedShipment?.id === id) {
+        if (selectedShipment?.id === shipment.id) {
           setSelectedShipment(null);
         }
-      } catch (err) { console.error(err); }
+      } catch (err) {
+        setMutationAlert({
+          isConflict: err?.status === 409,
+          message: err?.message || 'Failed to delete shipment.',
+        });
+      }
     }
   };
 
-  const updateStatus = async (id, status) => {
+  const updateStatus = async (shipment, status) => {
+    const id = shipment.id;
     setUpdatingStatus(prev => ({ ...prev, [id]: true }));
     try {
-      await api.patch(`/api/shipments/${id}/status`, null, { params: { status } });
+      setMutationAlert(null);
+      await api.patch(`/api/shipments/${id}/status`, null, {
+        params: {
+          status,
+          ...(shipment.version !== undefined && shipment.version !== null
+            ? { version: shipment.version }
+            : {}),
+        },
+      });
       await loadShipments();
-    } catch (err) { console.error(err); }
-    finally { setUpdatingStatus(prev => ({ ...prev, [id]: false })); }
+    } catch (err) {
+      setMutationAlert({
+        isConflict: err?.status === 409,
+        message:
+          err?.status === 409
+            ? err.message || 'Shipment status was updated concurrently. Refresh and retry.'
+            : err?.message || 'Failed to update shipment status.',
+      });
+    } finally {
+      setUpdatingStatus(prev => ({ ...prev, [id]: false }));
+    }
   };
 
   const filteredShipments = useMemo(() => shipments.filter(s =>
@@ -416,6 +460,16 @@ export default function Shipments() {
 
   return (
     <div className="p-6 lg:p-12 space-y-10 bg-slate-50 min-h-screen">
+      <ConflictBanner
+        alert={mutationAlert}
+        onReload={() => {
+          setEditingShipment(null);
+          setEditForm({});
+          setMutationAlert(null);
+          loadShipments();
+        }}
+        onDismiss={() => setMutationAlert(null)}
+      />
       <div className="flex flex-col lg:flex-row justify-between items-center gap-6 bg-white p-8 rounded-4xl shadow-sm border border-slate-200">
         <div className="flex items-center gap-6">
           <div className="p-4 bg-slate-900 rounded-3xl text-white shadow-xl shadow-slate-200"><MapIcon size={32} /></div>
@@ -717,7 +771,7 @@ export default function Shipments() {
                             if (editingShipment === s.id) {
                               setEditForm({...editForm, status: e.target.value});
                             } else {
-                              updateStatus(s.id, e.target.value);
+                              updateStatus(s, e.target.value);
                             }
                           }}
                           disabled={updatingStatus[s.id]}
@@ -743,7 +797,7 @@ export default function Shipments() {
                       ) : (
                         <>
                           <button onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-3 text-blue-500 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all active:scale-95 shadow-sm" title="Edit Shipment"><Edit3 size={18} /></button>
-                          <button onClick={(e) => { e.stopPropagation(); handleDelete(s.id, e); }} className="p-4 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-2xl transition-all active:scale-90 shadow-sm" title="Delete"><Trash2 size={22} /></button>
+                          <button onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-4 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-2xl transition-all active:scale-90 shadow-sm" title="Delete"><Trash2 size={22} /></button>
                         </>
                       )}
                     </td>

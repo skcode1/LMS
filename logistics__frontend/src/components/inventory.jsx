@@ -5,6 +5,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { api } from '../api/client';
+import ConflictBanner from './ConflictBanner';
 
 const professionalInventory = [];
 
@@ -41,6 +42,7 @@ export default function Inventory() {
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [mutationAlert, setMutationAlert] = useState(null);
   const [newItem, setNewItem] = useState({
     name: '', brand: '', variant: '', category: 'ELECTRONICS',
     sku: '', stock: 0, price: 0, warehouse: '', location: ''
@@ -74,6 +76,7 @@ export default function Inventory() {
   }, [activeTab, searchQuery]);
 
   const startEdit = (item) => {
+    setMutationAlert(null);
     setEditingId(item.id);
     setEditForm({ ...item, category: item.category || 'ELECTRONICS' });
   };
@@ -81,28 +84,50 @@ export default function Inventory() {
   const handleUpdate = async () => {
     if (!editingId) return;
     try {
-      await api.patch(`/api/inventory/${editingId}/stock`, null, { params: { stock: editForm.stock } });
-      setItemsList(prev => prev.map(item =>
-        item.id === editingId ? { ...item, stock: editForm.stock } : item
-      ));
+      setMutationAlert(null);
+      await api.patch(`/api/inventory/${editingId}/stock`, null, {
+        params: {
+          stock: editForm.stock,
+          ...(editForm.version !== undefined && editForm.version !== null
+            ? { version: editForm.version }
+            : {}),
+        },
+      });
       setEditingId(null);
       setEditForm({});
       await loadInventory();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      setMutationAlert({
+        isConflict: e?.status === 409,
+        message:
+          e?.status === 409
+            ? e.message || 'Stock was modified concurrently. Refresh the latest inventory before retrying.'
+            : e?.message || 'Failed to update inventory stock.',
+      });
+    }
   };
 
-  const handleDeleteItem = async (id) => {
+  const handleDeleteItem = async (item) => {
     if (window.confirm("Remove this item from inventory?")) {
       try {
-        await api.del(`/api/inventory/${id}`);
-        setItemsList(prev => prev.filter(item => item.id !== id));
-      } catch (e) { console.error(e); }
+        setMutationAlert(null);
+        await api.del(`/api/inventory/${item.id}`, {
+          params: item.version !== undefined && item.version !== null ? { version: item.version } : undefined,
+        });
+        setItemsList(prev => prev.filter(entry => entry.id !== item.id));
+      } catch (e) {
+        setMutationAlert({
+          isConflict: e?.status === 409,
+          message: e?.message || 'Failed to delete inventory item.',
+        });
+      }
     }
   };
 
   const handleSaveItem = async (e) => {
     e.preventDefault();
     try {
+      setMutationAlert(null);
       await api.post('/api/inventory', {
         sku: newItem.sku,
         name: newItem.name,
@@ -117,7 +142,12 @@ export default function Inventory() {
       setIsAddModalOpen(false);
       setNewItem({ name: '', brand: '', variant: '', category: 'ELECTRONICS', sku: '', stock: 0, price: 0, warehouse: '', location: '' });
       await loadInventory();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      setMutationAlert({
+        isConflict: e?.status === 409,
+        message: e?.message || 'Failed to create inventory item.',
+      });
+    }
   };
 
   const filteredItems = useMemo(() => {
@@ -152,6 +182,16 @@ export default function Inventory() {
 
   return (
     <div className="p-6 lg:p-12 space-y-10 bg-slate-50 min-h-screen">
+      <ConflictBanner
+        alert={mutationAlert}
+        onReload={() => {
+          setEditingId(null);
+          setEditForm({});
+          setMutationAlert(null);
+          loadInventory();
+        }}
+        onDismiss={() => setMutationAlert(null)}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <InventoryStat title="Total SKUs" value={itemsList.length} color="slate" icon={<Package className="text-slate-400" size={24}/>}/>
         <InventoryStat title="In Stock" value={itemsList.filter(i => (i.stock||0) > 50).length} color="green" icon={<CheckCircle2 size={24} className="text-green-400"/>}/>
@@ -317,8 +357,20 @@ export default function Inventory() {
                     </div>
                   ) : (
                     <div className="flex flex-col gap-1">
-                      <span className="text-base font-black text-slate-900">{item.stock}</span>
-                      <StockBadge qty={item.stock} />
+                      <span className="text-base font-black text-slate-900">
+                        {item.availableQuantity ?? item.stock}
+                        {item.reservedQuantity > 0 && (
+                          <span className="ml-2 text-[11px] font-bold text-amber-600">
+                            ({item.reservedQuantity} reserved)
+                          </span>
+                        )}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <StockBadge qty={item.availableQuantity ?? item.stock} />
+                        {item.version !== undefined && item.version !== null && (
+                          <span className="text-[10px] font-mono text-slate-400">v{item.version}</span>
+                        )}
+                      </div>
                     </div>
                   )}
                 </td>
@@ -332,13 +384,13 @@ export default function Inventory() {
                   <div className="flex justify-end gap-1.5">
                     {editingId === item.id ? (
                       <>
-                        <button onClick={handleUpdate} className="p-2 bg-indigo-600 text-white rounded-lg shadow-md hover:bg-indigo-700 transition-all active:scale-90"><CheckCircle2 size={16} /></button>
+                        <button onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-2 bg-indigo-600 text-white rounded-lg shadow-md hover:bg-indigo-700 transition-all active:scale-90"><CheckCircle2 size={16} /></button>
                         <button onClick={() => { setEditingId(null); setEditForm({}); }} className="p-2 bg-white border border-slate-200 text-slate-500 rounded-lg hover:bg-slate-50 transition-all active:scale-90"><X size={16} /></button>
                       </>
                     ) : (
                       <>
                         <button onClick={() => startEdit(item)} className="p-2.5 text-blue-500 hover:bg-blue-50 rounded-xl transition-all" title="Edit"><Edit3 size={16} /></button>
-                        <button onClick={() => handleDeleteItem(item.id)} className="p-2.5 text-red-400 hover:bg-red-50 rounded-xl transition-all" title="Delete"><Trash2 size={16} /></button>
+                        <button onClick={() => handleDeleteItem(item)} className="p-2.5 text-red-400 hover:bg-red-50 rounded-xl transition-all" title="Delete"><Trash2 size={16} /></button>
                       </>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { ensureValidToken } from '../api/client';
+import { ensureValidToken, onTokenUpdated } from '../api/client';
 
 const ALLOWED_SOCKJS_TRANSPORTS = ['websocket', 'xhr-streaming', 'xhr-polling'];
 const INITIAL_RECONNECT_DELAY_MS = 1000;
@@ -34,6 +34,7 @@ function isNativeWebSocketUrl(url) {
 export function createStompService({
   url = resolveWsUrl(),
   tokenProvider = ensureValidToken,
+  tokenUpdatesSubscribe = onTokenUpdated,
   onAuthFailure,
   clientFactory,
 } = {}) {
@@ -140,6 +141,16 @@ export function createStompService({
   };
 
   const client = clientFactory ? clientFactory(buildConfig()) : new Client(buildConfig());
+
+  if (typeof tokenUpdatesSubscribe === 'function') {
+    tokenUpdatesSubscribe((nextToken) => {
+      if (nextToken && client) {
+        client.connectHeaders = {
+          Authorization: `Bearer ${nextToken}`,
+        };
+      }
+    });
+  }
 
   return {
     getClient: () => client,

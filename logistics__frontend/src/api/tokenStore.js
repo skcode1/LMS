@@ -8,24 +8,10 @@ const LEGACY_STORAGE_KEYS = [
   'user',
 ];
 
-// Strictly module-scoped memory storage: never persisted to localStorage or sessionStorage.
+// Strictly module-scoped memory storage: never persisted to localStorage, sessionStorage, or window.
 let accessToken = null;
 let expiresAt = null;
-let userEmail = null;
-let userRole = null;
-
-function decodeJwtClaims(token) {
-  try {
-    if (!token || typeof token !== 'string' || !token.includes('.')) {
-      return null;
-    }
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const json = typeof atob === 'function' ? atob(base64) : null;
-    return json ? JSON.parse(json) : null;
-  } catch {
-    return null;
-  }
-}
+let sessionUser = null;
 
 export function purgeLegacyStorage() {
   try {
@@ -63,18 +49,10 @@ export function getToken() {
 }
 
 export function getSessionUser() {
-  if (!userEmail) {
-    const token = getToken();
-    if (!token) {
-      return null;
-    }
-    const claims = decodeJwtClaims(token);
-    if (!claims?.sub) {
-      return null;
-    }
-    return { email: claims.sub, role: claims.role || null };
+  if (!sessionUser || !sessionUser.email) {
+    return null;
   }
-  return { email: userEmail, role: userRole };
+  return { ...sessionUser };
 }
 
 export function setToken(token, expiresInMs = DEFAULT_ACCESS_EXPIRY_MS, userInfo = {}) {
@@ -86,19 +64,43 @@ export function setToken(token, expiresInMs = DEFAULT_ACCESS_EXPIRY_MS, userInfo
   const ttl = Number.isFinite(Number(expiresInMs)) && Number(expiresInMs) > 0
     ? Number(expiresInMs)
     : DEFAULT_ACCESS_EXPIRY_MS;
-  const claims = decodeJwtClaims(token);
 
   accessToken = token;
   expiresAt = Date.now() + ttl;
-  userEmail = userInfo.email || claims?.sub || userEmail;
-  userRole = userInfo.role || claims?.role || userRole;
+
+  const source = userInfo && typeof userInfo === 'object' ? userInfo : {};
+  const nextUser = {};
+  if (source.id !== undefined && source.id !== null) {
+    nextUser.id = source.id;
+  } else if (sessionUser?.id !== undefined && sessionUser?.id !== null) {
+    nextUser.id = sessionUser.id;
+  }
+  if (source.email) {
+    nextUser.email = source.email;
+  } else if (sessionUser?.email) {
+    nextUser.email = sessionUser.email;
+  }
+  if (source.role !== undefined && source.role !== null) {
+    nextUser.role = source.role;
+  } else if (sessionUser?.role) {
+    nextUser.role = sessionUser.role;
+  }
+  if (source.mfaEnabled !== undefined) {
+    nextUser.mfaEnabled = Boolean(source.mfaEnabled);
+  }
+  if (source.mustChangePassword !== undefined) {
+    nextUser.mustChangePassword = Boolean(source.mustChangePassword);
+  }
+  if (source.passwordExpired || source.mustChangePassword) {
+    nextUser.passwordExpired = true;
+  }
+  sessionUser = Object.keys(nextUser).length > 0 ? nextUser : null;
 }
 
 export function clearToken() {
   accessToken = null;
   expiresAt = null;
-  userEmail = null;
-  userRole = null;
+  sessionUser = null;
   purgeLegacyStorage();
 }
 

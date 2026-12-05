@@ -118,3 +118,15 @@ docker compose up -d --scale backend=2 --no-recreate
 - **Remaining Budget > 25%**: Normal feature releases and deployments proceed.
 - **Remaining Budget 10% – 25%**: Elevated review required; prioritize reliability fixes and canary verification.
 - **Remaining Budget < 10% (or `SloErrorBudgetFastBurn` firing)**: **Deployment freeze** on non-critical feature changes. Engineering shifts exclusively to reliability remediation until burn stabilizes and budget recovers above 10%.
+
+---
+
+## 6. Authentication & Role Provisioning
+
+- Public self-registration through `/login` and `POST /api/auth/register` creates `CUSTOMER` only. Callers cannot select `ADMIN` or `OPERATOR` through the public registration payload.
+- If `users` is empty, `DataSeeder` bootstraps one `ADMIN` and one `OPERATOR` from `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_OPERATOR_EMAIL`, and `SEED_OPERATOR_PASSWORD`. Set strong unique values before the first boot.
+- Rotate bootstrap passwords immediately through `POST /api/auth/change-password` and enroll TOTP MFA through `/security` or `POST /api/auth/mfa/setup` plus `POST /api/auth/mfa/enable`.
+- Ongoing privileged accounts require `POST /api/admin/users` with a valid `ROLE_ADMIN` Bearer token. Provisioned accounts must complete password rotation and MFA handover at first login.
+- Privileged provisioning is audited as `ADMIN_USER_PROVISIONED` and is inspectable through `GET /api/admin/audit-logs`.
+
+See [Role-Based Access & Account Provisioning](ACCESS_AND_PROVISIONING.md) for the exact role matrix, REST/STOMP permissions, copy-paste API examples, and troubleshooting.
