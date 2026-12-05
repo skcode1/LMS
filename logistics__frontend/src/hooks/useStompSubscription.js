@@ -2,10 +2,6 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getSharedStompService } from '../websocket/stompClient';
 
-/**
- * React hook that subscribes to a STOMP destination while authenticated and
- * automatically recovers subscriptions across exponential-backoff reconnects.
- */
 export function useStompSubscription(destination, onMessage, { enabled = true } = {}) {
   const { user } = useAuth();
   const [rawStatus, setRawStatus] = useState('disconnected');

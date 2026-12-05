@@ -3,9 +3,6 @@ package com.example.demo.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Externalized configuration defaults and bounds for Monte Carlo ETA simulations.
- */
 @Configuration
 @ConfigurationProperties(prefix = "app.simulation")
 public class SimulationProperties {

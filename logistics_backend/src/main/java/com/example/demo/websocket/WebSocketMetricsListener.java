@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
-/**
- * Exposes active STOMP WebSocket session count as a Micrometer/Prometheus gauge.
- */
 @Component
 public class WebSocketMetricsListener {
 

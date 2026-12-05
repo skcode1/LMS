@@ -9,9 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-/**
- * Append-only operational audit repository; no update or delete endpoints are exposed.
- */
 @Repository
 public interface OperationalAuditHistoryRepository extends JpaRepository<OperationalAuditHistory, Long> {
 

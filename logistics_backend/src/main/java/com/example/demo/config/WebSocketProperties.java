@@ -6,10 +6,6 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Externalized configuration for STOMP/SockJS WebSocket endpoints,
- * transport limits, heartbeats, and Redis Pub/Sub fan-out.
- */
 @Configuration
 @ConfigurationProperties(prefix = "app.websocket")
 public class WebSocketProperties {

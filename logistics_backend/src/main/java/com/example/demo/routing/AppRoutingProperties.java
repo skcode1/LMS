@@ -12,9 +12,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.validation.annotation.Validated;
 
-/**
- * Strongly typed routing, OSRM client, and dynamic multi-factor speed modeling configuration.
- */
 @Configuration
 @ConfigurationProperties(prefix = "app.routing")
 @Validated

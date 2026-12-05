@@ -9,10 +9,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.validation.annotation.Validated;
 
-/**
- * Strongly typed infrastructure bindings (server port and Redis client/pooling settings)
- * replacing scattered @Value fallbacks.
- */
 @Configuration
 @ConfigurationProperties(prefix = "app.infra")
 @Validated

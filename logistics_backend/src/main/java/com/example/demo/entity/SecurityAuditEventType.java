@@ -1,9 +1,5 @@
 package com.example.demo.entity;
 
-/**
- * Canonical security audit event taxonomy for authentication, session, MFA,
- * password governance, and privilege management operations.
- */
 public enum SecurityAuditEventType {
     LOGIN_SUCCESS,
     LOGIN_FAILED,

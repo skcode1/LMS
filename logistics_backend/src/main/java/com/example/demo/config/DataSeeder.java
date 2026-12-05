@@ -14,10 +14,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/**
- * Seeds default Admin and Operator accounts on an empty database so fresh
- * deployments can authenticate immediately without manual SQL inserts.
- */
 @Component
 public class DataSeeder implements CommandLineRunner {
 

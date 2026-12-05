@@ -18,9 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Append-only Operator & Admin query endpoint for inspecting operational entity state transitions.
- */
 @RestController
 @RequestMapping("/api/audit/operations")
 public class OperationalAuditController {

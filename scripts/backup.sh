@@ -19,7 +19,7 @@ mkdir -p "${TARGET_DIR}"
 
 echo "[$(date -u +%FT%TZ)] Starting backup into ${TARGET_DIR}"
 
-# 1. Consistent MySQL logical dump + gzip + SHA-256 checksum
+# MySQL logical dump + gzip + SHA-256 checksum
 docker exec -e MYSQL_PWD="${DB_PASSWORD}" "${MYSQL_CONTAINER}" \
   mysqldump \
   --single-transaction \
@@ -35,7 +35,7 @@ docker exec -e MYSQL_PWD="${DB_PASSWORD}" "${MYSQL_CONTAINER}" \
 )
 echo "[$(date -u +%FT%TZ)] MySQL backup complete: ${MYSQL_ARCHIVE}"
 
-# 2. Trigger Redis BGSAVE, wait for completion, copy RDB + gzip + SHA-256 checksum
+# Redis BGSAVE snapshot + gzip + SHA-256 checksum
 BEFORE_SAVE="$(docker exec "${REDIS_CONTAINER}" redis-cli LASTSAVE | tr -d '\r')"
 docker exec "${REDIS_CONTAINER}" redis-cli BGSAVE >/dev/null
 
@@ -64,7 +64,7 @@ rm -f "${REDIS_TMP_RDB}"
 )
 echo "[$(date -u +%FT%TZ)] Redis backup complete: ${REDIS_ARCHIVE}"
 
-# 3. Prune backups older than retention window
+# Prune backups older than retention window
 find "${BACKUP_DIR}" -mindepth 1 -maxdepth 2 -type f -mtime +"${BACKUP_RETENTION_DAYS}" -delete
 find "${BACKUP_DIR}" -mindepth 1 -maxdepth 1 -type d -empty -delete
 

@@ -8,9 +8,6 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Controller;
 
-/**
- * STOMP message controller for authenticated real-time telemetry and user queue acknowledgements.
- */
 @Controller
 public class WebSocketStompController {
 

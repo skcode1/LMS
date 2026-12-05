@@ -28,8 +28,8 @@ function isNativeWebSocketUrl(url) {
 }
 
 /**
- * Creates a hardened, auto-reconnecting STOMP client with exponential backoff,
- * active heartbeats, JWT injection before every connect/reconnect, and subscription recovery.
+ * Auto-reconnecting STOMP client with exponential backoff, heartbeats,
+ * pre-connect JWT injection, and subscription recovery.
  */
 export function createStompService({
   url = resolveWsUrl(),

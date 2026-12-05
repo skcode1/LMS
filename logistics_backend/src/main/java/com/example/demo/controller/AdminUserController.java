@@ -26,9 +26,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Admin-only user provisioning, session revocation, and account unlock controller.
- */
 @Slf4j
 @RestController
 @RequestMapping("/api/admin/users")

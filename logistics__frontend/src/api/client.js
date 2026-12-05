@@ -211,9 +211,6 @@ export async function hydrateSession() {
   return getSessionUser();
 }
 
-/**
- * Ensures a valid, non-expired JWT is available in memory before API or WebSocket use.
- */
 export async function ensureValidToken(thresholdMs = REFRESH_THRESHOLD_MS) {
   const token = getToken();
   if (token && !isTokenExpiringSoon(thresholdMs)) {

@@ -208,7 +208,6 @@ class IamSafeguardsIntegrationTest {
         String opAccessToken = objectMapper.readTree(
                 loginBeforeMfa.getResponse().getContentAsString()).get("accessToken").asText();
 
-        // 1. Setup MFA
         MvcResult setupRes = mockMvc.perform(post("/api/auth/mfa/setup")
                         .header("Authorization", "Bearer " + opAccessToken))
                 .andExpect(status().isOk())
@@ -217,7 +216,6 @@ class IamSafeguardsIntegrationTest {
                 .andReturn();
         String secret = objectMapper.readTree(setupRes.getResponse().getContentAsString()).get("secret").asText();
 
-        // 2. Enable MFA with valid TOTP code -> returns 8 one-time recovery codes
         String totpCode = mfaService.generateCurrentTotpForSecret(secret);
         MvcResult enableRes = mockMvc.perform(post("/api/auth/mfa/enable")
                         .header("Authorization", "Bearer " + opAccessToken)
@@ -230,7 +228,6 @@ class IamSafeguardsIntegrationTest {
         String firstRecoveryCode = objectMapper.readTree(
                 enableRes.getResponse().getContentAsString()).get("recoveryCodes").get(0).asText();
 
-        // 3. Login returns mfaRequired=true + challenge token WITHOUT access token or refresh cookie
         MvcResult mfaLoginRes = mockMvc.perform(post("/api/auth/login")
                         .with(req -> {
                             req.setRemoteAddr("10.40.1.2");
@@ -253,7 +250,6 @@ class IamSafeguardsIntegrationTest {
                         .header("Authorization", "Bearer " + challengeToken1))
                 .andExpect(status().isUnauthorized());
 
-        // 4. Verify MFA using TOTP code -> issues full access token + HttpOnly refresh cookie
         String liveTotp = mfaService.generateCurrentTotpForSecret(secret);
         MvcResult verifiedRes = mockMvc.perform(post("/api/auth/mfa/verify")
                         .with(req -> {
@@ -278,7 +274,6 @@ class IamSafeguardsIntegrationTest {
                         .content("{\"mfaChallengeToken\":\"" + challengeToken1 + "\",\"code\":\"" + liveTotp + "\"}"))
                 .andExpect(status().isUnauthorized());
 
-        // 5. Second MFA login consuming a one-time recovery code
         MvcResult mfaLogin2 = mockMvc.perform(post("/api/auth/login")
                         .with(req -> {
                             req.setRemoteAddr("10.40.1.3");

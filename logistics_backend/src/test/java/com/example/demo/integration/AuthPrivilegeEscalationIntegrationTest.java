@@ -112,20 +112,17 @@ class AuthPrivilegeEscalationIntegrationTest {
     void adminProvisioningRequiresAdminRoleAndValidatesRoles() throws Exception {
         String payload = "{\"email\":\"new-op@virex.com\",\"password\":\"StrongSec#2026\",\"role\":\"OPERATOR\"}";
 
-        // Unauthenticated -> 403
         mockMvc.perform(post("/api/admin/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
 
-        // OPERATOR -> 403
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + operatorToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
 
-        // ADMIN provisions OPERATOR -> 201 Created
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -137,7 +134,6 @@ class AuthPrivilegeEscalationIntegrationTest {
         User createdOp = userRepository.findByEmail("new-op@virex.com").orElseThrow();
         assertEquals(User.Role.OPERATOR, createdOp.getRole());
 
-        // ADMIN provisions ADMIN -> 201 Created (with mustChangePassword=true)
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -146,7 +142,6 @@ class AuthPrivilegeEscalationIntegrationTest {
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.mustChangePassword").value(true));
 
-        // ADMIN attempting to provision CUSTOMER -> 400 Bad Request
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -154,7 +149,6 @@ class AuthPrivilegeEscalationIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("INVALID_PROVISIONING_ROLE")));
 
-        // Invalid role enum -> 400 Bad Request
         mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -164,60 +158,51 @@ class AuthPrivilegeEscalationIntegrationTest {
 
     @Test
     void strictPortalRoleIsolationBlocksCrossPortalLoginsAndLogsAuditEvents() throws Exception {
-        // Seed designated ADMIN and OPERATOR using configured bootstrap properties
         userRepository.save(new User(seedAdminEmail, passwordEncoder.encode(seedAdminPassword), User.Role.ADMIN));
         userRepository.save(new User(seedOperatorEmail, passwordEncoder.encode(seedOperatorPassword), User.Role.OPERATOR));
 
-        // Public registration with spoofed ADMIN role creates CUSTOMER
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
-        // 1. CUSTOMER + expectedRole CUSTOMER -> 200 OK
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"CUSTOMER\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("CUSTOMER"));
 
-        // 2. CUSTOMER + expectedRole ADMIN -> 401 Unauthorized + audit logged
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"ADMIN\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
-        // 3. CUSTOMER + expectedRole OPERATOR -> 401 Unauthorized
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"portal-cust@virex.com\",\"password\":\"StrongBuy#2026!\",\"expectedRole\":\"OPERATOR\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
-        // 4. Designated ADMIN + expectedRole ADMIN -> 200 OK
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + seedAdminEmail + "\",\"password\":\"" + seedAdminPassword + "\",\"expectedRole\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ADMIN"));
 
-        // 5. Designated ADMIN + expectedRole CUSTOMER -> 401 Unauthorized
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + seedAdminEmail + "\",\"password\":\"" + seedAdminPassword + "\",\"expectedRole\":\"CUSTOMER\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid credentials or selected portal"));
 
-        // 6. Designated OPERATOR + expectedRole OPERATOR -> 200 OK
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + seedOperatorEmail + "\",\"password\":\"" + seedOperatorPassword + "\",\"expectedRole\":\"OPERATOR\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("OPERATOR"));
 
-        // 7. Designated OPERATOR + expectedRole CUSTOMER -> 401 Unauthorized
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + seedOperatorEmail + "\",\"password\":\"" + seedOperatorPassword + "\",\"expectedRole\":\"CUSTOMER\"}"))

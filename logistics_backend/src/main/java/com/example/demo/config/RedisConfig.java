@@ -15,9 +15,6 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
 
-/**
- * Redis connection, TLS, command-timeout, Pub/Sub, and fail-fast startup connectivity configuration.
- */
 @Slf4j
 @Configuration
 public class RedisConfig {

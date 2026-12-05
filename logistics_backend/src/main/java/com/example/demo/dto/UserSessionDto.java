@@ -2,10 +2,6 @@ package com.example.demo.dto;
 
 import com.example.demo.entity.User;
 
-/**
- * Server-verified authenticated user session profile returned by authentication
- * endpoints so the frontend never decodes JWT payloads client-side.
- */
 public class UserSessionDto {
 
     private Long id;

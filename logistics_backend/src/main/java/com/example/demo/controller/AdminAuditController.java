@@ -22,10 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Admin-only endpoint for inspecting persisted authentication and privilege audit logs
- * with pagination and filtering by eventType, actorEmail, outcome, and time window.
- */
 @RestController
 @RequestMapping("/api/admin/audit-logs")
 public class AdminAuditController {
