@@ -10,6 +10,8 @@ import com.example.demo.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -73,7 +75,7 @@ public class OrderController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a new order")
+    @Operation(summary = "Create a new order with atomic stock reservation")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<OrderDto> create(
             @Valid @RequestBody OrderCreateRequest request,
@@ -82,6 +84,7 @@ public class OrderController {
         if (idempotencyService != null) {
             return idempotencyService.executeIdempotent(
                     idempotencyKey,
+                    "POST",
                     "/api/orders",
                     request,
                     OrderDto.class,
@@ -91,18 +94,45 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Update order status")
+    @Operation(summary = "Update order status with optimistic version check")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<OrderDto> updateStatus(@PathVariable Long id,
-                                                 @Valid @RequestBody OrderStatusUpdateRequest request) {
+    public ResponseEntity<OrderDto> updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody OrderStatusUpdateRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "PATCH",
+                    "/api/orders/" + id + "/status",
+                    request,
+                    OrderDto.class,
+                    () -> orderService.updateStatus(id, request));
+        }
         return ResponseEntity.ok(orderService.updateStatus(id, request));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete an order")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        orderService.delete(id);
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("version", version);
+            return idempotencyService.executeVoidIdempotent(
+                    idempotencyKey,
+                    "DELETE",
+                    "/api/orders/" + id,
+                    payload,
+                    () -> orderService.delete(id, version));
+        }
+        orderService.delete(id, version);
         return ResponseEntity.noContent().build();
     }
 }

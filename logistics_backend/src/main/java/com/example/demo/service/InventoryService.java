@@ -2,13 +2,19 @@ package com.example.demo.service;
 
 import com.example.demo.dto.InventoryItemCreateRequest;
 import com.example.demo.dto.InventoryItemDto;
+import com.example.demo.dto.OrderItemRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.InventoryItem;
 import com.example.demo.entity.InventoryItem.Category;
 import com.example.demo.entity.InventoryItem.StockStatus;
+import com.example.demo.exception.InsufficientStockException;
 import com.example.demo.exception.ResourceNotFoundException;
+import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.security.SortAllowListValidator;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,13 +26,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InventoryService {
 
     public static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
-            "id", "sku", "name", "category", "stock", "price", "stockStatus", "createdAt", "updatedAt"
+            "id", "sku", "name", "category", "stock", "availableQuantity", "reservedQuantity",
+            "price", "stockStatus", "createdAt", "updatedAt"
     );
 
     private final InventoryItemRepository inventoryRepository;
@@ -90,7 +98,7 @@ public class InventoryService {
         return mapPage(items);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public InventoryItemDto create(InventoryItemCreateRequest request) {
         if (inventoryRepository.existsBySku(request.getSku())) {
             throw new IllegalArgumentException("SKU already exists: " + request.getSku());
@@ -104,79 +112,337 @@ public class InventoryService {
         item.setVariant(request.getVariant());
         item.setBrand(request.getBrand());
         item = inventoryRepository.save(item);
+        inventoryRepository.flush();
 
-        recordAudit(
+        recordOperation(
                 String.valueOf(item.getId()),
-                "CREATED",
+                "STOCK_ADJUSTED",
                 null,
-                Map.of("sku", item.getSku(), "stock", item.getStock()),
-                "Inventory item created: " + item.getSku() + " (stock=" + item.getStock() + ")"
+                item.getVersion(),
+                null,
+                snapshot(item),
+                "available: 0 -> " + item.getAvailableQuantity() + ", reserved: 0 -> 0",
+                item.getSku(),
+                "Inventory item created: " + item.getSku() + " (available=" + item.getAvailableQuantity() + ")"
         );
         return toDto(item);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public InventoryItemDto updateStock(Long id, Integer stock) {
+        return updateStock(id, stock, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventoryItemDto updateStock(Long id, Integer stock, Long expectedVersion) {
         if (stock == null || stock < 0) {
             throw new IllegalArgumentException("Stock cannot be negative");
         }
         InventoryItem item = inventoryRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
-        Integer prevStock = item.getStock();
-        item.setStock(stock);
-        item = inventoryRepository.save(item);
+        assertExpectedVersion(item, expectedVersion);
 
-        recordAudit(
+        Long prevVersion = item.getVersion();
+        Map<String, Object> prevState = snapshot(item);
+        int prevAvail = safeInt(item.getAvailableQuantity());
+        int prevReserved = safeInt(item.getReservedQuantity());
+
+        item.adjustAvailableStock(stock);
+        item = inventoryRepository.save(item);
+        inventoryRepository.flush();
+
+        recordOperation(
                 String.valueOf(item.getId()),
                 "STOCK_ADJUSTED",
-                Map.of("stock", prevStock),
-                Map.of("stock", item.getStock()),
-                "Stock for " + item.getSku() + " set from " + prevStock + " to " + item.getStock()
+                prevVersion,
+                item.getVersion(),
+                prevState,
+                snapshot(item),
+                "available: " + prevAvail + " -> " + item.getAvailableQuantity()
+                        + ", reserved: " + prevReserved + " -> " + item.getReservedQuantity(),
+                item.getSku(),
+                "Available stock for " + item.getSku() + " set from " + prevAvail + " to " + item.getAvailableQuantity()
         );
         return toDto(item);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public InventoryItemDto deductStock(Long id, int quantity) {
+        return deductStock(id, quantity, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventoryItemDto deductStock(Long id, int quantity, Long expectedVersion) {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Deduction quantity must be positive");
         }
         InventoryItem item = inventoryRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
-        int current = item.getStock() != null ? item.getStock() : 0;
-        if (current < quantity) {
-            throw new IllegalArgumentException("Insufficient stock for SKU " + item.getSku()
-                    + ": available=" + current + ", requested=" + quantity);
-        }
-        item.setStock(current - quantity);
-        item = inventoryRepository.save(item);
+        assertExpectedVersion(item, expectedVersion);
 
-        recordAudit(
+        Long prevVersion = item.getVersion();
+        Map<String, Object> prevState = snapshot(item);
+        int currentAvail = safeInt(item.getAvailableQuantity());
+        int currentReserved = safeInt(item.getReservedQuantity());
+        if (currentAvail < quantity) {
+            throw new InsufficientStockException(item.getSku(), currentAvail, quantity);
+        }
+
+        item.adjustAvailableStock(currentAvail - quantity);
+        item = inventoryRepository.save(item);
+        inventoryRepository.flush();
+
+        recordOperation(
                 String.valueOf(item.getId()),
                 "STOCK_ADJUSTED",
-                Map.of("stock", current),
-                Map.of("stock", item.getStock()),
-                "Deducted " + quantity + " units from " + item.getSku() + " (remaining=" + item.getStock() + ")"
+                prevVersion,
+                item.getVersion(),
+                prevState,
+                snapshot(item),
+                "available: " + currentAvail + " -> " + item.getAvailableQuantity()
+                        + ", reserved: " + currentReserved + " -> " + item.getReservedQuantity(),
+                item.getSku(),
+                "Deducted " + quantity + " units from " + item.getSku()
+                        + " (available=" + item.getAvailableQuantity() + ")"
         );
         return toDto(item);
     }
 
-    @Transactional
-    public void delete(Long id) {
-        if (!inventoryRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Inventory item not found: " + id);
+    /**
+     * Deterministically locks all referenced SKUs (ORDER BY id ASC) and atomically moves
+     * requested quantities from availableQuantity to reservedQuantity.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Map<Long, InventoryItem> reserveStockBatch(List<OrderItemRequest> requests, String referenceCode) {
+        if (requests == null || requests.isEmpty()) {
+            return Map.of();
         }
-        inventoryRepository.deleteById(id);
+        Map<Long, Integer> aggregated = new LinkedHashMap<>();
+        for (OrderItemRequest req : requests) {
+            if (req.getInventoryItemId() == null || req.getQuantity() == null || req.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Order item must specify valid inventoryItemId and positive quantity");
+            }
+            aggregated.merge(req.getInventoryItemId(), req.getQuantity(), Integer::sum);
+        }
+
+        List<Long> sortedIds = aggregated.keySet().stream().sorted().toList();
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+
+        List<InventoryItem> modified = new ArrayList<>();
+        Map<Long, Long> prevVersions = new LinkedHashMap<>();
+        Map<Long, Map<String, Object>> prevStates = new LinkedHashMap<>();
+        Map<Long, int[]> prevQuantities = new LinkedHashMap<>();
+
+        for (Long itemId : sortedIds) {
+            InventoryItem item = locked.get(itemId);
+            int qty = aggregated.get(itemId);
+            prevVersions.put(itemId, item.getVersion());
+            prevStates.put(itemId, snapshot(item));
+            prevQuantities.put(itemId, new int[]{safeInt(item.getAvailableQuantity()), safeInt(item.getReservedQuantity())});
+
+            item.reserve(qty);
+            InventoryItem saved = inventoryRepository.save(item);
+            modified.add(saved);
+            locked.put(itemId, saved);
+        }
+        inventoryRepository.flush();
+
+        for (InventoryItem saved : modified) {
+            Long itemId = saved.getId();
+            int[] prevQ = prevQuantities.get(itemId);
+            recordOperation(
+                    String.valueOf(itemId),
+                    "STOCK_RESERVED",
+                    prevVersions.get(itemId),
+                    saved.getVersion(),
+                    prevStates.get(itemId),
+                    snapshot(saved),
+                    "available: " + prevQ[0] + " -> " + saved.getAvailableQuantity()
+                            + ", reserved: " + prevQ[1] + " -> " + saved.getReservedQuantity(),
+                    referenceCode,
+                    "Reserved " + aggregated.get(itemId) + " unit(s) of " + saved.getSku()
+                            + " for " + referenceCode
+            );
+        }
+        return locked;
     }
 
-    private void recordAudit(String entityId, String action, Object previousState, Object newState, String summary) {
+    /**
+     * Commits previously reserved stock upon dispatch/delivery (decrements reservedQuantity only).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void commitReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode) {
+        if (itemQuantities == null || itemQuantities.isEmpty()) {
+            return;
+        }
+        List<Long> sortedIds = itemQuantities.keySet().stream().sorted().toList();
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+
+        for (Long itemId : sortedIds) {
+            InventoryItem item = locked.get(itemId);
+            int qty = itemQuantities.get(itemId);
+            Long prevVersion = item.getVersion();
+            Map<String, Object> prevState = snapshot(item);
+            int prevAvail = safeInt(item.getAvailableQuantity());
+            int prevReserved = safeInt(item.getReservedQuantity());
+
+            item.commitReserved(qty);
+            InventoryItem saved = inventoryRepository.save(item);
+            inventoryRepository.flush();
+
+            recordOperation(
+                    String.valueOf(saved.getId()),
+                    "STOCK_COMMITTED",
+                    prevVersion,
+                    saved.getVersion(),
+                    prevState,
+                    snapshot(saved),
+                    "available: " + prevAvail + " -> " + saved.getAvailableQuantity()
+                            + ", reserved: " + prevReserved + " -> " + saved.getReservedQuantity(),
+                    referenceCode,
+                    "Committed " + qty + " reserved unit(s) of " + saved.getSku()
+                            + " for " + referenceCode
+            );
+        }
+    }
+
+    /**
+     * Releases previously reserved stock upon cancellation/deletion back into availableQuantity.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void releaseReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode) {
+        if (itemQuantities == null || itemQuantities.isEmpty()) {
+            return;
+        }
+        List<Long> sortedIds = itemQuantities.keySet().stream().sorted().toList();
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+
+        for (Long itemId : sortedIds) {
+            InventoryItem item = locked.get(itemId);
+            int qty = itemQuantities.get(itemId);
+            Long prevVersion = item.getVersion();
+            Map<String, Object> prevState = snapshot(item);
+            int prevAvail = safeInt(item.getAvailableQuantity());
+            int prevReserved = safeInt(item.getReservedQuantity());
+
+            item.releaseReserved(qty);
+            InventoryItem saved = inventoryRepository.save(item);
+            inventoryRepository.flush();
+
+            recordOperation(
+                    String.valueOf(saved.getId()),
+                    "STOCK_RELEASED",
+                    prevVersion,
+                    saved.getVersion(),
+                    prevState,
+                    snapshot(saved),
+                    "available: " + prevAvail + " -> " + saved.getAvailableQuantity()
+                            + ", reserved: " + prevReserved + " -> " + saved.getReservedQuantity(),
+                    referenceCode,
+                    "Released " + qty + " reserved unit(s) of " + saved.getSku()
+                            + " back to available stock for " + referenceCode
+            );
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long id) {
+        delete(id, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long id, Long expectedVersion) {
+        InventoryItem item = inventoryRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
+        assertExpectedVersion(item, expectedVersion);
+        if (safeInt(item.getReservedQuantity()) > 0) {
+            throw new IllegalStateException("Cannot delete SKU " + item.getSku()
+                    + " while reservedQuantity=" + item.getReservedQuantity());
+        }
+        Long prevVersion = item.getVersion();
+        Map<String, Object> prevState = snapshot(item);
+        String sku = item.getSku();
+
+        inventoryRepository.delete(item);
+        inventoryRepository.flush();
+
+        recordOperation(
+                String.valueOf(id),
+                "STOCK_ADJUSTED",
+                prevVersion,
+                null,
+                prevState,
+                null,
+                "deleted SKU " + sku,
+                sku,
+                "Inventory item deleted: " + sku
+        );
+    }
+
+    private Map<Long, InventoryItem> lockSorted(List<Long> sortedIds) {
+        List<InventoryItem> items = inventoryRepository.findByIdsForUpdate(sortedIds);
+        Map<Long, InventoryItem> map = items.stream()
+                .sorted(Comparator.comparing(InventoryItem::getId))
+                .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a, LinkedHashMap::new));
+        for (Long id : sortedIds) {
+            if (!map.containsKey(id)) {
+                throw new ResourceNotFoundException("Inventory item not found: " + id);
+            }
+        }
+        return map;
+    }
+
+    private void assertExpectedVersion(InventoryItem item, Long expectedVersion) {
+        if (expectedVersion != null && !expectedVersion.equals(item.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Inventory item " + item.getSku() + " was modified concurrently (expected v"
+                            + expectedVersion + ", current v" + item.getVersion() + ")",
+                    item.getVersion());
+        }
+    }
+
+    private Map<String, Object> snapshot(InventoryItem item) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("sku", item.getSku());
+        map.put("availableQuantity", safeInt(item.getAvailableQuantity()));
+        map.put("reservedQuantity", safeInt(item.getReservedQuantity()));
+        map.put("stock", safeInt(item.getStock()));
+        map.put("stockStatus", item.getStockStatus() != null ? item.getStockStatus().name() : null);
+        return map;
+    }
+
+    private int safeInt(Integer value) {
+        return value != null ? value : 0;
+    }
+
+    private void recordOperation(String entityId,
+                                 String action,
+                                 Long previousVersion,
+                                 Long newVersion,
+                                 Object previousState,
+                                 Object newState,
+                                 String deltaSummary,
+                                 String referenceCode,
+                                 String summary) {
         if (operationalAuditService != null) {
-            operationalAuditService.record("INVENTORY", entityId, action, previousState, newState, summary);
+            operationalAuditService.recordOperation(
+                    "INVENTORY", entityId, action, previousVersion, newVersion,
+                    previousState, newState, deltaSummary, referenceCode, summary);
         }
     }
 
     private InventoryItemDto toDto(InventoryItem item) {
-        return modelMapper.map(item, InventoryItemDto.class);
+        InventoryItemDto dto = modelMapper.map(item, InventoryItemDto.class);
+        if (dto.getAvailableQuantity() == null) {
+            dto.setAvailableQuantity(safeInt(item.getAvailableQuantity()));
+        }
+        if (dto.getReservedQuantity() == null) {
+            dto.setReservedQuantity(safeInt(item.getReservedQuantity()));
+        }
+        if (dto.getVersion() == null) {
+            dto.setVersion(item.getVersion());
+        }
+        return dto;
     }
 
     private PageResponse<InventoryItemDto> mapPage(Page<InventoryItem> page) {

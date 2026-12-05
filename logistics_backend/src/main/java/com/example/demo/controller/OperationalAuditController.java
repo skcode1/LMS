@@ -4,11 +4,13 @@ import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.OperationalAuditHistory;
 import com.example.demo.repository.OperationalAuditHistoryRepository;
 import com.example.demo.security.SortAllowListValidator;
+import java.time.Instant;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Operator & Admin query endpoint for inspecting operational entity state transitions.
+ * Append-only Operator & Admin query endpoint for inspecting operational entity state transitions.
  */
 @RestController
 @RequestMapping("/api/audit/operations")
@@ -38,6 +40,10 @@ public class OperationalAuditController {
     public ResponseEntity<PageResponse<OperationalAuditHistory>> list(
             @RequestParam(required = false) String entityType,
             @RequestParam(required = false) String entityId,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) String actorEmail,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @PageableDefault(page = 0, size = 25, sort = "createdAt") Pageable pageable,
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "desc") String dir) {
@@ -49,20 +55,13 @@ public class OperationalAuditController {
                 Sort.by(Sort.Direction.DESC, "createdAt"),
                 SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
 
-        Page<OperationalAuditHistory> results;
-        boolean hasType = entityType != null && !entityType.isBlank();
-        boolean hasId = entityId != null && !entityId.isBlank();
-        if (hasType && hasId) {
-            results = auditHistoryRepository.findByEntityTypeAndEntityId(
-                    entityType.trim().toUpperCase(), entityId.trim(), validated);
-        } else if (hasType) {
-            results = auditHistoryRepository.findByEntityType(
-                    entityType.trim().toUpperCase(), validated);
-        } else if (hasId) {
-            results = auditHistoryRepository.findByEntityId(entityId.trim(), validated);
-        } else {
-            results = auditHistoryRepository.findAll(validated);
-        }
+        String normType = normalizeUpper(entityType);
+        String normId = normalize(entityId);
+        String normAction = normalizeUpper(action);
+        String normActor = normalize(actorEmail);
+
+        Page<OperationalAuditHistory> results = auditHistoryRepository.findFiltered(
+                normType, normId, normAction, normActor, from, to, validated);
 
         return ResponseEntity.ok(new PageResponse<>(
                 results.getContent(),
@@ -72,5 +71,13 @@ public class OperationalAuditController {
                 results.getTotalPages(),
                 results.isLast()
         ));
+    }
+
+    private String normalize(String value) {
+        return value != null && !value.isBlank() ? value.trim() : null;
+    }
+
+    private String normalizeUpper(String value) {
+        return value != null && !value.isBlank() ? value.trim().toUpperCase() : null;
     }
 }

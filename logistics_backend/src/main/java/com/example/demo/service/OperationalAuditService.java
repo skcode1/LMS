@@ -5,14 +5,18 @@ import com.example.demo.repository.OperationalAuditHistoryRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Records state-changing operational events for Orders, Shipments, Inventory, and Vehicles
- * in `operational_audit_history`.
+ * Append-only operational audit service participating in the caller's database transaction
+ * so audit rows commit if and only if the operational mutation commits.
  */
 @Slf4j
 @Service
@@ -27,25 +31,49 @@ public class OperationalAuditService {
         this.objectMapper = objectMapper;
     }
 
+    @Transactional(propagation = Propagation.REQUIRED)
     public void record(String entityType,
                        String entityId,
                        String action,
                        Object previousState,
                        Object newState,
                        String summary) {
+        recordOperation(entityType, entityId, action, null, null, previousState, newState,
+                null, null, summary);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void recordOperation(String entityType,
+                                String entityId,
+                                String action,
+                                Long previousVersion,
+                                Long newVersion,
+                                Object previousState,
+                                Object newState,
+                                String deltaSummary,
+                                String referenceCode,
+                                String summary) {
         OperationalAuditHistory entry = new OperationalAuditHistory();
         entry.setEntityType(truncate(entityType, 64));
         entry.setEntityId(truncate(entityId, 64));
         entry.setAction(truncate(action, 64));
         entry.setActorEmail(truncate(resolveActor(), 255));
+        entry.setActorRole(truncate(resolveActorRole(), 32));
+        entry.setCorrelationId(truncate(MDC.get("correlationId"), 64));
+        entry.setIdempotencyKey(truncate(IdempotencyService.currentIdempotencyKey(), 128));
+        entry.setPreviousVersion(previousVersion);
+        entry.setNewVersion(newVersion);
         entry.setPreviousState(serialize(previousState));
         entry.setNewState(serialize(newState));
+        entry.setDeltaSummary(truncate(deltaSummary, 512));
+        entry.setReferenceCode(truncate(referenceCode, 128));
         entry.setSummary(truncate(summary, 512));
 
         auditHistoryRepository.save(entry);
-        log.info("OPERATIONAL_AUDIT entityType={} entityId={} action={} actor={} summary={}",
+        log.info("OPERATIONAL_AUDIT entityType={} entityId={} action={} actor={} role={} ver={}->{} ref={} summary={}",
                 entry.getEntityType(), entry.getEntityId(), entry.getAction(),
-                entry.getActorEmail(), entry.getSummary());
+                entry.getActorEmail(), entry.getActorRole(),
+                previousVersion, newVersion, referenceCode, entry.getSummary());
     }
 
     private String resolveActor() {
@@ -56,6 +84,18 @@ public class OperationalAuditService {
             return "SYSTEM";
         }
         return auth.getName();
+    }
+
+    private String resolveActorRole() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return "SYSTEM";
+        }
+        return auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .map(r -> r.startsWith("ROLE_") ? r.substring(5) : r)
+                .findFirst()
+                .orElse("SYSTEM");
     }
 
     private String serialize(Object state) {

@@ -8,6 +8,8 @@ public class ShipmentDto {
 
     private Long id;
 
+    private Long version;
+
     @NotBlank
     private String shipmentCode;
 
@@ -35,11 +37,17 @@ public class ShipmentDto {
 
     private String driverName;
 
+    private Long orderId;
+
+    private String orderReference;
+
     public ShipmentDto() {
     }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
     public String getShipmentCode() { return shipmentCode; }
     public void setShipmentCode(String shipmentCode) { this.shipmentCode = shipmentCode; }
     public String getOrigin() { return origin; }
@@ -62,4 +70,8 @@ public class ShipmentDto {
     public void setVehicleCode(String vehicleCode) { this.vehicleCode = vehicleCode; }
     public String getDriverName() { return driverName; }
     public void setDriverName(String driverName) { this.driverName = driverName; }
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
+    public String getOrderReference() { return orderReference; }
+    public void setOrderReference(String orderReference) { this.orderReference = orderReference; }
 }

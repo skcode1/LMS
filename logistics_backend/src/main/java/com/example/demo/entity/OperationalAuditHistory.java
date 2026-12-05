@@ -8,13 +8,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.annotations.Immutable;
 
 @Entity
+@Immutable
 @Table(
         name = "operational_audit_history",
         indexes = {
                 @Index(name = "idx_op_audit_entity_created", columnList = "entity_type, entity_id, created_at"),
-                @Index(name = "idx_op_audit_actor_created", columnList = "actor_email, created_at")
+                @Index(name = "idx_op_audit_actor_created", columnList = "actor_email, created_at"),
+                @Index(name = "idx_op_audit_action_created", columnList = "action, created_at")
         }
 )
 public class OperationalAuditHistory {
@@ -46,6 +49,27 @@ public class OperationalAuditHistory {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
+    @Column(name = "actor_role", length = 32)
+    private String actorRole;
+
+    @Column(name = "previous_version")
+    private Long previousVersion;
+
+    @Column(name = "new_version")
+    private Long newVersion;
+
+    @Column(name = "delta_summary", length = 512)
+    private String deltaSummary;
+
+    @Column(name = "reference_code", length = 128)
+    private String referenceCode;
 
     public Long getId() {
         return id;
@@ -117,5 +141,61 @@ public class OperationalAuditHistory {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    public String getActorRole() {
+        return actorRole;
+    }
+
+    public void setActorRole(String actorRole) {
+        this.actorRole = actorRole;
+    }
+
+    public Long getPreviousVersion() {
+        return previousVersion;
+    }
+
+    public void setPreviousVersion(Long previousVersion) {
+        this.previousVersion = previousVersion;
+    }
+
+    public Long getNewVersion() {
+        return newVersion;
+    }
+
+    public void setNewVersion(Long newVersion) {
+        this.newVersion = newVersion;
+    }
+
+    public String getDeltaSummary() {
+        return deltaSummary;
+    }
+
+    public void setDeltaSummary(String deltaSummary) {
+        this.deltaSummary = deltaSummary;
+    }
+
+    public String getReferenceCode() {
+        return referenceCode;
+    }
+
+    public void setReferenceCode(String referenceCode) {
+        this.referenceCode = referenceCode;
     }
 }

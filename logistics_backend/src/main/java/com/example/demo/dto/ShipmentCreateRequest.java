@@ -18,6 +18,8 @@ public class ShipmentCreateRequest {
     @NotBlank
     private String vehicleCode;
 
+    private Long orderId;
+
     public ShipmentCreateRequest() {
     }
 
@@ -29,4 +31,6 @@ public class ShipmentCreateRequest {
     public void setDestination(String destination) { this.destination = destination; }
     public String getVehicleCode() { return vehicleCode; }
     public void setVehicleCode(String vehicleCode) { this.vehicleCode = vehicleCode; }
+    public Long getOrderId() { return orderId; }
+    public void setOrderId(Long orderId) { this.orderId = orderId; }
 }

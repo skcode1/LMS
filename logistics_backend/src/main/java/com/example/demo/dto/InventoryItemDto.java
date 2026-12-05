@@ -10,6 +10,8 @@ public class InventoryItemDto {
 
     private Long id;
 
+    private Long version;
+
     @NotBlank
     private String sku;
 
@@ -26,6 +28,10 @@ public class InventoryItemDto {
     @NotNull
     @Positive
     private Integer stock;
+
+    private Integer availableQuantity;
+
+    private Integer reservedQuantity;
 
     @NotNull
     @DecimalMin("0")
@@ -44,6 +50,8 @@ public class InventoryItemDto {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
     public String getSku() { return sku; }
     public void setSku(String sku) { this.sku = sku; }
     public String getName() { return name; }
@@ -56,6 +64,10 @@ public class InventoryItemDto {
     public void setCategory(String category) { this.category = category; }
     public Integer getStock() { return stock; }
     public void setStock(Integer stock) { this.stock = stock; }
+    public Integer getAvailableQuantity() { return availableQuantity; }
+    public void setAvailableQuantity(Integer availableQuantity) { this.availableQuantity = availableQuantity; }
+    public Integer getReservedQuantity() { return reservedQuantity; }
+    public void setReservedQuantity(Integer reservedQuantity) { this.reservedQuantity = reservedQuantity; }
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
     public String getWarehouse() { return warehouse; }

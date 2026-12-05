@@ -4,6 +4,7 @@ import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.dto.ShipmentCreateRequest;
 import com.example.demo.dto.ShipmentDto;
+import com.example.demo.dto.ShipmentUpdateRequest;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.MonteCarloEtaService;
@@ -11,6 +12,8 @@ import com.example.demo.service.ShipmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -95,6 +98,7 @@ public class ShipmentController {
         if (idempotencyService != null) {
             return idempotencyService.executeIdempotent(
                     idempotencyKey,
+                    "POST",
                     "/api/shipments",
                     request,
                     ShipmentDto.class,
@@ -103,27 +107,96 @@ public class ShipmentController {
         return ResponseEntity.ok(shipmentService.create(request));
     }
 
+    @PutMapping("/{id}")
+    @Operation(summary = "Update shipment details with optimistic version check")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<ShipmentDto> update(
+            @PathVariable Long id,
+            @Valid @RequestBody ShipmentUpdateRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "PUT",
+                    "/api/shipments/" + id,
+                    request,
+                    ShipmentDto.class,
+                    () -> shipmentService.update(id, request));
+        }
+        return ResponseEntity.ok(shipmentService.update(id, request));
+    }
+
     @PatchMapping("/{id}/progress")
     @Operation(summary = "Update shipment progress (0-100)")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<ShipmentDto> updateProgress(@PathVariable Long id,
-                                                      @RequestParam Integer progress) {
-        return ResponseEntity.ok(shipmentService.updateProgress(id, progress));
+    public ResponseEntity<ShipmentDto> updateProgress(
+            @PathVariable Long id,
+            @RequestParam Integer progress,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("progress", progress);
+            payload.put("version", version);
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "PATCH",
+                    "/api/shipments/" + id + "/progress",
+                    payload,
+                    ShipmentDto.class,
+                    () -> shipmentService.updateProgress(id, progress, version));
+        }
+        return ResponseEntity.ok(shipmentService.updateProgress(id, progress, version));
     }
 
     @PatchMapping("/{id}/status")
     @Operation(summary = "Update shipment status")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<ShipmentDto> updateStatus(@PathVariable Long id,
-                                                    @RequestParam String status) {
-        return ResponseEntity.ok(shipmentService.updateStatus(id, status));
+    public ResponseEntity<ShipmentDto> updateStatus(
+            @PathVariable Long id,
+            @RequestParam String status,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("status", status);
+            payload.put("version", version);
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "PATCH",
+                    "/api/shipments/" + id + "/status",
+                    payload,
+                    ShipmentDto.class,
+                    () -> shipmentService.updateStatus(id, status, version));
+        }
+        return ResponseEntity.ok(shipmentService.updateStatus(id, status, version));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a shipment")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        shipmentService.delete(id);
+    public ResponseEntity<Void> delete(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("version", version);
+            return idempotencyService.executeVoidIdempotent(
+                    idempotencyKey,
+                    "DELETE",
+                    "/api/shipments/" + id,
+                    payload,
+                    () -> shipmentService.delete(id, version));
+        }
+        shipmentService.delete(id, version);
         return ResponseEntity.noContent().build();
     }
 }

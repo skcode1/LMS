@@ -1,5 +1,6 @@
 package com.example.demo.entity;
 
+import com.example.demo.exception.InsufficientStockException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,6 +8,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
@@ -45,6 +48,12 @@ public class InventoryItem extends AuditableEntity {
     @Column(nullable = false)
     private Integer stock = 0;
 
+    @Column(name = "available_quantity", nullable = false)
+    private Integer availableQuantity = 0;
+
+    @Column(name = "reserved_quantity", nullable = false)
+    private Integer reservedQuantity = 0;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
@@ -66,21 +75,94 @@ public class InventoryItem extends AuditableEntity {
         this.sku = sku;
         this.name = name;
         this.category = category;
-        this.stock = stock;
+        int initialStock = stock != null ? stock : 0;
+        this.availableQuantity = initialStock;
+        this.reservedQuantity = 0;
+        this.stock = initialStock;
         this.price = price;
         this.warehouse = warehouse;
         this.location = location;
-        this.stockStatus = computeStockStatus(stock);
+        this.stockStatus = computeStockStatus(initialStock);
     }
 
-    private StockStatus computeStockStatus(Integer stock) {
-        if (stock == null || stock <= 0) {
+    private StockStatus computeStockStatus(Integer available) {
+        if (available == null || available <= 0) {
             return StockStatus.OUT_OF_STOCK;
         }
-        if (stock <= 200) {
+        if (available <= 200) {
             return StockStatus.LOW_STOCK;
         }
         return StockStatus.IN_STOCK;
+    }
+
+    @PrePersist
+    @PreUpdate
+    protected void enforceStockInvariants() {
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        if (avail < 0 || reserved < 0) {
+            throw new IllegalStateException("Inventory availableQuantity and reservedQuantity must be non-negative");
+        }
+        this.availableQuantity = avail;
+        this.reservedQuantity = reserved;
+        this.stock = avail + reserved;
+        this.stockStatus = computeStockStatus(avail);
+    }
+
+    public void adjustAvailableStock(int newAvailableQuantity) {
+        if (newAvailableQuantity < 0) {
+            throw new IllegalArgumentException("Available stock cannot be negative");
+        }
+        this.availableQuantity = newAvailableQuantity;
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        this.stock = newAvailableQuantity + reserved;
+        this.stockStatus = computeStockStatus(newAvailableQuantity);
+    }
+
+    public void reserve(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Reservation quantity must be positive");
+        }
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        if (avail < quantity) {
+            throw new InsufficientStockException(this.sku, avail, quantity);
+        }
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        this.availableQuantity = avail - quantity;
+        this.reservedQuantity = reserved + quantity;
+        this.stock = this.availableQuantity + this.reservedQuantity;
+        this.stockStatus = computeStockStatus(this.availableQuantity);
+    }
+
+    public void commitReserved(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Commit quantity must be positive");
+        }
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        if (reserved < quantity) {
+            throw new IllegalStateException("Cannot commit " + quantity + " reserved units for SKU "
+                    + this.sku + " when reservedQuantity=" + reserved);
+        }
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        this.reservedQuantity = reserved - quantity;
+        this.stock = avail + this.reservedQuantity;
+        this.stockStatus = computeStockStatus(avail);
+    }
+
+    public void releaseReserved(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Release quantity must be positive");
+        }
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        if (reserved < quantity) {
+            throw new IllegalStateException("Cannot release " + quantity + " reserved units for SKU "
+                    + this.sku + " when reservedQuantity=" + reserved);
+        }
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        this.reservedQuantity = reserved - quantity;
+        this.availableQuantity = avail + quantity;
+        this.stock = this.availableQuantity + this.reservedQuantity;
+        this.stockStatus = computeStockStatus(this.availableQuantity);
     }
 
     public Long getId() {
@@ -136,8 +218,31 @@ public class InventoryItem extends AuditableEntity {
     }
 
     public void setStock(Integer stock) {
-        this.stock = stock;
-        this.stockStatus = computeStockStatus(stock);
+        if (stock == null || stock < 0) {
+            throw new IllegalArgumentException("Stock cannot be negative");
+        }
+        adjustAvailableStock(stock);
+    }
+
+    public Integer getAvailableQuantity() {
+        return availableQuantity;
+    }
+
+    public void setAvailableQuantity(Integer availableQuantity) {
+        this.availableQuantity = availableQuantity != null ? availableQuantity : 0;
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        this.stock = this.availableQuantity + reserved;
+        this.stockStatus = computeStockStatus(this.availableQuantity);
+    }
+
+    public Integer getReservedQuantity() {
+        return reservedQuantity;
+    }
+
+    public void setReservedQuantity(Integer reservedQuantity) {
+        this.reservedQuantity = reservedQuantity != null ? reservedQuantity : 0;
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        this.stock = avail + this.reservedQuantity;
     }
 
     public BigDecimal getPrice() {

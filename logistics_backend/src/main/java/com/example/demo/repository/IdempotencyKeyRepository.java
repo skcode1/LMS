@@ -9,8 +9,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, Long> {
 
-    Optional<IdempotencyKey> findByActorEmailAndEndpointAndIdempotencyKey(
-            String actorEmail, String endpoint, String idempotencyKey);
+    Optional<IdempotencyKey> findByIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(
+            String idempotencyKey, String actorEmail, String httpMethod, String requestPath);
 
-    void deleteByExpiresAtBefore(Instant cutoff);
+    long deleteByExpiresAtBefore(Instant cutoff);
 }

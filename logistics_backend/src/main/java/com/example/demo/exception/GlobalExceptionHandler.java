@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -177,19 +178,61 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({
+            StaleStateConflictException.class,
             ObjectOptimisticLockingFailureException.class,
+            OptimisticLockingFailureException.class,
             OptimisticLockException.class,
             PessimisticLockingFailureException.class
     })
     public ResponseEntity<ApiError> handleConcurrencyConflict(Exception ex, WebRequest request) {
+        Long currentVersion = ex instanceof StaleStateConflictException stale ? stale.getCurrentVersion() : null;
+        String msg = "Resource was modified by another concurrent operation. Reload the latest state and retry.";
         ApiError apiError = new ApiError(
                 Instant.now(),
                 HttpStatus.CONFLICT.value(),
-                "Concurrent modification detected. Please reload the latest version and retry.",
+                msg,
                 null,
-                request.getDescription(false)
+                request.getDescription(false),
+                "CONCURRENT_MODIFICATION",
+                msg,
+                currentVersion
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiError> handleInsufficientStock(InsufficientStockException ex,
+                                                            WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false),
+                "INSUFFICIENT_STOCK",
+                ex.getMessage(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+    }
+
+    @ExceptionHandler(IdempotencyService.IdempotencyInFlightException.class)
+    public ResponseEntity<ApiError> handleIdempotencyInFlight(
+            IdempotencyService.IdempotencyInFlightException ex,
+            WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false),
+                "IDEMPOTENCY_KEY_IN_FLIGHT",
+                ex.getMessage(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(apiError);
     }
 
     @ExceptionHandler(IdempotencyService.IdempotencyConflictException.class)
@@ -201,7 +244,10 @@ public class GlobalExceptionHandler {
                 HttpStatus.UNPROCESSABLE_ENTITY.value(),
                 ex.getMessage(),
                 null,
-                request.getDescription(false)
+                request.getDescription(false),
+                "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+                ex.getMessage(),
+                null
         );
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(apiError);
     }
@@ -238,14 +284,26 @@ public class GlobalExceptionHandler {
         private final String error;
         private final Map<String, String> validationErrors;
         private final String path;
+        private final String code;
+        private final String message;
+        private final Long currentVersion;
 
         public ApiError(Instant timestamp, int status, String error,
                         Map<String, String> validationErrors, String path) {
+            this(timestamp, status, error, validationErrors, path, null, null, null);
+        }
+
+        public ApiError(Instant timestamp, int status, String error,
+                        Map<String, String> validationErrors, String path,
+                        String code, String message, Long currentVersion) {
             this.timestamp = timestamp;
             this.status = status;
             this.error = error;
             this.validationErrors = validationErrors;
             this.path = path;
+            this.code = code;
+            this.message = message;
+            this.currentVersion = currentVersion;
         }
 
         public Instant getTimestamp() {
@@ -266,6 +324,18 @@ public class GlobalExceptionHandler {
 
         public String getPath() {
             return path;
+        }
+
+        public String getCode() {
+            return code;
+        }
+
+        public String getMessage() {
+            return message;
+        }
+
+        public Long getCurrentVersion() {
+            return currentVersion;
         }
     }
 }

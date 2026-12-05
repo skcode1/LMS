@@ -2,14 +2,22 @@ package com.example.demo.service;
 
 import com.example.demo.dto.OrderCreateRequest;
 import com.example.demo.dto.OrderDto;
+import com.example.demo.dto.OrderItemDto;
+import com.example.demo.dto.OrderItemRequest;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.entity.InventoryItem;
 import com.example.demo.entity.Order;
+import com.example.demo.entity.Order.ReservationState;
 import com.example.demo.entity.Order.Status;
+import com.example.demo.entity.OrderItem;
 import com.example.demo.exception.ResourceNotFoundException;
+import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.security.SortAllowListValidator;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +29,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -32,12 +41,18 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final ModelMapper modelMapper;
+    private InventoryService inventoryService;
     private OperationalAuditService operationalAuditService;
 
     @Autowired
     public OrderService(OrderRepository orderRepository, ModelMapper modelMapper) {
         this.orderRepository = orderRepository;
         this.modelMapper = modelMapper;
+    }
+
+    @Autowired(required = false)
+    public void setInventoryService(InventoryService inventoryService) {
+        this.inventoryService = inventoryService;
     }
 
     @Autowired(required = false)
@@ -81,7 +96,7 @@ public class OrderService {
         return mapPage(orders);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto create(OrderCreateRequest request) {
         if (orderRepository.existsByOrderReference(request.getOrderReference())) {
             throw new IllegalArgumentException("Order reference already exists: " + request.getOrderReference());
@@ -89,53 +104,246 @@ public class OrderService {
         Order order = new Order(request.getOrderReference(), request.getCustomer(),
                 request.getLocation(), request.getDispatchDate() != null ? request.getDispatchDate() : Instant.now());
         order.setStatus(Status.PENDING);
-        order = orderRepository.save(order);
 
-        recordAudit(
+        List<OrderItemRequest> requestedItems = normalizeOrderItems(request);
+        if (!requestedItems.isEmpty()) {
+            if (inventoryService == null) {
+                throw new IllegalStateException("InventoryService unavailable for stock reservation");
+            }
+            Map<Long, InventoryItem> reservedItems = inventoryService.reserveStockBatch(
+                    requestedItems, order.getOrderReference());
+
+            int totalQty = 0;
+            for (OrderItemRequest itemReq : requestedItems) {
+                InventoryItem invItem = reservedItems.get(itemReq.getInventoryItemId());
+                order.addItem(new OrderItem(invItem, itemReq.getQuantity()));
+                totalQty += itemReq.getQuantity();
+            }
+            if (requestedItems.size() == 1) {
+                order.setInventoryItemId(requestedItems.get(0).getInventoryItemId());
+            }
+            order.setQuantity(totalQty);
+            order.setReservationState(ReservationState.RESERVED);
+        } else {
+            order.setReservationState(ReservationState.NONE);
+        }
+
+        order = orderRepository.save(order);
+        orderRepository.flush();
+
+        recordOperation(
                 String.valueOf(order.getId()),
-                "CREATED",
+                "ORDER_CREATED",
                 null,
-                Map.of("orderReference", order.getOrderReference(), "status", order.getStatus().name()),
+                order.getVersion(),
+                null,
+                snapshot(order),
+                "status: NONE -> " + order.getStatus().name()
+                        + ", reservation: " + order.getReservationState().name(),
+                order.getOrderReference(),
                 "Order created: " + order.getOrderReference()
+                        + (order.getReservationState() == ReservationState.RESERVED
+                        ? " (reserved qty=" + order.getQuantity() + ")" : "")
         );
         return toDto(order);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto updateStatus(Long id, OrderStatusUpdateRequest request) {
         Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        if (request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Order " + order.getOrderReference() + " was modified concurrently (expected v"
+                            + request.getVersion() + ", current v" + order.getVersion() + ")",
+                    order.getVersion());
+        }
+
+        Long prevVersion = order.getVersion();
+        Map<String, Object> prevState = snapshot(order);
         Status previous = order.getStatus();
         Status next = Status.valueOf(request.getStatus().toUpperCase());
+
+        applyReservationTransitionOnOrderStatus(order, next);
         order.setStatus(next);
         order = orderRepository.save(order);
+        orderRepository.flush();
 
-        recordAudit(
+        recordOperation(
                 String.valueOf(order.getId()),
-                next == Status.CANCELLED ? "CANCELLED" : "STATUS_CHANGED",
-                Map.of("status", previous.name()),
-                Map.of("status", next.name()),
+                "ORDER_STATUS_UPDATED",
+                prevVersion,
+                order.getVersion(),
+                prevState,
+                snapshot(order),
+                "status: " + previous.name() + " -> " + next.name(),
+                order.getOrderReference(),
                 "Order " + order.getOrderReference() + " status changed from " + previous + " to " + next
         );
         return toDto(order);
     }
 
-    @Transactional
-    public void delete(Long id) {
-        if (!orderRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Order not found: " + id);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void commitReservationForOrder(Order lockedOrder, String referenceCode) {
+        if (lockedOrder == null || lockedOrder.getReservationState() != ReservationState.RESERVED) {
+            return;
         }
-        orderRepository.deleteById(id);
+        Map<Long, Integer> itemQuantities = extractItemQuantities(lockedOrder);
+        if (!itemQuantities.isEmpty() && inventoryService != null) {
+            inventoryService.commitReservedBatch(itemQuantities, referenceCode);
+        }
+        lockedOrder.setReservationState(ReservationState.COMMITTED);
+        orderRepository.save(lockedOrder);
+        orderRepository.flush();
     }
 
-    private void recordAudit(String entityId, String action, Object previousState, Object newState, String summary) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void releaseReservationForOrder(Order lockedOrder, String referenceCode) {
+        if (lockedOrder == null || lockedOrder.getReservationState() != ReservationState.RESERVED) {
+            return;
+        }
+        Map<Long, Integer> itemQuantities = extractItemQuantities(lockedOrder);
+        if (!itemQuantities.isEmpty() && inventoryService != null) {
+            inventoryService.releaseReservedBatch(itemQuantities, referenceCode);
+        }
+        lockedOrder.setReservationState(ReservationState.RELEASED);
+        orderRepository.save(lockedOrder);
+        orderRepository.flush();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long id) {
+        delete(id, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long id, Long expectedVersion) {
+        Order order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        if (expectedVersion != null && !expectedVersion.equals(order.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Order " + order.getOrderReference() + " was modified concurrently",
+                    order.getVersion());
+        }
+        releaseReservationForOrder(order, order.getOrderReference());
+
+        Long prevVersion = order.getVersion();
+        Map<String, Object> prevState = snapshot(order);
+        String ref = order.getOrderReference();
+
+        orderRepository.delete(order);
+        orderRepository.flush();
+
+        recordOperation(
+                String.valueOf(id),
+                "ORDER_DELETED",
+                prevVersion,
+                null,
+                prevState,
+                null,
+                "deleted order " + ref,
+                ref,
+                "Order deleted: " + ref
+        );
+    }
+
+    private void applyReservationTransitionOnOrderStatus(Order order, Status nextStatus) {
+        if (order.getReservationState() != ReservationState.RESERVED || inventoryService == null) {
+            return;
+        }
+        Map<Long, Integer> itemQuantities = extractItemQuantities(order);
+        if (nextStatus == Status.CANCELLED) {
+            if (!itemQuantities.isEmpty()) {
+                inventoryService.releaseReservedBatch(itemQuantities, order.getOrderReference());
+            }
+            order.setReservationState(ReservationState.RELEASED);
+        } else if (nextStatus == Status.IN_TRANSIT || nextStatus == Status.DELIVERED) {
+            if (!itemQuantities.isEmpty()) {
+                inventoryService.commitReservedBatch(itemQuantities, order.getOrderReference());
+            }
+            order.setReservationState(ReservationState.COMMITTED);
+        }
+    }
+
+    private List<OrderItemRequest> normalizeOrderItems(OrderCreateRequest request) {
+        List<OrderItemRequest> normalized = new ArrayList<>();
+        if (request.getItems() != null) {
+            normalized.addAll(request.getItems());
+        }
+        if (request.getInventoryItemId() != null) {
+            int qty = request.getQuantity() != null ? request.getQuantity() : 1;
+            normalized.add(new OrderItemRequest(request.getInventoryItemId(), qty));
+        }
+        return normalized;
+    }
+
+    private Map<Long, Integer> extractItemQuantities(Order order) {
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        if (order.getItems() != null && !order.getItems().isEmpty()) {
+            for (OrderItem item : order.getItems()) {
+                if (item.getInventoryItem() != null && item.getInventoryItem().getId() != null
+                        && item.getQuantity() != null && item.getQuantity() > 0) {
+                    quantities.merge(item.getInventoryItem().getId(), item.getQuantity(), Integer::sum);
+                }
+            }
+        } else if (order.getInventoryItemId() != null && order.getQuantity() != null && order.getQuantity() > 0) {
+            quantities.put(order.getInventoryItemId(), order.getQuantity());
+        }
+        return quantities;
+    }
+
+    private Map<String, Object> snapshot(Order order) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("orderReference", order.getOrderReference());
+        map.put("customer", order.getCustomer());
+        map.put("location", order.getLocation());
+        map.put("status", order.getStatus() != null ? order.getStatus().name() : null);
+        map.put("reservationState", order.getReservationState() != null ? order.getReservationState().name() : null);
+        map.put("quantity", order.getQuantity());
+        return map;
+    }
+
+    private void recordOperation(String entityId,
+                                 String action,
+                                 Long previousVersion,
+                                 Long newVersion,
+                                 Object previousState,
+                                 Object newState,
+                                 String deltaSummary,
+                                 String referenceCode,
+                                 String summary) {
         if (operationalAuditService != null) {
-            operationalAuditService.record("ORDER", entityId, action, previousState, newState, summary);
+            operationalAuditService.recordOperation(
+                    "ORDER", entityId, action, previousVersion, newVersion,
+                    previousState, newState, deltaSummary, referenceCode, summary);
         }
     }
 
     private OrderDto toDto(Order order) {
-        return modelMapper.map(order, OrderDto.class);
+        OrderDto dto = modelMapper.map(order, OrderDto.class);
+        if (dto.getVersion() == null) {
+            dto.setVersion(order.getVersion());
+        }
+        if (order.getReservationState() != null) {
+            dto.setReservationState(order.getReservationState().name());
+        }
+        if (order.getItems() != null && !order.getItems().isEmpty()) {
+            List<OrderItemDto> itemDtos = order.getItems().stream().map(oi -> {
+                OrderItemDto itemDto = new OrderItemDto();
+                itemDto.setId(oi.getId());
+                if (oi.getInventoryItem() != null) {
+                    itemDto.setInventoryItemId(oi.getInventoryItem().getId());
+                    itemDto.setSku(oi.getInventoryItem().getSku());
+                    itemDto.setItemName(oi.getInventoryItem().getName());
+                }
+                itemDto.setQuantity(oi.getQuantity());
+                itemDto.setUnitPrice(oi.getUnitPrice());
+                itemDto.setVersion(oi.getVersion());
+                return itemDto;
+            }).collect(Collectors.toList());
+            dto.setItems(itemDtos);
+        }
+        return dto;
     }
 
     private PageResponse<OrderDto> mapPage(Page<Order> page) {

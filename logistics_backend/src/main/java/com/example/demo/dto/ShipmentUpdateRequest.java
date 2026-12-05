@@ -1,0 +1,123 @@
+package com.example.demo.dto;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+
+public class ShipmentUpdateRequest {
+
+    private String shipmentCode;
+    private String origin;
+    private String destination;
+    private String vehicleCode;
+    private String status;
+
+    @Min(0)
+    @Max(100)
+    private Integer progress;
+
+    private Double sourceLat;
+    private Double sourceLng;
+    private Double destLat;
+    private Double destLng;
+    private Long orderId;
+    private Long version;
+
+    public ShipmentUpdateRequest() {
+    }
+
+    public String getShipmentCode() {
+        return shipmentCode;
+    }
+
+    public void setShipmentCode(String shipmentCode) {
+        this.shipmentCode = shipmentCode;
+    }
+
+    public String getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(String origin) {
+        this.origin = origin;
+    }
+
+    public String getDestination() {
+        return destination;
+    }
+
+    public void setDestination(String destination) {
+        this.destination = destination;
+    }
+
+    public String getVehicleCode() {
+        return vehicleCode;
+    }
+
+    public void setVehicleCode(String vehicleCode) {
+        this.vehicleCode = vehicleCode;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public Integer getProgress() {
+        return progress;
+    }
+
+    public void setProgress(Integer progress) {
+        this.progress = progress;
+    }
+
+    public Double getSourceLat() {
+        return sourceLat;
+    }
+
+    public void setSourceLat(Double sourceLat) {
+        this.sourceLat = sourceLat;
+    }
+
+    public Double getSourceLng() {
+        return sourceLng;
+    }
+
+    public void setSourceLng(Double sourceLng) {
+        this.sourceLng = sourceLng;
+    }
+
+    public Double getDestLat() {
+        return destLat;
+    }
+
+    public void setDestLat(Double destLat) {
+        this.destLat = destLat;
+    }
+
+    public Double getDestLng() {
+        return destLng;
+    }
+
+    public void setDestLng(Double destLng) {
+        this.destLng = destLng;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(Long orderId) {
+        this.orderId = orderId;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+}

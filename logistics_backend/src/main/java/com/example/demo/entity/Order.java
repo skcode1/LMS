@@ -1,5 +1,6 @@
 package com.example.demo.entity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,8 +8,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "orders")
@@ -16,6 +20,10 @@ public class Order extends AuditableEntity {
 
     public enum Status {
         PENDING, IN_TRANSIT, DELIVERED, CANCELLED
+    }
+
+    public enum ReservationState {
+        NONE, RESERVED, COMMITTED, RELEASED
     }
 
     @Id
@@ -37,6 +45,19 @@ public class Order extends AuditableEntity {
 
     @Column(nullable = false)
     private Instant dispatchDate;
+
+    @Column(name = "inventory_item_id")
+    private Long inventoryItemId;
+
+    @Column(nullable = false)
+    private Integer quantity = 0;
+
+    @Column(name = "reservation_state", nullable = false, length = 24)
+    @Enumerated(EnumType.STRING)
+    private ReservationState reservationState = ReservationState.NONE;
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItem> items = new ArrayList<>();
 
     public Order() {
     }
@@ -94,5 +115,45 @@ public class Order extends AuditableEntity {
 
     public void setDispatchDate(Instant dispatchDate) {
         this.dispatchDate = dispatchDate;
+    }
+
+    public Long getInventoryItemId() {
+        return inventoryItemId;
+    }
+
+    public void setInventoryItemId(Long inventoryItemId) {
+        this.inventoryItemId = inventoryItemId;
+    }
+
+    public Integer getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(Integer quantity) {
+        this.quantity = quantity;
+    }
+
+    public ReservationState getReservationState() {
+        return reservationState;
+    }
+
+    public void setReservationState(ReservationState reservationState) {
+        this.reservationState = reservationState;
+    }
+
+    public List<OrderItem> getItems() {
+        return items;
+    }
+
+    public void setItems(List<OrderItem> items) {
+        this.items = items != null ? items : new ArrayList<>();
+    }
+
+    public void addItem(OrderItem item) {
+        if (item == null) {
+            return;
+        }
+        item.setOrder(this);
+        this.items.add(item);
     }
 }
