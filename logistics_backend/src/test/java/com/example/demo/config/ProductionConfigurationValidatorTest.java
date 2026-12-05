@@ -1,5 +1,6 @@
 package com.example.demo.config;
 
+import com.example.demo.routing.AppRoutingProperties;
 import com.example.demo.routing.OsrmProperties;
 import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.JwtProperties;
@@ -24,7 +25,13 @@ class ProductionConfigurationValidatorTest {
             .withBean(ProductionConfigurationValidator.class);
 
     @Configuration
-    @EnableConfigurationProperties({JwtProperties.class, AppSecurityProperties.class, OsrmProperties.class})
+    @EnableConfigurationProperties({
+            JwtProperties.class,
+            AppSecurityProperties.class,
+            OsrmProperties.class,
+            AppInfrastructureProperties.class,
+            AppRoutingProperties.class
+    })
     static class ValidatorTestConfig {
     }
 
@@ -127,7 +134,13 @@ class ProductionConfigurationValidatorTest {
                     assertThat(context.getEnvironment().getProperty("cors.allowed-origins"))
                             .isEqualTo("http://localhost:5173");
                     assertThat(context.getEnvironment().getProperty("osrm.base-url"))
-                            .isEqualTo("https://router.project-osrm.org");
+                            .isEqualTo("http://localhost:5000");
+                    assertThat(context.getEnvironment().getProperty("app.infra.redis.host"))
+                            .isEqualTo("localhost");
+                    assertThat(context.getEnvironment().getProperty("app.infra.redis.port"))
+                            .isEqualTo("6379");
+                    assertThat(context.getEnvironment().getProperty("app.routing.speed.default-fallback-kmh"))
+                            .isEqualTo("50.0");
                 });
     }
 
@@ -166,6 +179,7 @@ class ProductionConfigurationValidatorTest {
                         "spring.profiles.active=prod",
                         "jwt.secret=" + VALID_JWT_SECRET,
                         "server.port=8080",
+                        "app.infra.server-port=8080",
                         "management.server.port=8080",
                         "management.endpoint.health.show-details=always",
                         "management.endpoints.web.exposure.include=health,env,heapdump")
@@ -179,14 +193,47 @@ class ProductionConfigurationValidatorTest {
                 });
     }
 
+    @Test
+    void prodProfileRejectsInsecureRedisMissingServerPortLocalhostOsrmAndOutOfRangeSpeed() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "server.port=",
+                        "app.infra.server-port=",
+                        "app.infra.redis.host=localhost",
+                        "app.infra.redis.password=",
+                        "app.routing.osrm.base-url=http://localhost:5000",
+                        "osrm.base-url=http://localhost:5000",
+                        "app.routing.speed.default-fallback-kmh=250.0")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("SERVER_PORT")
+                            .hasMessageContaining("REDIS_HOST")
+                            .hasMessageContaining("REDIS_PASSWORD")
+                            .hasMessageContaining("OSRM_BASE_URL")
+                            .hasMessageContaining("ROUTING_DEFAULT_SPEED_KMH");
+                });
+    }
+
     private String[] validProdPropertiesWithoutJwt() {
         return new String[]{
+                "server.port=8080",
+                "app.infra.server-port=8080",
+                "app.infra.redis.host=redis.internal",
+                "app.infra.redis.port=6379",
+                "app.infra.redis.password=Str0ngRedis!Pass#2026",
                 "app.security.mfa-encryption-key=" + VALID_MFA_KEY,
                 "spring.datasource.url=jdbc:mysql://mysql.internal:3306/logistics?useSSL=true",
                 "spring.datasource.username=logistics_app",
                 "spring.datasource.password=Str0ngDb!Pass#2026",
                 "cors.allowed-origins=https://app.northstar-freight.com",
                 "osrm.base-url=http://osrm:5000",
+                "app.routing.osrm.base-url=http://osrm:5000",
+                "app.routing.speed.default-fallback-kmh=55.0",
                 "app.security.cookie.secure=true",
                 "jwt.cookie.secure=true",
                 "app.seed.admin-email=admin@northstar-freight.com",

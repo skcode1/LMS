@@ -1,5 +1,6 @@
 package com.example.demo.config;
 
+import com.example.demo.routing.AppRoutingProperties;
 import com.example.demo.routing.OsrmProperties;
 import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.JwtProperties;
@@ -15,7 +16,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.core.io.ResourceLoader;
@@ -60,6 +63,8 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
     private final JwtProperties jwtProperties;
     private final AppSecurityProperties appSecurityProperties;
     private final OsrmProperties osrmProperties;
+    private final AppInfrastructureProperties appInfrastructureProperties;
+    private final AppRoutingProperties appRoutingProperties;
     private final Set<String> passwordBlocklist;
 
     public ProductionConfigurationValidator(Environment environment,
@@ -71,6 +76,27 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         this.jwtProperties = jwtProperties;
         this.appSecurityProperties = appSecurityProperties;
         this.osrmProperties = osrmProperties;
+        this.appInfrastructureProperties = null;
+        this.appRoutingProperties = null;
+        this.passwordBlocklist = PasswordPolicyValidator.loadBlocklist(
+                appSecurityProperties != null ? appSecurityProperties.getPasswordBlocklistResource() : null,
+                resourceLoader);
+    }
+
+    @Autowired
+    public ProductionConfigurationValidator(Environment environment,
+                                            JwtProperties jwtProperties,
+                                            AppSecurityProperties appSecurityProperties,
+                                            OsrmProperties osrmProperties,
+                                            ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider,
+                                            ObjectProvider<AppRoutingProperties> routingPropertiesProvider,
+                                            ResourceLoader resourceLoader) {
+        this.environment = environment;
+        this.jwtProperties = jwtProperties;
+        this.appSecurityProperties = appSecurityProperties;
+        this.osrmProperties = osrmProperties;
+        this.appInfrastructureProperties = infraPropertiesProvider.getIfAvailable();
+        this.appRoutingProperties = routingPropertiesProvider.getIfAvailable();
         this.passwordBlocklist = PasswordPolicyValidator.loadBlocklist(
                 appSecurityProperties != null ? appSecurityProperties.getPasswordBlocklistResource() : null,
                 resourceLoader);
@@ -94,9 +120,11 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateJwtSecret(violations);
         validateMfaEncryptionKey(violations);
         validateDatabaseConfig(violations, isProd);
+        validateRedisConfig(violations, isProd);
         validateSeedCredentials(violations);
         validateCorsOrigins(violations, isProd);
         validateOsrmEndpoint(violations, isProd);
+        validateRoutingSpeedConfig(violations, isProd);
         validateCookieSecurity(violations);
         validateSwaggerDisabled(violations);
         validateManagementPortIsolation(violations, isProd);
@@ -122,7 +150,9 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
     }
 
     private void validateJwtSecret(List<String> violations) {
-        String rawSecret = jwtProperties != null ? jwtProperties.getSecret() : null;
+        String rawSecret = jwtProperties != null && jwtProperties.getSecret() != null && !jwtProperties.getSecret().isBlank()
+                ? jwtProperties.getSecret()
+                : (appSecurityProperties != null ? appSecurityProperties.getJwt().getSecret() : null);
         if (rawSecret == null || rawSecret.isBlank()) {
             violations.add("JWT_SECRET (jwt.secret) must not be blank");
             return;
@@ -148,7 +178,7 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
     }
 
     private void validateMfaEncryptionKey(List<String> violations) {
-        String rawKey = appSecurityProperties != null ? appSecurityProperties.getMfaEncryptionKey() : null;
+        String rawKey = appSecurityProperties != null ? appSecurityProperties.getEffectiveMfaEncryptionKey() : null;
         if (rawKey == null || rawKey.isBlank()) {
             violations.add("MFA_ENCRYPTION_KEY (app.security.mfa-encryption-key) must not be blank");
             return;
@@ -184,9 +214,51 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         }
         if (username.isBlank()) {
             violations.add("DB_USERNAME (spring.datasource.username) must not be blank");
+        } else if (isProd && "sa".equalsIgnoreCase(username.trim())) {
+            violations.add("DB_USERNAME (spring.datasource.username) must not use default dev user 'sa' in production");
         }
         if (password.isBlank()) {
             violations.add("DB_PASSWORD (spring.datasource.password) must not be blank");
+        } else if (isProd && containsPlaceholder(password.trim().toLowerCase(Locale.ROOT))) {
+            violations.add("DB_PASSWORD (spring.datasource.password) must not contain a placeholder or insecure keyword");
+        }
+    }
+
+    private void validateRedisConfig(List<String> violations, boolean isProd) {
+        String host = appInfrastructureProperties != null && appInfrastructureProperties.getRedis().getHost() != null
+                && !appInfrastructureProperties.getRedis().getHost().isBlank()
+                ? appInfrastructureProperties.getRedis().getHost()
+                : environment.getProperty("spring.data.redis.host", "");
+        Integer port = appInfrastructureProperties != null && appInfrastructureProperties.getRedis().getPort() != null
+                ? appInfrastructureProperties.getRedis().getPort()
+                : parsePositivePort(environment.getProperty("spring.data.redis.port"));
+        String password = appInfrastructureProperties != null && appInfrastructureProperties.getRedis().getPassword() != null
+                && !appInfrastructureProperties.getRedis().getPassword().isBlank()
+                ? appInfrastructureProperties.getRedis().getPassword()
+                : environment.getProperty("spring.data.redis.password", "");
+
+        if (host == null || host.isBlank()) {
+            violations.add("REDIS_HOST (app.infra.redis.host) must not be blank");
+        } else if (isProd) {
+            String lowerHost = host.trim().toLowerCase(Locale.ROOT);
+            if ("localhost".equals(lowerHost)
+                    || "127.0.0.1".equals(lowerHost)
+                    || "::1".equals(lowerHost)
+                    || "0.0.0.0".equals(lowerHost)) {
+                violations.add("REDIS_HOST (app.infra.redis.host) must not use localhost or loopback addresses in production");
+            }
+        }
+
+        if (port == null || port < 1 || port > 65535) {
+            violations.add("REDIS_PORT (app.infra.redis.port) must be a valid port number (1-65535)");
+        }
+
+        if (isProd) {
+            if (password == null || password.isBlank()) {
+                violations.add("REDIS_PASSWORD (app.infra.redis.password) must not be blank in production");
+            } else if (containsPlaceholder(password.trim().toLowerCase(Locale.ROOT))) {
+                violations.add("REDIS_PASSWORD (app.infra.redis.password) contains a placeholder or insecure keyword");
+            }
         }
     }
 
@@ -234,11 +306,16 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
     }
 
     private void validateCorsOrigins(List<String> violations, boolean isProd) {
-        String originsCsv = environment.getProperty("cors.allowed-origins", "");
         List<String> origins = new ArrayList<>();
-        for (String entry : originsCsv.split("\\s*,\\s*")) {
-            if (!entry.isBlank()) {
-                origins.add(entry.trim());
+        if (appSecurityProperties != null) {
+            origins.addAll(appSecurityProperties.getEffectiveAllowedOrigins());
+        }
+        if (origins.isEmpty()) {
+            String originsCsv = environment.getProperty("cors.allowed-origins", "");
+            for (String entry : originsCsv.split("\\s*,\\s*")) {
+                if (!entry.isBlank()) {
+                    origins.add(entry.trim());
+                }
             }
         }
         if (origins.isEmpty()) {
@@ -262,9 +339,13 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
     }
 
     private void validateOsrmEndpoint(List<String> violations, boolean isProd) {
-        String baseUrl = osrmProperties != null ? osrmProperties.getBaseUrl() : null;
+        String baseUrl = appRoutingProperties != null
+                && appRoutingProperties.getOsrm().getBaseUrl() != null
+                && !appRoutingProperties.getOsrm().getBaseUrl().isBlank()
+                ? appRoutingProperties.getOsrm().getBaseUrl()
+                : (osrmProperties != null ? osrmProperties.getBaseUrl() : null);
         if (baseUrl == null || baseUrl.isBlank()) {
-            violations.add("OSRM_BASE_URL (osrm.base-url) must not be blank");
+            violations.add("OSRM_BASE_URL (app.routing.osrm.base-url / osrm.base-url) must not be blank");
             return;
         }
         String trimmed = baseUrl.trim();
@@ -282,11 +363,40 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
                 violations.add("OSRM_BASE_URL (osrm.base-url) must be a valid URL with scheme and host");
                 return;
             }
-            if (isProd && "http".equalsIgnoreCase(scheme) && !isInternalHost(host)) {
-                violations.add("OSRM_BASE_URL (osrm.base-url) must use https:// for external hosts in production");
+            if (isProd) {
+                String lowerHost = host.toLowerCase(Locale.ROOT);
+                if ("localhost".equals(lowerHost) || "127.0.0.1".equals(lowerHost) || "::1".equals(lowerHost)) {
+                    violations.add("OSRM_BASE_URL (osrm.base-url) must not point to localhost in production");
+                    return;
+                }
+                if ("http".equalsIgnoreCase(scheme) && !isInternalHost(host)) {
+                    violations.add("OSRM_BASE_URL (osrm.base-url) must use https:// for external hosts in production");
+                }
             }
         } catch (IllegalArgumentException ex) {
             violations.add("OSRM_BASE_URL (osrm.base-url) is malformed");
+        }
+    }
+
+    private void validateRoutingSpeedConfig(List<String> violations, boolean isProd) {
+        Double fallbackSpeed = appRoutingProperties != null
+                ? appRoutingProperties.getSpeed().getDefaultFallbackKmh()
+                : null;
+        if (fallbackSpeed == null) {
+            String raw = environment.getProperty("app.routing.speed.default-fallback-kmh");
+            if (raw != null && !raw.isBlank()) {
+                try {
+                    fallbackSpeed = Double.parseDouble(raw.trim());
+                } catch (NumberFormatException ex) {
+                    violations.add("ROUTING_DEFAULT_SPEED_KMH (app.routing.speed.default-fallback-kmh) must be numeric");
+                    return;
+                }
+            }
+        }
+        if (fallbackSpeed == null) {
+            violations.add("ROUTING_DEFAULT_SPEED_KMH (app.routing.speed.default-fallback-kmh) must be configured in production");
+        } else if (fallbackSpeed < 10.0 || fallbackSpeed > 120.0) {
+            violations.add("ROUTING_DEFAULT_SPEED_KMH (app.routing.speed.default-fallback-kmh) must be between 10.0 and 120.0 km/h");
         }
     }
 
@@ -318,6 +428,13 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         if (!isProd) {
             return;
         }
+        Integer serverPort = appInfrastructureProperties != null && appInfrastructureProperties.getServerPort() != null
+                ? appInfrastructureProperties.getServerPort()
+                : parsePositivePort(environment.getProperty("server.port"));
+        if (serverPort == null) {
+            violations.add("SERVER_PORT (server.port) must be explicitly set to a valid port number (1-65535) in production");
+        }
+
         String rawMgmtPort = environment.getProperty("management.server.port");
         if (rawMgmtPort == null || rawMgmtPort.isBlank()) {
             violations.add("MANAGEMENT_PORT (management.server.port) must be set to a dedicated internal "
@@ -329,11 +446,9 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
             violations.add("MANAGEMENT_PORT (management.server.port) must be a valid port number (1-65535)");
             return;
         }
-        Integer serverPort = parsePositivePort(environment.getProperty("server.port"));
-        int effectiveServerPort = serverPort != null ? serverPort : 8080;
-        if (mgmtPort.equals(effectiveServerPort)) {
+        if (serverPort != null && mgmtPort.equals(serverPort)) {
             violations.add("management.server.port (" + mgmtPort + ") must not match public server.port ("
-                    + effectiveServerPort + ") in production");
+                    + serverPort + ") in production");
         }
     }
 

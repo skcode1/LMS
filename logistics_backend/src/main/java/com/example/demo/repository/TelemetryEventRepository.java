@@ -18,4 +18,6 @@ public interface TelemetryEventRepository extends JpaRepository<TelemetryEvent, 
     List<TelemetryEvent> findSince(@Param("since") Instant since);
 
     List<TelemetryEvent> findTop50ByOrderByTimestampDesc();
+
+    List<TelemetryEvent> findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(String entityId);
 }

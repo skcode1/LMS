@@ -3,7 +3,7 @@ spring:
     url: jdbc:h2:mem:logistics_test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
     username: sa
-    password:
+    password: ""
   jpa:
     hibernate:
       ddl-auto: none
@@ -19,6 +19,12 @@ spring:
     redis:
       host: localhost
       port: 6379
+      password: ""
+      ssl:
+        enabled: false
+
+server:
+  port: 8080
 
 logging:
   level:
@@ -59,10 +65,27 @@ management:
       show-details: never
       show-components: never
   tracing:
+    enabled: false
     sampling:
       probability: 0.0
 
 app:
+  infra:
+    server-port: 8080
+    redis:
+      host: localhost
+      port: 6379
+      password: ""
+      ssl-enabled: false
+      fail-fast-on-startup: false
+  routing:
+    osrm:
+      base-url: http://127.0.0.1:1
+    speed:
+      default-fallback-kmh: 55.0
+      min-speed-kmh: 5.0
+      max-speed-kmh: 110.0
+      telemetry-ewma-alpha: 0.35
   rate-limit:
     enabled: true
     authenticated-requests-per-minute: 500
@@ -71,6 +94,17 @@ app:
   security:
     strict-validation: false
     mfa-encryption-key: test-aes-256-mfa-encryption-key-material
+    jwt:
+      secret: test-secret-key-for-testing-only-minimum-32-chars-long
+    mfa:
+      encryption-key: test-aes-256-mfa-encryption-key-material
+    cors:
+      allowed-origins: http://localhost:5173
+    seed:
+      admin-email: admin@virex.com
+      admin-password: Seed!Admin#2026!Pass
+      operator-email: operator@virex.com
+      operator-password: Seed!Oper#2026!Pass
     cookie:
       secure: false
   seed:
@@ -86,3 +120,5 @@ osrm:
   base-url: http://127.0.0.1:1
   connect-timeout-ms: 500
   read-timeout-ms: 1000
+  fallback:
+    average-speed-kmh: 55.0

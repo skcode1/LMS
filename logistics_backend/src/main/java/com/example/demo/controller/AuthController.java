@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -96,7 +96,7 @@ public class AuthController {
                           JwtProperties jwtProperties,
                           AppSecurityProperties appSecurityProperties,
                           AuthCookieService authCookieService,
-                          @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
+                          Environment environment) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtUtil = jwtUtil;
@@ -112,8 +112,15 @@ public class AuthController {
         this.jwtProperties = jwtProperties;
         this.appSecurityProperties = appSecurityProperties;
         this.authCookieService = authCookieService;
+        List<String> configuredOrigins = appSecurityProperties != null
+                ? appSecurityProperties.getEffectiveAllowedOrigins()
+                : List.of();
+        if (configuredOrigins.isEmpty() && environment != null) {
+            String legacyCsv = environment.getProperty("cors.allowed-origins", "");
+            configuredOrigins = List.of(legacyCsv.split("\\s*,\\s*"));
+        }
         this.allowedOriginValidator = new CorsConfiguration();
-        this.allowedOriginValidator.setAllowedOriginPatterns(List.of(allowedOriginsCsv.split("\\s*,\\s*")));
+        this.allowedOriginValidator.setAllowedOriginPatterns(configuredOrigins);
     }
 
     @GetMapping("/me")

@@ -8,11 +8,14 @@ import com.example.demo.entity.Shipment;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.ShipmentRepository;
+import com.example.demo.routing.AppRoutingProperties;
+import com.example.demo.routing.DynamicSpeedResolver;
 import com.example.demo.routing.OsrmClient;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,18 +30,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MonteCarloEtaService {
 
-    private static final double MIN_IMPLIED_SPEED_KMH = 10.0;
-    private static final double MAX_IMPLIED_SPEED_KMH = 130.0;
+    private static final int SECONDS_PER_HOUR = 3600;
 
     private final SimulationProperties simulationProperties;
     private final ShipmentRepository shipmentRepository;
     private final LocationRepository locationRepository;
     private final OsrmClient osrmClient;
+    private final DynamicSpeedResolver dynamicSpeedResolver;
     private final MeterRegistry meterRegistry;
     private final ObservationRegistry observationRegistry;
 
     public MonteCarloEtaService() {
-        this(new SimulationProperties(), null, null, null, (MeterRegistry) null, (ObservationRegistry) null);
+        this(new SimulationProperties(), null, null, null,
+                new DynamicSpeedResolver(new AppRoutingProperties(), null, Clock.systemUTC()),
+                null, null);
     }
 
     public MonteCarloEtaService(SimulationProperties simulationProperties,
@@ -46,7 +51,17 @@ public class MonteCarloEtaService {
                                 LocationRepository locationRepository,
                                 OsrmClient osrmClient) {
         this(simulationProperties, shipmentRepository, locationRepository, osrmClient,
-                (MeterRegistry) null, (ObservationRegistry) null);
+                new DynamicSpeedResolver(new AppRoutingProperties(), null, Clock.systemUTC()),
+                null, null);
+    }
+
+    public MonteCarloEtaService(SimulationProperties simulationProperties,
+                                ShipmentRepository shipmentRepository,
+                                LocationRepository locationRepository,
+                                OsrmClient osrmClient,
+                                DynamicSpeedResolver dynamicSpeedResolver) {
+        this(simulationProperties, shipmentRepository, locationRepository, osrmClient,
+                dynamicSpeedResolver, null, null);
     }
 
     @Autowired
@@ -54,6 +69,7 @@ public class MonteCarloEtaService {
                                 ShipmentRepository shipmentRepository,
                                 LocationRepository locationRepository,
                                 OsrmClient osrmClient,
+                                ObjectProvider<DynamicSpeedResolver> speedResolverProvider,
                                 ObjectProvider<MeterRegistry> meterRegistryProvider,
                                 ObjectProvider<ObservationRegistry> observationRegistryProvider) {
         this(
@@ -61,6 +77,10 @@ public class MonteCarloEtaService {
                 shipmentRepository,
                 locationRepository,
                 osrmClient,
+                speedResolverProvider != null
+                        ? speedResolverProvider.getIfAvailable(() ->
+                                new DynamicSpeedResolver(new AppRoutingProperties(), null, Clock.systemUTC()))
+                        : new DynamicSpeedResolver(new AppRoutingProperties(), null, Clock.systemUTC()),
                 meterRegistryProvider != null ? meterRegistryProvider.getIfAvailable() : null,
                 observationRegistryProvider != null ? observationRegistryProvider.getIfAvailable() : null
         );
@@ -70,12 +90,16 @@ public class MonteCarloEtaService {
                          ShipmentRepository shipmentRepository,
                          LocationRepository locationRepository,
                          OsrmClient osrmClient,
+                         DynamicSpeedResolver dynamicSpeedResolver,
                          MeterRegistry meterRegistry,
                          ObservationRegistry observationRegistry) {
         this.simulationProperties = simulationProperties != null ? simulationProperties : new SimulationProperties();
         this.shipmentRepository = shipmentRepository;
         this.locationRepository = locationRepository;
         this.osrmClient = osrmClient;
+        this.dynamicSpeedResolver = dynamicSpeedResolver != null
+                ? dynamicSpeedResolver
+                : new DynamicSpeedResolver(new AppRoutingProperties(), null, Clock.systemUTC());
         this.meterRegistry = meterRegistry;
         this.observationRegistry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
     }
@@ -102,14 +126,14 @@ public class MonteCarloEtaService {
         }
 
         int simulations = resolveSimulations(request.getSimulations());
-        double cv = request.getVariabilityCoefficient() != null
-                ? request.getVariabilityCoefficient()
-                : simulationProperties.getDefaultVariabilityCoefficient();
         long seed = resolveSeed(request.getSeed());
 
         ResolvedContext ctx = resolveSimulationContext(request);
         double distanceKm = ctx.distanceKm();
         double averageSpeedKmh = ctx.averageSpeedKmh();
+        double cv = request.getVariabilityCoefficient() != null
+                ? request.getVariabilityCoefficient()
+                : ctx.variabilityCoefficient();
 
         double baseTimeHours = distanceKm <= 0.0 ? 0.0 : distanceKm / averageSpeedKmh;
         double stdDev = cv * baseTimeHours;
@@ -137,9 +161,9 @@ public class MonteCarloEtaService {
         result.setP50Hours(round(p50, 4));
         result.setP85Hours(round(p85, 4));
         result.setP95Hours(round(p95, 4));
-        result.setP50Eta(now.plusSeconds((long) (p50 * 3600)));
-        result.setP85Eta(now.plusSeconds((long) (p85 * 3600)));
-        result.setP95Eta(now.plusSeconds((long) (p95 * 3600)));
+        result.setP50Eta(now.plusSeconds((long) (p50 * SECONDS_PER_HOUR)));
+        result.setP85Eta(now.plusSeconds((long) (p85 * SECONDS_PER_HOUR)));
+        result.setP95Eta(now.plusSeconds((long) (p95 * SECONDS_PER_HOUR)));
         result.setSimulations(simulations);
         result.setSeed(seed);
         result.setRoutingSource(ctx.routingSource());
@@ -162,17 +186,35 @@ public class MonteCarloEtaService {
     }
 
     private ResolvedContext resolveSimulationContext(EtaSimulationRequest request) {
+        DynamicSpeedResolver.SpeedContext speedContext = new DynamicSpeedResolver.SpeedContext(
+                request.getRoadClass(),
+                request.getVehicleClass(),
+                request.getCongestionLevel());
+
         if (request.getShipmentId() == null) {
             if (request.getDistanceKm() == null || request.getDistanceKm() <= 0.0) {
                 throw new IllegalArgumentException("Either shipmentId or positive distanceKm must be provided");
             }
-            double speed = request.getAverageSpeedKmh() != null
-                    ? request.getAverageSpeedKmh()
-                    : simulationProperties.getDefaultSpeedKmh();
+            double speed;
+            double variance = simulationProperties.getDefaultVariabilityCoefficient();
+            if (request.getAverageSpeedKmh() != null) {
+                speed = request.getAverageSpeedKmh();
+            } else if (request.getRoadClass() != null
+                    || request.getVehicleClass() != null
+                    || request.getCongestionLevel() != null) {
+                DynamicSpeedResolver.SpeedEstimate est =
+                        dynamicSpeedResolver.resolveSpeed(null, null, speedContext);
+                speed = est.speedKmh();
+                variance = est.variabilityCoefficient();
+            } else {
+                speed = dynamicSpeedResolver.resolveFallbackSpeedKmh();
+            }
             if (speed <= 0.0) {
                 throw new IllegalArgumentException("averageSpeedKmh must be positive");
             }
-            return new ResolvedContext(null, null, request.getDistanceKm(), speed, "REQUEST_OVERRIDE", false, null);
+            return new ResolvedContext(
+                    null, null, request.getDistanceKm(), speed, variance,
+                    "REQUEST_OVERRIDE", false, null);
         }
 
         if (shipmentRepository == null) {
@@ -200,22 +242,20 @@ public class MonteCarloEtaService {
             throw new IllegalArgumentException("Unable to determine route coordinates for shipment: " + shipment.getId());
         }
 
-        double speedKmh;
-        if (request.getAverageSpeedKmh() != null) {
-            speedKmh = request.getAverageSpeedKmh();
-        } else if (route != null && route.distanceKm() > 0.0 && route.durationMinutes() > 0.0) {
-            double implied = route.distanceKm() / (route.durationMinutes() / 60.0);
-            speedKmh = Math.max(MIN_IMPLIED_SPEED_KMH, Math.min(MAX_IMPLIED_SPEED_KMH, implied));
-        } else {
-            speedKmh = simulationProperties.getDefaultSpeedKmh();
-        }
+        DynamicSpeedResolver.SpeedEstimate estimate =
+                dynamicSpeedResolver.resolveSpeed(shipment, route, speedContext);
+        double speedKmh = request.getAverageSpeedKmh() != null
+                ? request.getAverageSpeedKmh()
+                : estimate.speedKmh();
+        double variance = estimate.variabilityCoefficient();
 
         return new ResolvedContext(
                 shipment.getId(),
                 shipment.getShipmentCode(),
                 distanceKm,
                 speedKmh,
-                route != null ? route.routingSource() : "SHIPMENT_DEFAULT",
+                variance,
+                route != null ? route.routingSource() : estimate.speedSource(),
                 route != null && route.fallback(),
                 route != null ? route.warning() : null
         );
@@ -249,12 +289,13 @@ public class MonteCarloEtaService {
     }
 
     private int resolveSimulations(Integer requested) {
-        int value = requested != null ? requested : simulationProperties.getDefaultIterations();
-        int max = Math.max(1, simulationProperties.getMaxIterations());
-        if (value < 1 || value > max) {
-            throw new IllegalArgumentException("simulations must be between 1 and " + max);
+        if (requested == null) {
+            return simulationProperties.getDefaultIterations();
         }
-        return value;
+        if (requested < 1 || requested > simulationProperties.getMaxIterations()) {
+            throw new IllegalArgumentException("simulations must be between 1 and " + simulationProperties.getMaxIterations());
+        }
+        return requested;
     }
 
     private long resolveSeed(Long requestedSeed) {
@@ -274,30 +315,28 @@ public class MonteCarloEtaService {
     }
 
     private double percentile(List<Double> sorted, double p) {
-        int n = sorted.size();
-        if (n == 0) return 0.0;
-        double rank = p * (n - 1);
-        int lower = (int) Math.floor(rank);
-        int upper = (int) Math.ceil(rank);
-        if (lower == upper) return sorted.get(lower);
-        double frac = rank - lower;
-        return sorted.get(lower) * (1 - frac) + sorted.get(upper) * frac;
+        if (sorted.isEmpty()) {
+            return 0.0;
+        }
+        int idx = (int) Math.min(sorted.size() - 1, Math.floor(p * (sorted.size() - 1)));
+        return sorted.get(idx);
     }
 
-    private double round(double value, int places) {
-        double scale = Math.pow(10, places);
-        return Math.round(value * scale) / scale;
+    private double round(double value, int decimals) {
+        double factor = Math.pow(10, decimals);
+        return Math.round(value * factor) / factor;
     }
 
-    private record Coordinates(double sourceLat, double sourceLng, double destLat, double destLng) {}
+    private record Coordinates(double sourceLat, double sourceLng, double destLat, double destLng) {
+    }
 
-    private record ResolvedContext(
-            Long shipmentId,
-            String shipmentCode,
-            double distanceKm,
-            double averageSpeedKmh,
-            String routingSource,
-            boolean fallback,
-            String warning
-    ) {}
+    private record ResolvedContext(Long shipmentId,
+                                   String shipmentCode,
+                                   double distanceKm,
+                                   double averageSpeedKmh,
+                                   double variabilityCoefficient,
+                                   String routingSource,
+                                   boolean fallback,
+                                   String warning) {
+    }
 }

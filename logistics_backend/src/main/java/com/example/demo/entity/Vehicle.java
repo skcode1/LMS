@@ -34,6 +34,9 @@ public class Vehicle extends AuditableEntity {
     @Column(length = 20)
     private String phone;
 
+    @Column(name = "vehicle_class", nullable = false, length = 32)
+    private String vehicleClass = "HEAVY_TRUCK";
+
     public Vehicle() {
     }
 
@@ -81,5 +84,13 @@ public class Vehicle extends AuditableEntity {
 
     public void setPhone(String phone) {
         this.phone = phone;
+    }
+
+    public String getVehicleClass() {
+        return vehicleClass;
+    }
+
+    public void setVehicleClass(String vehicleClass) {
+        this.vehicleClass = vehicleClass != null && !vehicleClass.isBlank() ? vehicleClass : "HEAVY_TRUCK";
     }
 }

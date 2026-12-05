@@ -37,6 +37,9 @@ public class TelemetryController {
         @NotBlank
         private String description;
         private String entityId;
+        private Double speedKmh;
+        private Double latitude;
+        private Double longitude;
 
         public String getType() { return type; }
         public void setType(String type) { this.type = type; }
@@ -44,6 +47,12 @@ public class TelemetryController {
         public void setDescription(String description) { this.description = description; }
         public String getEntityId() { return entityId; }
         public void setEntityId(String entityId) { this.entityId = entityId; }
+        public Double getSpeedKmh() { return speedKmh; }
+        public void setSpeedKmh(Double speedKmh) { this.speedKmh = speedKmh; }
+        public Double getLatitude() { return latitude; }
+        public void setLatitude(Double latitude) { this.latitude = latitude; }
+        public Double getLongitude() { return longitude; }
+        public void setLongitude(Double longitude) { this.longitude = longitude; }
     }
 
     @PostMapping
@@ -57,6 +66,9 @@ public class TelemetryController {
             throw new IllegalArgumentException("Invalid telemetry type: " + request.getType());
         }
         TelemetryEvent event = new TelemetryEvent(type, request.getDescription(), request.getEntityId());
+        event.setSpeedKmh(request.getSpeedKmh());
+        event.setLatitude(request.getLatitude());
+        event.setLongitude(request.getLongitude());
         repository.save(event);
         publisher.publish(type.name(), request.getDescription(), request.getEntityId());
         return ResponseEntity.ok().build();

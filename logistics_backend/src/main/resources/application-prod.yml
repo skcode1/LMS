@@ -18,15 +18,18 @@ spring:
     baseline-on-migrate: true
   data:
     redis:
-      host: ${REDIS_HOST:redis}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:true}
   servlet:
     multipart:
       max-file-size: 2MB
       max-request-size: 2MB
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:}
   tomcat:
     max-http-form-post-size: 1MB
     max-swallow-size: 1MB
@@ -80,11 +83,12 @@ management:
         eta.simulation: true
         osrm.route: true
   tracing:
+    enabled: ${TRACING_ENABLED:false}
     sampling:
       probability: ${TRACING_SAMPLING_PROBABILITY:0.2}
   otlp:
     tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://tempo:4318/v1/traces}
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:}
 
 logging:
   level:
@@ -118,6 +122,46 @@ cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 
 app:
+  infra:
+    server-port: ${SERVER_PORT:}
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:}
+      password: ${REDIS_PASSWORD:}
+      ssl-enabled: ${REDIS_SSL_ENABLED:true}
+      timeout: ${REDIS_TIMEOUT:3s}
+      max-active: ${REDIS_POOL_MAX_ACTIVE:32}
+      max-idle: ${REDIS_POOL_MAX_IDLE:16}
+      min-idle: ${REDIS_POOL_MIN_IDLE:4}
+      fail-fast-on-startup: ${REDIS_FAIL_FAST_ON_STARTUP:true}
+  routing:
+    osrm:
+      base-url: ${OSRM_BASE_URL:}
+      connect-timeout: ${OSRM_CONNECT_TIMEOUT:3s}
+      read-timeout: ${OSRM_READ_TIMEOUT:5s}
+      fallback-enabled: ${OSRM_FALLBACK_ENABLED:true}
+      detour-factor: ${OSRM_FALLBACK_DETOUR_FACTOR:1.3}
+      retry-max-attempts: ${OSRM_RETRY_MAX_ATTEMPTS:2}
+      retry-backoff: ${OSRM_RETRY_BACKOFF:250ms}
+    speed:
+      default-fallback-kmh: ${ROUTING_DEFAULT_SPEED_KMH:}
+      min-speed-kmh: ${ROUTING_MIN_SPEED_KMH:5.0}
+      max-speed-kmh: ${ROUTING_MAX_SPEED_KMH:110.0}
+      telemetry-ewma-alpha: ${ROUTING_TELEMETRY_EWMA_ALPHA:0.35}
+      profile-by-road-class:
+        HIGHWAY: ${ROUTING_SPEED_HIGHWAY_KMH:78.0}
+        ARTERIAL: ${ROUTING_SPEED_ARTERIAL_KMH:56.0}
+        URBAN: ${ROUTING_SPEED_URBAN_KMH:32.0}
+        RURAL: ${ROUTING_SPEED_RURAL_KMH:48.0}
+      vehicle-class-multipliers:
+        HEAVY_TRUCK: ${ROUTING_MULT_HEAVY_TRUCK:0.88}
+        MEDIUM_VAN: ${ROUTING_MULT_MEDIUM_VAN:1.0}
+        EXPRESS_COURIER: ${ROUTING_MULT_EXPRESS_COURIER:1.12}
+      congestion-multipliers:
+        LOW: ${ROUTING_CONGESTION_LOW:1.0}
+        MODERATE: ${ROUTING_CONGESTION_MODERATE:0.82}
+        HIGH: ${ROUTING_CONGESTION_HIGH:0.62}
+        SEVERE: ${ROUTING_CONGESTION_SEVERE:0.42}
   rate-limit:
     enabled: ${API_RATE_LIMIT_ENABLED:true}
     authenticated-requests-per-minute: ${API_RATE_LIMIT_AUTH_RPM:120}
@@ -135,8 +179,22 @@ app:
     customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
     password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}
     mfa-encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+    jwt:
+      secret: ${JWT_SECRET:}
+      access-token-ttl: ${JWT_ACCESS_TTL:15m}
+      refresh-token-ttl: ${JWT_REFRESH_TTL:7d}
+    mfa:
+      encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    seed:
+      admin-email: ${SEED_ADMIN_EMAIL:}
+      admin-password: ${SEED_ADMIN_PASSWORD:}
+      operator-email: ${SEED_OPERATOR_EMAIL:}
+      operator-password: ${SEED_OPERATOR_PASSWORD:}
     cookie:
       secure: ${APP_SECURITY_COOKIE_SECURE:${JWT_COOKIE_SECURE:true}}
+      same-site: ${JWT_COOKIE_SAME_SITE:Strict}
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:${CORS_ALLOWED_ORIGINS:}}
 
@@ -147,10 +205,7 @@ osrm:
   fallback:
     enabled: ${OSRM_FALLBACK_ENABLED:true}
     detour-factor: ${OSRM_FALLBACK_DETOUR_FACTOR:1.3}
-    average-speed-kmh: ${OSRM_FALLBACK_AVERAGE_SPEED_KMH:50.0}
+    average-speed-kmh: ${ROUTING_DEFAULT_SPEED_KMH:${OSRM_FALLBACK_AVERAGE_SPEED_KMH:}}
   retry:
     max-attempts: ${OSRM_RETRY_MAX_ATTEMPTS:2}
     backoff-ms: ${OSRM_RETRY_BACKOFF_MS:250}
-
-logistics:
-  default-average-speed-kmh: ${LOGISTICS_DEFAULT_AVERAGE_SPEED_KMH:60}

@@ -2,6 +2,7 @@ package com.example.demo.config;
 
 import com.example.demo.security.ApiRateLimitFilter;
 import com.example.demo.security.ApiRateLimitService;
+import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.TokenRevocationService;
@@ -13,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,13 +54,15 @@ public class SecurityConfig {
     private final Environment environment;
     private final ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider;
     private final ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider;
+    private final ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
                           ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
                           ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider,
                           ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider,
-                          @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
+                          ObjectProvider<AppSecurityProperties> appSecurityPropertiesProvider,
+                          ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider) {
         if (productionValidatorProvider != null) {
             productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
         }
@@ -69,7 +71,34 @@ public class SecurityConfig {
         this.environment = environment;
         this.tokenRevocationServiceProvider = tokenRevocationServiceProvider;
         this.apiRateLimitServiceProvider = apiRateLimitServiceProvider;
-        this.allowedOrigins = List.of(allowedOriginsCsv.split("\\s*,\\s*"));
+        this.infraPropertiesProvider = infraPropertiesProvider;
+        this.allowedOrigins = resolveConfiguredOrigins(appSecurityPropertiesProvider, environment);
+    }
+
+    private static List<String> resolveConfiguredOrigins(
+            ObjectProvider<AppSecurityProperties> appSecurityPropertiesProvider,
+            Environment environment) {
+        AppSecurityProperties secProps = appSecurityPropertiesProvider != null
+                ? appSecurityPropertiesProvider.getIfAvailable()
+                : null;
+        if (secProps != null && !secProps.getEffectiveAllowedOrigins().isEmpty()) {
+            return secProps.getEffectiveAllowedOrigins();
+        }
+        String legacyCsv = environment != null ? environment.getProperty("cors.allowed-origins", "") : "";
+        if (legacyCsv == null || legacyCsv.isBlank()) {
+            return List.of();
+        }
+        return List.of(legacyCsv.split("\\s*,\\s*"));
+    }
+
+    private String buildCspConnectSrc() {
+        StringBuilder sb = new StringBuilder("'self' ws: wss:");
+        for (String origin : allowedOrigins) {
+            if (origin != null && !origin.isBlank() && !"*".equals(origin.trim())) {
+                sb.append(' ').append(origin.trim());
+            }
+        }
+        return sb.toString();
     }
 
     private JwtAuthenticationFilter buildJwtFilter() {
@@ -131,7 +160,7 @@ public class SecurityConfig {
                         headers.contentSecurityPolicy(csp -> csp
                                 .policyDirectives(
                                         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                        + "img-src 'self' data: blob:; connect-src 'self' ws: wss: http://localhost:8080; "
+                                        + "img-src 'self' data: blob:; connect-src " + buildCspConnectSrc() + "; "
                                         + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"));
                 })
                 .sessionManagement(session -> session
@@ -265,11 +294,14 @@ public class SecurityConfig {
 
         Integer configuredMgmtPort = parsePort(environment.getProperty("management.server.port"));
         if (configuredMgmtPort != null && configuredMgmtPort > 0) {
-            Integer configuredServerPort = parsePort(environment.getProperty("server.port"));
-            int effectiveServerPort = localServerPort != null
-                    ? localServerPort
-                    : (configuredServerPort != null ? configuredServerPort : 8080);
-            if (!configuredMgmtPort.equals(effectiveServerPort)) {
+            AppInfrastructureProperties infraProps = infraPropertiesProvider != null
+                    ? infraPropertiesProvider.getIfAvailable()
+                    : null;
+            Integer configuredServerPort = infraProps != null && infraProps.getServerPort() != null
+                    ? infraProps.getServerPort()
+                    : parsePort(environment.getProperty("server.port"));
+            Integer effectiveServerPort = localServerPort != null ? localServerPort : configuredServerPort;
+            if (effectiveServerPort == null || !configuredMgmtPort.equals(effectiveServerPort)) {
                 return configuredMgmtPort;
             }
         }

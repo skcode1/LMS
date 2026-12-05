@@ -22,8 +22,11 @@ spring:
 
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:true}
 
   flyway:
     enabled: true
@@ -40,7 +43,7 @@ spring:
       max-request-size: 2MB
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:}
   tomcat:
     max-http-form-post-size: 1MB
     max-swallow-size: 1MB
@@ -93,11 +96,12 @@ management:
         eta.simulation: true
         osrm.route: true
   tracing:
+    enabled: ${TRACING_ENABLED:false}
     sampling:
       probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
   otlp:
     tracing:
-      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://tempo:4318/v1/traces}
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:}
 
 logging:
   level:
@@ -116,7 +120,7 @@ jwt:
   mfa-challenge-expiration-ms: ${JWT_MFA_CHALLENGE_EXPIRATION_MS:300000}
   cookie:
     name: ${JWT_COOKIE_NAME:lms_refresh_token}
-    secure: ${JWT_COOKIE_SECURE:false}
+    secure: ${JWT_COOKIE_SECURE:true}
     same-site: ${JWT_COOKIE_SAME_SITE:Strict}
     path: ${JWT_COOKIE_PATH:/api/auth}
 
@@ -133,6 +137,32 @@ cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 
 app:
+  infra:
+    server-port: ${SERVER_PORT:}
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:}
+      password: ${REDIS_PASSWORD:}
+      ssl-enabled: ${REDIS_SSL_ENABLED:true}
+      timeout: ${REDIS_TIMEOUT:3s}
+      max-active: ${REDIS_POOL_MAX_ACTIVE:16}
+      max-idle: ${REDIS_POOL_MAX_IDLE:8}
+      min-idle: ${REDIS_POOL_MIN_IDLE:2}
+      fail-fast-on-startup: ${REDIS_FAIL_FAST_ON_STARTUP:false}
+  routing:
+    osrm:
+      base-url: ${OSRM_BASE_URL:}
+      connect-timeout: ${OSRM_CONNECT_TIMEOUT:3s}
+      read-timeout: ${OSRM_READ_TIMEOUT:5s}
+      fallback-enabled: ${OSRM_FALLBACK_ENABLED:true}
+      detour-factor: ${OSRM_FALLBACK_DETOUR_FACTOR:1.3}
+      retry-max-attempts: ${OSRM_RETRY_MAX_ATTEMPTS:2}
+      retry-backoff: ${OSRM_RETRY_BACKOFF:250ms}
+    speed:
+      default-fallback-kmh: ${ROUTING_DEFAULT_SPEED_KMH:}
+      min-speed-kmh: ${ROUTING_MIN_SPEED_KMH:5.0}
+      max-speed-kmh: ${ROUTING_MAX_SPEED_KMH:110.0}
+      telemetry-ewma-alpha: ${ROUTING_TELEMETRY_EWMA_ALPHA:0.35}
   rate-limit:
     enabled: ${API_RATE_LIMIT_ENABLED:true}
     authenticated-requests-per-minute: ${API_RATE_LIMIT_AUTH_RPM:120}
@@ -164,8 +194,22 @@ app:
     customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
     password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}
     mfa-encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+    jwt:
+      secret: ${JWT_SECRET:}
+      access-token-ttl: ${JWT_ACCESS_TTL:15m}
+      refresh-token-ttl: ${JWT_REFRESH_TTL:7d}
+    mfa:
+      encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    seed:
+      admin-email: ${SEED_ADMIN_EMAIL:}
+      admin-password: ${SEED_ADMIN_PASSWORD:}
+      operator-email: ${SEED_OPERATOR_EMAIL:}
+      operator-password: ${SEED_OPERATOR_PASSWORD:}
     cookie:
-      secure: ${APP_SECURITY_COOKIE_SECURE:${JWT_COOKIE_SECURE:false}}
+      secure: ${APP_SECURITY_COOKIE_SECURE:${JWT_COOKIE_SECURE:true}}
+      same-site: ${JWT_COOKIE_SAME_SITE:Strict}
   simulation:
     default-iterations: ${SIMULATION_DEFAULT_ITERATIONS:3000}
     max-iterations: ${SIMULATION_MAX_ITERATIONS:50000}
@@ -180,13 +224,10 @@ osrm:
   fallback:
     enabled: ${OSRM_FALLBACK_ENABLED:true}
     detour-factor: ${OSRM_FALLBACK_DETOUR_FACTOR:1.3}
-    average-speed-kmh: ${OSRM_FALLBACK_AVERAGE_SPEED_KMH:50.0}
+    average-speed-kmh: ${ROUTING_DEFAULT_SPEED_KMH:${OSRM_FALLBACK_AVERAGE_SPEED_KMH:}}
   retry:
     max-attempts: ${OSRM_RETRY_MAX_ATTEMPTS:2}
     backoff-ms: ${OSRM_RETRY_BACKOFF_MS:250}
-
-logistics:
-  default-average-speed-kmh: ${LOGISTICS_DEFAULT_AVERAGE_SPEED_KMH:60}
 
 resilience4j.circuitbreaker:
   configs:

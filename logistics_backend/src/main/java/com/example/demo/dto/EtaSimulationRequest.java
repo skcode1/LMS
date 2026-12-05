@@ -22,6 +22,9 @@ public class EtaSimulationRequest {
     private Integer simulations;
 
     private Long seed;
+    private String roadClass;
+    private String vehicleClass;
+    private String congestionLevel;
 
     public EtaSimulationRequest() {
     }
@@ -38,4 +41,10 @@ public class EtaSimulationRequest {
     public void setSimulations(Integer simulations) { this.simulations = simulations; }
     public Long getSeed() { return seed; }
     public void setSeed(Long seed) { this.seed = seed; }
+    public String getRoadClass() { return roadClass; }
+    public void setRoadClass(String roadClass) { this.roadClass = roadClass; }
+    public String getVehicleClass() { return vehicleClass; }
+    public void setVehicleClass(String vehicleClass) { this.vehicleClass = vehicleClass; }
+    public String getCongestionLevel() { return congestionLevel; }
+    public void setCongestionLevel(String congestionLevel) { this.congestionLevel = congestionLevel; }
 }

@@ -2,14 +2,15 @@ package com.example.demo.config;
 
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.PasswordPolicyValidator;
 import java.time.Instant;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -43,10 +44,30 @@ public class DataSeeder implements CommandLineRunner {
     public DataSeeder(UserRepository userRepository,
                       PasswordEncoder passwordEncoder,
                       PasswordPolicyValidator passwordPolicyValidator,
-                      @Value("${app.seed.admin-email:}") String adminEmail,
-                      @Value("${app.seed.admin-password:}") String adminPassword,
-                      @Value("${app.seed.operator-email:}") String operatorEmail,
-                      @Value("${app.seed.operator-password:}") String operatorPassword) {
+                      AppSecurityProperties appSecurityProperties,
+                      Environment environment) {
+        this(
+                userRepository,
+                passwordEncoder,
+                passwordPolicyValidator,
+                resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getAdminEmail() : null,
+                        environment, "app.seed.admin-email"),
+                resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getAdminPassword() : null,
+                        environment, "app.seed.admin-password"),
+                resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getOperatorEmail() : null,
+                        environment, "app.seed.operator-email"),
+                resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getOperatorPassword() : null,
+                        environment, "app.seed.operator-password")
+        );
+    }
+
+    private DataSeeder(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       PasswordPolicyValidator passwordPolicyValidator,
+                       String adminEmail,
+                       String adminPassword,
+                       String operatorEmail,
+                       String operatorPassword) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicyValidator = passwordPolicyValidator;
@@ -54,6 +75,13 @@ public class DataSeeder implements CommandLineRunner {
         this.adminPassword = adminPassword;
         this.operatorEmail = operatorEmail;
         this.operatorPassword = operatorPassword;
+    }
+
+    private static String resolveSeedValue(String fromProps, Environment environment, String legacyKey) {
+        if (fromProps != null && !fromProps.isBlank()) {
+            return fromProps;
+        }
+        return environment != null ? environment.getProperty(legacyKey, "") : "";
     }
 
     @Override

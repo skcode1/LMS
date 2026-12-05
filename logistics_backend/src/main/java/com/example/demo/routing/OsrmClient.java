@@ -28,6 +28,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class OsrmClient {
 
     private static final double EARTH_RADIUS_KM = 6371.0;
+    private static final double METERS_PER_KILOMETER = 1000.0;
+    private static final int SECONDS_PER_MINUTE = 60;
     private static final String SOURCE_OSRM = "OSRM";
     private static final String SOURCE_FALLBACK = "HAVERSINE_FALLBACK";
 
@@ -36,6 +38,7 @@ public class OsrmClient {
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
     private final ObservationRegistry observationRegistry;
+    private DynamicSpeedResolver dynamicSpeedResolver;
 
     @Autowired
     public OsrmClient(OsrmProperties properties,
@@ -73,6 +76,11 @@ public class OsrmClient {
         this.objectMapper = objectMapper;
         this.meterRegistry = meterRegistry;
         this.observationRegistry = observationRegistry != null ? observationRegistry : ObservationRegistry.NOOP;
+    }
+
+    @Autowired(required = false)
+    public void setDynamicSpeedResolver(DynamicSpeedResolver dynamicSpeedResolver) {
+        this.dynamicSpeedResolver = dynamicSpeedResolver;
     }
 
     @CircuitBreaker(name = "osrm", fallbackMethod = "getRouteFallback")
@@ -119,8 +127,8 @@ public class OsrmClient {
             coordinates.add(new double[]{coord.get(0).asDouble(), coord.get(1).asDouble()});
         }
 
-        double distanceKm = roundTwoDecimals(route.path("distance").asDouble() / 1000.0);
-        double durationMinutes = roundTwoDecimals(route.path("duration").asDouble() / 60.0);
+        double distanceKm = roundTwoDecimals(route.path("distance").asDouble() / METERS_PER_KILOMETER);
+        double durationMinutes = roundTwoDecimals(route.path("duration").asDouble() / SECONDS_PER_MINUTE);
 
         recordOutcome("osrm");
         return new RouteResponse(coordinates, distanceKm, durationMinutes, false, SOURCE_OSRM, null);
@@ -188,7 +196,7 @@ public class OsrmClient {
     public RouteResponse buildFallbackRoute(List<double[]> waypoints, String reason) {
         double rawHaversineKm = calculateHaversineDistanceKm(waypoints);
         double detourFactor = properties.getFallback().getDetourFactor();
-        double averageSpeedKmh = properties.getFallback().getAverageSpeedKmh();
+        Double configuredSpeed = properties.getFallback().getAverageSpeedKmh();
 
         double estimatedDistanceKm;
         double durationMinutes;
@@ -197,8 +205,16 @@ public class OsrmClient {
             durationMinutes = 0.0;
         } else {
             estimatedDistanceKm = roundTwoDecimals(rawHaversineKm * detourFactor);
-            double effectiveSpeed = averageSpeedKmh > 0.0 ? averageSpeedKmh : 50.0;
-            durationMinutes = Math.max(1, (int) Math.round((estimatedDistanceKm / effectiveSpeed) * 60.0));
+            double effectiveSpeed;
+            if (configuredSpeed != null && configuredSpeed > 0.0) {
+                effectiveSpeed = configuredSpeed;
+            } else if (dynamicSpeedResolver != null) {
+                effectiveSpeed = dynamicSpeedResolver.resolveFallbackSpeedKmh();
+            } else {
+                throw new IllegalStateException(
+                        "Routing fallback speed must be configured via app.routing.speed.default-fallback-kmh");
+            }
+            durationMinutes = Math.max(1, (int) Math.round((estimatedDistanceKm / effectiveSpeed) * SECONDS_PER_MINUTE));
         }
 
         String warning = "OSRM service unavailable; using estimated road distance (%.1fx Haversine)"

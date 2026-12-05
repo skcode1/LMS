@@ -57,7 +57,7 @@ public class OsrmProperties {
 
         private boolean enabled = true;
         private double detourFactor = 1.3;
-        private double averageSpeedKmh = 50.0;
+        private Double averageSpeedKmh;
 
         public boolean isEnabled() {
             return enabled;
@@ -75,11 +75,11 @@ public class OsrmProperties {
             this.detourFactor = detourFactor;
         }
 
-        public double getAverageSpeedKmh() {
+        public Double getAverageSpeedKmh() {
             return averageSpeedKmh;
         }
 
-        public void setAverageSpeedKmh(double averageSpeedKmh) {
+        public void setAverageSpeedKmh(Double averageSpeedKmh) {
             this.averageSpeedKmh = averageSpeedKmh;
         }
     }
