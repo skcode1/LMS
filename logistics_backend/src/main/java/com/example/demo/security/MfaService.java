@@ -264,9 +264,28 @@ public class MfaService {
     }
 
     private static SecretKey deriveAesKey(String material) {
+        String trimmed = material.trim();
+        if (trimmed.startsWith("base64:")) {
+            byte[] decoded = Base64.getDecoder().decode(trimmed.substring("base64:".length()).trim());
+            if (decoded.length == 32) {
+                return new SecretKeySpec(decoded, "AES");
+            }
+        }
+        if (trimmed.matches("[0-9a-fA-F]{64}")) {
+            byte[] hexBytes = java.util.HexFormat.of().parseHex(trimmed);
+            return new SecretKeySpec(hexBytes, "AES");
+        }
+        try {
+            byte[] decoded = Base64.getDecoder().decode(trimmed);
+            if (decoded.length == 32) {
+                return new SecretKeySpec(decoded, "AES");
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Non-Base64 secret material falls through to SHA-256 256-bit key derivation
+        }
         try {
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
-            byte[] keyBytes = sha256.digest(material.getBytes(StandardCharsets.UTF_8));
+            byte[] keyBytes = sha256.digest(trimmed.getBytes(StandardCharsets.UTF_8));
             return new SecretKeySpec(keyBytes, "AES");
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 unavailable", ex);

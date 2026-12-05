@@ -7,9 +7,9 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "osrm")
 public class OsrmProperties {
 
-    private String baseUrl = "https://router.project-osrm.org";
+    private String baseUrl = "";
     private int connectTimeoutMs = 3000;
-    private int readTimeoutMs = 10000;
+    private int readTimeoutMs = 5000;
     private Fallback fallback = new Fallback();
     private Retry retry = new Retry();
 

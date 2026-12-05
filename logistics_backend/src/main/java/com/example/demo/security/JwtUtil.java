@@ -15,8 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import javax.crypto.SecretKey;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import com.example.demo.config.ProductionConfigurationValidator;
 
 /**
  * Multi-key JWT utility supporting zero-downtime key rotation via `kid` headers,
@@ -37,9 +39,10 @@ public class JwtUtil {
     private final long mfaChallengeExpirationMs;
 
     @Autowired
-    public JwtUtil(JwtProperties jwtProperties) {
+    public JwtUtil(JwtProperties jwtProperties,
+                   ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider) {
         this(
-                jwtProperties.getSecret(),
+                runValidatorAndExtractSecret(jwtProperties, productionValidatorProvider),
                 jwtProperties.getActiveKeyId(),
                 jwtProperties.getPreviousKeys(),
                 jwtProperties.getAccessExpirationMs() > 0
@@ -49,6 +52,15 @@ public class JwtUtil {
                         ? jwtProperties.getMfaChallengeExpirationMs()
                         : 300000L
         );
+    }
+
+    private static String runValidatorAndExtractSecret(
+            JwtProperties jwtProperties,
+            ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider) {
+        if (productionValidatorProvider != null) {
+            productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
+        }
+        return jwtProperties.getSecret();
     }
 
     public JwtUtil(String secret, long accessExpirationMs) {

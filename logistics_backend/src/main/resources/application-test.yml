@@ -68,6 +68,21 @@ app:
     authenticated-requests-per-minute: 500
     anonymous-requests-per-minute: 200
     write-requests-per-minute: 200
+  security:
+    strict-validation: false
+    mfa-encryption-key: test-aes-256-mfa-encryption-key-material
+    cookie:
+      secure: false
+  seed:
+    admin-email: admin@virex.com
+    admin-password: Seed!Admin#2026!Pass
+    operator-email: operator@virex.com
+    operator-password: Seed!Oper#2026!Pass
   websocket:
     allowed-origins: http://localhost:5173
     redis-channel: lms:websocket:broadcast:test
+
+osrm:
+  base-url: http://127.0.0.1:1
+  connect-timeout-ms: 500
+  read-timeout-ms: 1000

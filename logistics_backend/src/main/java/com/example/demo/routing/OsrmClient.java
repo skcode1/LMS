@@ -86,7 +86,11 @@ public class OsrmClient {
 
     private RouteResponse fetchLiveOsrmRoute(double sourceLng, double sourceLat,
                                              double destLng, double destLat) {
-        String url = UriComponentsBuilder.fromUriString(properties.getBaseUrl())
+        String configuredBaseUrl = properties.getBaseUrl();
+        if (configuredBaseUrl == null || configuredBaseUrl.isBlank()) {
+            throw new RoutingException("OSRM base URL is not configured");
+        }
+        String url = UriComponentsBuilder.fromUriString(configuredBaseUrl.trim())
                 .path("/route/v1/driving/{srcLng},{srcLat};{destLng},{destLat}")
                 .queryParam("overview", "full")
                 .queryParam("geometries", "geojson")

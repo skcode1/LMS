@@ -7,11 +7,29 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "app.security")
 public class AppSecurityProperties {
 
+    private boolean strictValidation = false;
+    private boolean allowEmbeddedDb = false;
     private int passwordMaxAgeDays = 90;
     private int customerPasswordMaxAgeDays = 90;
     private String passwordBlocklistResource = "classpath:password-blocklist.txt";
     private String mfaEncryptionKey = "";
     private Cookie cookie = new Cookie();
+
+    public boolean isStrictValidation() {
+        return strictValidation;
+    }
+
+    public void setStrictValidation(boolean strictValidation) {
+        this.strictValidation = strictValidation;
+    }
+
+    public boolean isAllowEmbeddedDb() {
+        return allowEmbeddedDb;
+    }
+
+    public void setAllowEmbeddedDb(boolean allowEmbeddedDb) {
+        this.allowEmbeddedDb = allowEmbeddedDb;
+    }
 
     public Cookie getCookie() {
         return cookie;

@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/logistics}
+    url: ${DB_URL:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
@@ -122,17 +122,21 @@ app:
     operator-email: ${SEED_OPERATOR_EMAIL:}
     operator-password: ${SEED_OPERATOR_PASSWORD:}
   security:
+    strict-validation: true
+    allow-embedded-db: ${APP_SECURITY_ALLOW_EMBEDDED_DB:false}
     password-max-age-days: ${APP_SECURITY_PASSWORD_MAX_AGE_DAYS:90}
     customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
     password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}
-    mfa-encryption-key: ${APP_MFA_ENCRYPTION_KEY:}
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+    cookie:
+      secure: ${APP_SECURITY_COOKIE_SECURE:${JWT_COOKIE_SECURE:true}}
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:${CORS_ALLOWED_ORIGINS:}}
 
 osrm:
-  base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+  base-url: ${OSRM_BASE_URL:}
   connect-timeout-ms: ${OSRM_CONNECT_TIMEOUT_MS:3000}
-  read-timeout-ms: ${OSRM_READ_TIMEOUT_MS:10000}
+  read-timeout-ms: ${OSRM_READ_TIMEOUT_MS:5000}
   fallback:
     enabled: ${OSRM_FALLBACK_ENABLED:true}
     detour-factor: ${OSRM_FALLBACK_DETOUR_FACTOR:1.3}

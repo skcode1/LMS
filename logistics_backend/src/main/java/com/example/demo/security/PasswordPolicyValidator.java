@@ -73,6 +73,77 @@ public class PasswordPolicyValidator {
         }
     }
 
+    public String describeViolation(String rawPassword, String email) {
+        return checkPolicy(rawPassword, email);
+    }
+
+    public static Set<String> loadBlocklist(String location, ResourceLoader resourceLoader) {
+        Set<String> blocklist = new HashSet<>(DEFAULT_COMMON_PASSWORDS);
+        if (location == null || location.isBlank() || resourceLoader == null) {
+            return Set.copyOf(blocklist);
+        }
+        Resource resource = resourceLoader.getResource(location);
+        if (!resource.exists()) {
+            return Set.copyOf(blocklist);
+        }
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String trimmed = line.trim().toLowerCase(Locale.ROOT);
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                    blocklist.add(trimmed);
+                }
+            }
+        } catch (IOException ex) {
+            log.warn("Unable to read password blocklist resource {}: {}", location, ex.getMessage());
+        }
+        return Set.copyOf(blocklist);
+    }
+
+    public static String checkPasswordRules(String password, String email, Set<String> blocklist) {
+        if (password == null || password.length() < MIN_LENGTH || password.length() > MAX_LENGTH) {
+            return "Password must be between " + MIN_LENGTH + " and " + MAX_LENGTH + " characters long";
+        }
+
+        boolean hasUpper = false;
+        boolean hasLower = false;
+        boolean hasDigit = false;
+        boolean hasSpecial = false;
+
+        for (int i = 0; i < password.length(); i++) {
+            char c = password.charAt(i);
+            if (Character.isUpperCase(c)) {
+                hasUpper = true;
+            } else if (Character.isLowerCase(c)) {
+                hasLower = true;
+            } else if (Character.isDigit(c)) {
+                hasDigit = true;
+            } else if (SPECIAL_CHARS.indexOf(c) >= 0) {
+                hasSpecial = true;
+            }
+        }
+
+        if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
+            return "Password must include uppercase, lowercase, digit, and special character";
+        }
+
+        String normalizedPassword = password.toLowerCase(Locale.ROOT);
+        if (blocklist != null && blocklist.contains(normalizedPassword)) {
+            return "Password is too common and cannot be used";
+        }
+
+        if (email != null && !email.isBlank()) {
+            for (String token : extractDisallowedEmailTokens(email)) {
+                if (normalizedPassword.contains(token)) {
+                    return "Password must not contain substrings from your email address";
+                }
+            }
+        }
+
+        return null;
+    }
+
     public void validateForUser(User user, String rawPassword, String ipAddress, String userAgent) {
         validate(rawPassword, user.getEmail(), ipAddress, userAgent);
 
@@ -122,49 +193,10 @@ public class PasswordPolicyValidator {
     }
 
     private String checkPolicy(String password, String email) {
-        if (password == null || password.length() < MIN_LENGTH || password.length() > MAX_LENGTH) {
-            return "Password must be between " + MIN_LENGTH + " and " + MAX_LENGTH + " characters long";
-        }
-
-        boolean hasUpper = false;
-        boolean hasLower = false;
-        boolean hasDigit = false;
-        boolean hasSpecial = false;
-
-        for (int i = 0; i < password.length(); i++) {
-            char c = password.charAt(i);
-            if (Character.isUpperCase(c)) {
-                hasUpper = true;
-            } else if (Character.isLowerCase(c)) {
-                hasLower = true;
-            } else if (Character.isDigit(c)) {
-                hasDigit = true;
-            } else if (SPECIAL_CHARS.indexOf(c) >= 0) {
-                hasSpecial = true;
-            }
-        }
-
-        if (!hasUpper || !hasLower || !hasDigit || !hasSpecial) {
-            return "Password must include uppercase, lowercase, digit, and special character";
-        }
-
-        String normalizedPassword = password.toLowerCase(Locale.ROOT);
-        if (blockedPasswords.contains(normalizedPassword)) {
-            return "Password is too common and cannot be used";
-        }
-
-        if (email != null && !email.isBlank()) {
-            for (String token : extractDisallowedEmailTokens(email)) {
-                if (normalizedPassword.contains(token)) {
-                    return "Password must not contain substrings from your email address";
-                }
-            }
-        }
-
-        return null;
+        return checkPasswordRules(password, email, blockedPasswords);
     }
 
-    private Set<String> extractDisallowedEmailTokens(String email) {
+    private static Set<String> extractDisallowedEmailTokens(String email) {
         Set<String> tokens = new LinkedHashSet<>();
         String trimmedEmail = email.trim().toLowerCase(Locale.ROOT);
         int atIdx = trimmedEmail.indexOf('@');
@@ -190,7 +222,7 @@ public class PasswordPolicyValidator {
         return tokens;
     }
 
-    private void addCandidateTokens(Set<String> tokens, String source, String splitRegex) {
+    private static void addCandidateTokens(Set<String> tokens, String source, String splitRegex) {
         if (source == null || source.isBlank()) {
             return;
         }
@@ -205,31 +237,8 @@ public class PasswordPolicyValidator {
     }
 
     private Set<String> loadBlockedPasswords(AppSecurityProperties properties, ResourceLoader resourceLoader) {
-        Set<String> blocklist = new HashSet<>(DEFAULT_COMMON_PASSWORDS);
-        if (properties == null || resourceLoader == null) {
-            return Set.copyOf(blocklist);
-        }
-        String location = properties.getPasswordBlocklistResource();
-        if (location == null || location.isBlank()) {
-            return Set.copyOf(blocklist);
-        }
-        Resource resource = resourceLoader.getResource(location);
-        if (!resource.exists()) {
-            return Set.copyOf(blocklist);
-        }
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim().toLowerCase(Locale.ROOT);
-                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
-                    blocklist.add(trimmed);
-                }
-            }
-        } catch (IOException ex) {
-            log.warn("Unable to read password blocklist resource {}: {}", location, ex.getMessage());
-        }
-        return Set.copyOf(blocklist);
+        String location = properties != null ? properties.getPasswordBlocklistResource() : null;
+        return loadBlocklist(location, resourceLoader);
     }
 
     public static class PasswordPolicyException extends RuntimeException {

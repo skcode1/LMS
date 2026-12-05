@@ -56,7 +56,11 @@ public class SecurityConfig {
                           Environment environment,
                           ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider,
                           ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider,
+                          ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider,
                           @Value("${cors.allowed-origins:}") String allowedOriginsCsv) {
+        if (productionValidatorProvider != null) {
+            productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
+        }
         this.jwtUtil = jwtUtil;
         this.userDetailsService = userDetailsService;
         this.environment = environment;
