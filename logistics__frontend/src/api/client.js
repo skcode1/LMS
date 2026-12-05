@@ -105,7 +105,8 @@ function needsIdempotencyKey(path, method) {
     cleanPath === '/api/orders' ||
     cleanPath.startsWith('/api/orders/') ||
     cleanPath === '/api/shipments' ||
-    cleanPath.startsWith('/api/shipments/')
+    cleanPath.startsWith('/api/shipments/') ||
+    cleanPath.startsWith('/api/admin/master-data/')
   );
 }
 
@@ -405,9 +406,11 @@ export const api = {
   },
   post: (path, body, optionsOrHeaders) => {
     const { headers, params } = splitOptions(optionsOrHeaders);
+    const serializedBody =
+      body instanceof FormData ? body : body != null ? JSON.stringify(body) : undefined;
     return request(path, {
       method: 'POST',
-      body: body != null ? JSON.stringify(body) : undefined,
+      body: serializedBody,
       headers: withIdempotencyHeader(path, 'POST', headers),
       params,
     });

@@ -219,6 +219,24 @@ class ProductionConfigurationValidatorTest {
                 });
     }
 
+    @Test
+    void prodProfileRejectsDemoSeedEnabledOrDevSeedFlywayLocation() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "app.seed.load-demo-data=true",
+                        "spring.flyway.locations=classpath:db/migration,classpath:db/dev-seed")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("app.seed.load-demo-data")
+                            .hasMessageContaining("dev-seed");
+                });
+    }
+
     private String[] validProdPropertiesWithoutJwt() {
         return new String[]{
                 "server.port=8080",

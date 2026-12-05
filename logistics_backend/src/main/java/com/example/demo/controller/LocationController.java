@@ -47,11 +47,15 @@ public class LocationController {
 
     private LocationDto toDto(Location loc) {
         LocationDto dto = new LocationDto();
+        dto.setCode(loc.getCode());
+        dto.setName(loc.getName());
+        dto.setHubType(loc.getHubType() != null ? loc.getHubType().name() : null);
         dto.setCity(loc.getCity());
         dto.setState(loc.getState());
         dto.setLatitude(loc.getLatitude());
         dto.setLongitude(loc.getLongitude());
         dto.setCountry(loc.getCountry());
+        dto.setVersion(loc.getVersion());
         return dto;
     }
 }

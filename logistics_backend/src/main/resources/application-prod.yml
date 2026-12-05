@@ -16,6 +16,7 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+    clean-disabled: true
   data:
     redis:
       host: ${REDIS_HOST:}
@@ -168,6 +169,7 @@ app:
     anonymous-requests-per-minute: ${API_RATE_LIMIT_ANON_RPM:30}
     write-requests-per-minute: ${API_RATE_LIMIT_WRITE_RPM:40}
   seed:
+    load-demo-data: ${APP_SEED_LOAD_DEMO_DATA:false}
     admin-email: ${SEED_ADMIN_EMAIL:}
     admin-password: ${SEED_ADMIN_PASSWORD:}
     operator-email: ${SEED_OPERATOR_EMAIL:}
@@ -188,6 +190,7 @@ app:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     seed:
+      load-demo-data: ${APP_SEED_LOAD_DEMO_DATA:false}
       admin-email: ${SEED_ADMIN_EMAIL:}
       admin-password: ${SEED_ADMIN_PASSWORD:}
       operator-email: ${SEED_OPERATOR_EMAIL:}

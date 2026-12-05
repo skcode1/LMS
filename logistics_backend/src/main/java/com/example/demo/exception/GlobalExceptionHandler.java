@@ -252,6 +252,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(apiError);
     }
 
+    @ExceptionHandler(MasterDataValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleMasterDataValidation(
+            MasterDataValidationException ex, WebRequest request) {
+        Map<String, String> validationErrors = new LinkedHashMap<>();
+        for (MasterDataValidationException.RowError err : ex.getRowErrors()) {
+            validationErrors.put("row_" + err.row() + "." + err.field(), err.message());
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("timestamp", Instant.now());
+        body.put("status", HttpStatus.UNPROCESSABLE_ENTITY.value());
+        body.put("error", ex.getMessage());
+        body.put("code", "MASTER_DATA_VALIDATION_FAILED");
+        body.put("validationErrors", validationErrors);
+        body.put("rowErrors", ex.getRowErrors());
+        body.put("path", request.getDescription(false));
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleNoResourceFound(NoResourceFoundException ex,
                                                           WebRequest request) {

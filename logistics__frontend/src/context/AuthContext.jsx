@@ -86,3 +86,9 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOptionalAuth() {
+  const ctx = useContext(AuthContext);
+  return ctx || { user: null };
+}

@@ -191,6 +191,9 @@ public class SecurityConfig {
                                 .access(singlePortInternalAuthorizationManager())
                         .requestMatchers("/actuator/**")
                                 .access(singlePortAdminAuthorizationManager())
+                        .requestMatchers("/api/admin/master-data/vehicles/import",
+                                         "/api/admin/master-data/inventory/import")
+                                .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated()

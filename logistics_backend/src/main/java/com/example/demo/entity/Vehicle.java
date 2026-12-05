@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "vehicles")
@@ -24,6 +25,9 @@ public class Vehicle extends AuditableEntity {
     @Column(nullable = false, unique = true, length = 50)
     private String vehicleCode;
 
+    @Column(name = "registration_number", unique = true, length = 64)
+    private String registrationNumber;
+
     @Column(nullable = false, length = 100)
     private String driverName;
 
@@ -36,6 +40,12 @@ public class Vehicle extends AuditableEntity {
 
     @Column(name = "vehicle_class", nullable = false, length = 32)
     private String vehicleClass = "HEAVY_TRUCK";
+
+    @Column(name = "capacity_kg", precision = 10, scale = 2)
+    private BigDecimal capacityKg;
+
+    @Column(name = "home_hub_code", length = 64)
+    private String homeHubCode;
 
     public Vehicle() {
     }
@@ -92,5 +102,29 @@ public class Vehicle extends AuditableEntity {
 
     public void setVehicleClass(String vehicleClass) {
         this.vehicleClass = vehicleClass != null && !vehicleClass.isBlank() ? vehicleClass : "HEAVY_TRUCK";
+    }
+
+    public String getRegistrationNumber() {
+        return registrationNumber;
+    }
+
+    public void setRegistrationNumber(String registrationNumber) {
+        this.registrationNumber = registrationNumber;
+    }
+
+    public BigDecimal getCapacityKg() {
+        return capacityKg;
+    }
+
+    public void setCapacityKg(BigDecimal capacityKg) {
+        this.capacityKg = capacityKg;
+    }
+
+    public String getHomeHubCode() {
+        return homeHubCode;
+    }
+
+    public void setHomeHubCode(String homeHubCode) {
+        this.homeHubCode = homeHubCode;
     }
 }

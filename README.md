@@ -18,6 +18,8 @@ Full-stack logistics operations platform for real-time telemetry monitoring, war
 
 ## Local Development
 
+> **Flyway Migration Note:** `V1__initial_schema.sql` contains pure schema DDL only (demo rows live exclusively in `db/dev-seed/` under the `dev` profile when `APP_SEED_LOAD_DEMO_DATA=true`). If upgrading an older local `dev` database whose `V1` checksum included earlier seed inserts, run `./mvnw flyway:clean` (or recreate the local H2/dev schema) once before booting `dev`. Fresh `prod` databases migrate cleanly with zero demo rows.
+
 1. Start Redis:
    ```bash
    docker run -d --name lms_redis -p 6379:6379 redis:7-alpine

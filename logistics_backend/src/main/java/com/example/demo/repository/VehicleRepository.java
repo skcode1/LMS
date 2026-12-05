@@ -14,6 +14,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     Optional<Vehicle> findByVehicleCode(String vehicleCode);
 
+    Optional<Vehicle> findByVehicleCodeIgnoreCase(String vehicleCode);
+
+    Optional<Vehicle> findByRegistrationNumberIgnoreCase(String registrationNumber);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM Vehicle v WHERE v.vehicleCode = :vehicleCode")
     Optional<Vehicle> findByVehicleCodeForUpdate(@Param("vehicleCode") String vehicleCode);

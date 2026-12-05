@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Package, PlusCircle, Search, Edit3, Trash2, X,
-  HardDrive, MapPin, CheckCircle2, Clock
+  HardDrive, MapPin, CheckCircle2, Clock, Upload
 } from "lucide-react";
 import { api } from '../api/client';
+import { useOptionalAuth } from '../context/AuthContext';
 import ConflictBanner from './ConflictBanner';
+import MasterDataImportModal from './MasterDataImportModal';
 
 function InventoryStat({ title, value, color, icon, onClick }) {
   const accent = {
@@ -42,6 +44,8 @@ function StockBadge({ qty }) {
 }
 
 export default function Inventory() {
+  const { user } = useOptionalAuth();
+  const canImportMasterData = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const [itemsList, setItemsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
@@ -49,6 +53,7 @@ export default function Inventory() {
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [mutationAlert, setMutationAlert] = useState(null);
   const [newItem, setNewItem] = useState({
     name: '', brand: '', variant: '', category: 'ELECTRONICS',
@@ -232,6 +237,33 @@ export default function Inventory() {
         <InventoryStat title="Low Stock" value={itemsList.filter(i => (i.stock||0) <= 50 && (i.stock||0) > 0).length} color="amber" icon={<Clock size={16} className="text-amber-600"/>}/>
         <InventoryStat title="Out of Stock" value={itemsList.filter(i => (i.stock||0) === 0).length} color="red" icon={<X size={16} className="text-rose-600"/>}/>
       </div>
+
+      {itemsList.length === 0 && !searchQuery && activeTab === 'all' && canImportMasterData && (
+        <div className="bg-slate-900 text-white rounded-xl border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div>
+            <p className="text-sm font-semibold">No Inventory SKUs Onboarded</p>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Production starts with an empty catalog. Import locations and initial SKUs via CSV or JSON.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-4 h-9 rounded-lg transition-colors shrink-0"
+          >
+            <Upload size={14} />
+            <span>Import Master Data CSV/JSON</span>
+          </button>
+        </div>
+      )}
+
+      <MasterDataImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImported={loadInventory}
+        defaultDomain="inventory"
+        userRole={user?.role}
+      />
 
       <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between sm:items-center gap-4">

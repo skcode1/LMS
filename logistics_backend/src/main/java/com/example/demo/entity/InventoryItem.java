@@ -60,8 +60,17 @@ public class InventoryItem extends AuditableEntity {
     @Column(nullable = false, length = 200)
     private String warehouse;
 
+    @Column(name = "warehouse_code", nullable = false, length = 64)
+    private String warehouseCode = "GLOBAL";
+
     @Column(nullable = false, length = 100)
     private String location;
+
+    @Column(nullable = false, length = 3)
+    private String currency = "INR";
+
+    @Column(name = "reorder_threshold", nullable = false)
+    private Integer reorderThreshold = 20;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -89,7 +98,10 @@ public class InventoryItem extends AuditableEntity {
         if (available == null || available <= 0) {
             return StockStatus.OUT_OF_STOCK;
         }
-        if (available <= 200) {
+        int threshold = this.reorderThreshold != null && this.reorderThreshold >= 0
+                ? this.reorderThreshold
+                : 20;
+        if (available <= threshold) {
             return StockStatus.LOW_STOCK;
         }
         return StockStatus.IN_STOCK;
@@ -271,5 +283,30 @@ public class InventoryItem extends AuditableEntity {
 
     public StockStatus getStockStatus() {
         return stockStatus;
+    }
+
+    public String getWarehouseCode() {
+        return warehouseCode;
+    }
+
+    public void setWarehouseCode(String warehouseCode) {
+        this.warehouseCode = warehouseCode != null && !warehouseCode.isBlank() ? warehouseCode.trim() : "GLOBAL";
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency != null && !currency.isBlank() ? currency.trim().toUpperCase() : "INR";
+    }
+
+    public Integer getReorderThreshold() {
+        return reorderThreshold;
+    }
+
+    public void setReorderThreshold(Integer reorderThreshold) {
+        this.reorderThreshold = reorderThreshold != null && reorderThreshold >= 0 ? reorderThreshold : 20;
+        this.stockStatus = computeStockStatus(this.availableQuantity);
     }
 }

@@ -4,10 +4,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Package, PlusCircle, Truck, Search, Clock, Edit3, User,
-  Trash2, X, CheckCircle2, Navigation, Map as MapIcon, Play, AlertTriangle
+  Trash2, X, CheckCircle2, Navigation, Map as MapIcon, Play, AlertTriangle, Upload
 } from "lucide-react";
 import { api } from '../api/client';
+import { useOptionalAuth } from '../context/AuthContext';
 import ConflictBanner from './ConflictBanner';
+import MasterDataImportModal from './MasterDataImportModal';
 
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -176,7 +178,12 @@ function RoutingEngine({ source, dest, onRouteUpdate, onRouteLoading, onRouteLoa
 }
 
 export default function Shipments() {
+  const { user } = useOptionalAuth();
+  const canImportMasterData = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const [shipments, setShipments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -198,10 +205,6 @@ export default function Shipments() {
     shipmentCode: '', origin: '', destination: '', driverId: '', status: 'PENDING', progress: 0
   });
 
-  useEffect(() => {
-    loadLocations();
-  }, []);
-
   const loadLocations = useCallback(async () => {
     try {
       setLocationsLoading(true);
@@ -215,6 +218,22 @@ export default function Shipments() {
       setLocationsLoading(false);
     }
   }, []);
+
+  const loadVehicles = useCallback(async () => {
+    try {
+      const data = await api.get('/api/vehicles');
+      setVehicles(Array.isArray(data) ? data : []);
+    } catch {
+      setVehicles([]);
+    } finally {
+      setVehiclesLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLocations();
+    loadVehicles();
+  }, [loadLocations, loadVehicles]);
 
   const loadShipments = useCallback(async (autoSelectNewest = false) => {
     try {
@@ -519,6 +538,35 @@ export default function Shipments() {
           </button>
         </div>
       </div>
+
+      {vehiclesLoaded && vehicles.length === 0 && canImportMasterData && (
+        <div className="bg-slate-900 text-white rounded-xl border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div>
+            <p className="text-sm font-semibold">No Fleet Vehicles Registered</p>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Onboard hubs and fleet vehicles via CSV or JSON before creating dispatches.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-4 h-9 rounded-lg transition-colors shrink-0"
+          >
+            <Upload size={14} />
+            <span>Import Master Data CSV/JSON</span>
+          </button>
+        </div>
+      )}
+
+      <MasterDataImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImported={async () => {
+          await Promise.all([loadLocations(), loadVehicles(), loadShipments()]);
+        }}
+        defaultDomain="vehicles"
+        userRole={user?.role}
+      />
 
       {showForm && (
         <form onSubmit={handleCreate} className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-xs grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

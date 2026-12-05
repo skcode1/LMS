@@ -192,10 +192,19 @@ public class AppSecurityProperties {
     }
 
     public static class Seed {
+        private boolean loadDemoData = false;
         private String adminEmail = "";
         private String adminPassword = "";
         private String operatorEmail = "";
         private String operatorPassword = "";
+
+        public boolean isLoadDemoData() {
+            return loadDemoData;
+        }
+
+        public void setLoadDemoData(boolean loadDemoData) {
+            this.loadDemoData = loadDemoData;
+        }
 
         public String getAdminEmail() {
             return adminEmail;

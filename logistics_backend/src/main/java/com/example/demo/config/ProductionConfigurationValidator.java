@@ -125,6 +125,7 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateCorsOrigins(violations, isProd);
         validateOsrmEndpoint(violations, isProd);
         validateRoutingSpeedConfig(violations, isProd);
+        validateNoDemoSeedInProduction(violations, isProd);
         validateCookieSecurity(violations);
         validateSwaggerDisabled(violations);
         validateManagementPortIsolation(violations, isProd);
@@ -449,6 +450,32 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         if (serverPort != null && mgmtPort.equals(serverPort)) {
             violations.add("management.server.port (" + mgmtPort + ") must not match public server.port ("
                     + serverPort + ") in production");
+        }
+    }
+
+    private void validateNoDemoSeedInProduction(List<String> violations, boolean isProd) {
+        if (!isProd) {
+            return;
+        }
+        boolean propFlag = Boolean.TRUE.equals(environment.getProperty("app.seed.load-demo-data", Boolean.class));
+        boolean secSeedFlag = appSecurityProperties != null && appSecurityProperties.getSeed().isLoadDemoData();
+        if (propFlag || secSeedFlag) {
+            violations.add("app.seed.load-demo-data must be false in production (demo fixtures are forbidden)");
+        }
+        String locationsCsv = environment.getProperty("spring.flyway.locations", "");
+        if (locationsCsv.toLowerCase(Locale.ROOT).contains("dev-seed")) {
+            violations.add("spring.flyway.locations must not include dev-seed in production");
+            return;
+        }
+        for (int i = 0; i < 16; i++) {
+            String item = environment.getProperty("spring.flyway.locations[" + i + "]");
+            if (item == null) {
+                break;
+            }
+            if (item.toLowerCase(Locale.ROOT).contains("dev-seed")) {
+                violations.add("spring.flyway.locations must not include dev-seed in production");
+                break;
+            }
         }
     }
 

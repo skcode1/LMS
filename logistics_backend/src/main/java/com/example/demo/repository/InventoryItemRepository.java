@@ -19,6 +19,8 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
 
     boolean existsBySku(String sku);
 
+    Optional<InventoryItem> findBySkuIgnoreCaseAndWarehouseCodeIgnoreCase(String sku, String warehouseCode);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM InventoryItem i WHERE i.id = :id")
     Optional<InventoryItem> findByIdForUpdate(@Param("id") Long id);

@@ -1,9 +1,11 @@
 package com.example.demo.controller;
 
+import com.example.demo.repository.InventoryItemRepository;
+import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ShipmentRepository;
-import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.TelemetryEventRepository;
+import com.example.demo.repository.VehicleRepository;
 import com.example.demo.entity.TelemetryEvent;
 import com.example.demo.entity.TelemetryEvent.Type;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,22 +31,47 @@ public class DashboardController {
     private final OrderRepository orderRepository;
     private final InventoryItemRepository inventoryRepository;
     private final TelemetryEventRepository telemetryRepository;
+    private final LocationRepository locationRepository;
+    private final VehicleRepository vehicleRepository;
 
     public DashboardController(ShipmentRepository shipmentRepository,
                                OrderRepository orderRepository,
                                InventoryItemRepository inventoryRepository,
                                TelemetryEventRepository telemetryRepository) {
+        this(shipmentRepository, orderRepository, inventoryRepository, telemetryRepository, null, null);
+    }
+
+    @Autowired
+    public DashboardController(ShipmentRepository shipmentRepository,
+                               OrderRepository orderRepository,
+                               InventoryItemRepository inventoryRepository,
+                               TelemetryEventRepository telemetryRepository,
+                               LocationRepository locationRepository,
+                               VehicleRepository vehicleRepository) {
         this.shipmentRepository = shipmentRepository;
         this.orderRepository = orderRepository;
         this.inventoryRepository = inventoryRepository;
         this.telemetryRepository = telemetryRepository;
+        this.locationRepository = locationRepository;
+        this.vehicleRepository = vehicleRepository;
     }
 
     @GetMapping("/kpis")
     @Operation(summary = "Get live KPI metrics")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Map<String, Object>> getKpis() {
-        Map<String, Object> kpis = new HashMap<>();
+        return ResponseEntity.ok(buildSummaryMetrics());
+    }
+
+    @GetMapping("/summary")
+    @Operation(summary = "Get empty-safe dashboard summary metrics")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> getSummary() {
+        return ResponseEntity.ok(buildSummaryMetrics());
+    }
+
+    private Map<String, Object> buildSummaryMetrics() {
+        Map<String, Object> summary = new HashMap<>();
         long activeShipments = shipmentRepository.countByStatusIn(List.of(
                 com.example.demo.entity.Shipment.Status.PENDING,
                 com.example.demo.entity.Shipment.Status.IN_TRANSIT));
@@ -53,16 +81,21 @@ public class DashboardController {
         long totalInventory = inventoryRepository.count();
         long lowStock = inventoryRepository.countByStockStatus(com.example.demo.entity.InventoryItem.StockStatus.LOW_STOCK);
         long outOfStock = inventoryRepository.countByStockStatus(com.example.demo.entity.InventoryItem.StockStatus.OUT_OF_STOCK);
+        long totalLocations = locationRepository != null ? locationRepository.count() : 0L;
+        long totalVehicles = vehicleRepository != null ? vehicleRepository.count() : 0L;
 
-        kpis.put("activeShipments", activeShipments);
-        kpis.put("deliveredShipments", deliveredShipments);
-        kpis.put("totalOrders", totalOrders);
-        kpis.put("deliveredOrders", deliveredOrders);
-        kpis.put("totalInventorySkus", totalInventory);
-        kpis.put("lowStockSkus", lowStock);
-        kpis.put("outOfStockSkus", outOfStock);
-        kpis.put("slaRiskShipments", activeShipments > 50 ? activeShipments - 50 : 0);
-        return ResponseEntity.ok(kpis);
+        summary.put("activeShipments", activeShipments);
+        summary.put("deliveredShipments", deliveredShipments);
+        summary.put("totalOrders", totalOrders);
+        summary.put("deliveredOrders", deliveredOrders);
+        summary.put("totalInventorySkus", totalInventory);
+        summary.put("lowStockSkus", lowStock);
+        summary.put("outOfStockSkus", outOfStock);
+        summary.put("totalLocations", totalLocations);
+        summary.put("totalVehicles", totalVehicles);
+        summary.put("masterDataInitialized", totalLocations > 0 || totalVehicles > 0 || totalInventory > 0);
+        summary.put("slaRiskShipments", activeShipments > 50 ? activeShipments - 50 : 0);
+        return summary;
     }
 
     @GetMapping("/events")

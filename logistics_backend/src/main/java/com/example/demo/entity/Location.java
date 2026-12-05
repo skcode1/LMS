@@ -2,6 +2,8 @@ package com.example.demo.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -9,11 +11,25 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "locations")
-public class Location {
+public class Location extends AuditableEntity {
+
+    public enum HubType {
+        WAREHOUSE, DISTRIBUTION_CENTER, PORT, TRANSIT_HUB
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "code", unique = true, length = 64)
+    private String code;
+
+    @Column(name = "name", length = 150)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "hub_type", nullable = false, length = 32)
+    private HubType hubType = HubType.WAREHOUSE;
 
     @Column(nullable = false, unique = true, length = 100)
     private String city;
@@ -38,7 +54,15 @@ public class Location {
         this.state = state;
         this.latitude = latitude;
         this.longitude = longitude;
-        this.country = country;
+        this.country = country != null && !country.isBlank() ? country : "IN";
+    }
+
+    public Location(String code, String name, HubType hubType,
+                    String city, String state, Double latitude, Double longitude, String country) {
+        this(city, state, latitude, longitude, country);
+        this.code = code;
+        this.name = name;
+        this.hubType = hubType != null ? hubType : HubType.WAREHOUSE;
     }
 
     public Long getId() {
@@ -47,6 +71,30 @@ public class Location {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public HubType getHubType() {
+        return hubType;
+    }
+
+    public void setHubType(HubType hubType) {
+        this.hubType = hubType != null ? hubType : HubType.WAREHOUSE;
     }
 
     public String getCity() {

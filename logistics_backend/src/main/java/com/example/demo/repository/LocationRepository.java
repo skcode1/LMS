@@ -9,4 +9,8 @@ import org.springframework.stereotype.Repository;
 public interface LocationRepository extends JpaRepository<Location, Long> {
 
     Optional<Location> findByCityIgnoreCase(String city);
+
+    Optional<Location> findByCodeIgnoreCase(String code);
+
+    boolean existsByCodeIgnoreCase(String code);
 }

@@ -2,15 +2,25 @@ package com.example.demo.dto;
 
 public class LocationDto {
 
+    private String code;
+    private String name;
+    private String hubType;
     private String city;
     private String state;
     private Double latitude;
     private Double longitude;
     private String country;
+    private Long version;
 
     public LocationDto() {
     }
 
+    public String getCode() { return code; }
+    public void setCode(String code) { this.code = code; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getHubType() { return hubType; }
+    public void setHubType(String hubType) { this.hubType = hubType; }
     public String getCity() { return city; }
     public void setCity(String city) { this.city = city; }
     public String getState() { return state; }
@@ -21,4 +31,6 @@ public class LocationDto {
     public void setLongitude(Double longitude) { this.longitude = longitude; }
     public String getCountry() { return country; }
     public void setCountry(String country) { this.country = country; }
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 }
