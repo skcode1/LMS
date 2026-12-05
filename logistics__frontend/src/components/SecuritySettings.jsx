@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Key, Lock, LogOut, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Shield, Key, Lock, LogOut, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -114,190 +114,268 @@ export default function SecuritySettings() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-6 md:p-10 space-y-6">
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 space-y-6">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center">
-              <Shield size={22} />
-            </div>
-            <div>
-              <h1 className="text-xl font-black text-slate-900">Account Security & MFA</h1>
-              <p className="text-xs text-slate-500 font-medium">{user?.email} ({user?.role})</p>
-            </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="bg-white rounded-xl border border-slate-200/90 px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+            <Shield size={18} />
           </div>
-          <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-            mfaEnabled ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
-          }`}>
-            {mfaEnabled ? 'MFA Enabled' : 'MFA Disabled'}
-          </span>
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Account Security & MFA</h1>
+            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+              <span className="font-mono">{user?.email}</span>
+              {user?.role && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-slate-100 text-slate-600 border-slate-200">
+                  {user.role}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
 
-        {isPasswordExpired && (
-          <div
-            role="alert"
-            className="bg-amber-50 text-amber-900 text-xs font-semibold p-4 rounded-xl border border-amber-200 flex items-start gap-2.5"
-          >
-            <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-            <span>
-              Your password has expired or requires mandatory rotation before accessing portal dashboards. Update your password below and re-authenticate.
-            </span>
-          </div>
-        )}
+        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border self-start sm:self-center ${
+          mfaEnabled
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200'
+        }`}>
+          {mfaEnabled ? 'MFA Active' : 'MFA Disabled'}
+        </span>
+      </div>
 
-        {error && (
-          <div className="bg-red-50 text-red-700 text-xs font-semibold p-3 rounded-xl border border-red-200">
-            {error}
-          </div>
-        )}
-        {statusMessage && (
-          <div className="bg-green-50 text-green-700 text-xs font-semibold p-3 rounded-xl border border-green-200 flex items-center gap-2">
-            <CheckCircle2 size={16} />
-            <span>{statusMessage}</span>
-          </div>
-        )}
+      {isPasswordExpired && (
+        <div
+          role="alert"
+          className="bg-amber-50 text-amber-900 text-xs font-medium p-4 rounded-xl border border-amber-200 flex items-start gap-2.5"
+        >
+          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+          <span>
+            Your password has expired or requires mandatory rotation before accessing portal dashboards. Update your password below and re-authenticate.
+          </span>
+        </div>
+      )}
 
-        {!isPasswordExpired && !mfaEnabled && !setupData && (
-          <button
-            type="button"
-            onClick={handleStartSetup}
-            className="bg-slate-900 text-white px-5 py-3 rounded-xl text-sm font-bold hover:bg-slate-800 transition-colors"
-          >
-            Enroll TOTP Authenticator
-          </button>
-        )}
+      {error && (
+        <div className="bg-rose-50 text-rose-700 text-xs font-medium p-3.5 rounded-xl border border-rose-200">
+          {error}
+        </div>
+      )}
+      {statusMessage && (
+        <div className="bg-emerald-50 text-emerald-700 text-xs font-medium p-3.5 rounded-xl border border-emerald-200 flex items-center gap-2">
+          <CheckCircle2 size={16} className="shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
 
-        {!isPasswordExpired && setupData && !mfaEnabled && (
-          <form onSubmit={handleEnableMfa} className="space-y-4 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-            <div className="space-y-1">
-              <p className="text-xs font-bold text-slate-700 uppercase">1. Add Secret Key to Authenticator App</p>
-              <code className="block bg-white p-3 rounded-xl border border-slate-200 text-xs font-mono break-all">
-                {setupData.secret}
-              </code>
-              <p className="text-[11px] text-slate-500 break-all">URI: {setupData.otpauthUri}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-5 space-y-6">
+          <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">TOTP Multi-Factor Authentication</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Protect privileged portal access using an RFC 6238 authenticator app and single-use backup codes.
+                </p>
+              </div>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border shrink-0 ${
+                mfaEnabled
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}>
+                {mfaEnabled ? 'MFA Active' : 'MFA Disabled'}
+              </span>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700 uppercase">2. Confirm 6-Digit Code</label>
+
+            {!isPasswordExpired && !mfaEnabled && !setupData && (
+              <button
+                type="button"
+                onClick={handleStartSetup}
+                className="w-full h-9 bg-slate-900 hover:bg-slate-800 text-white px-4 rounded-lg text-xs font-medium transition-colors"
+              >
+                Enroll TOTP Authenticator
+              </button>
+            )}
+
+            {!isPasswordExpired && setupData && !mfaEnabled && (
+              <form onSubmit={handleEnableMfa} className="space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-semibold text-slate-700 uppercase tracking-wider">1. Add Secret Key to Authenticator App</p>
+                  <code className="block bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-mono break-all text-slate-800">
+                    {setupData.secret}
+                  </code>
+                  <p className="text-[11px] font-mono text-slate-500 break-all">URI: {setupData.otpauthUri}</p>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="mfa-verify-code" className="block text-xs font-medium text-slate-700">
+                    2. Confirm 6-Digit Code
+                  </label>
+                  <input
+                    id="mfa-verify-code"
+                    type="text"
+                    value={verifyCode}
+                    onChange={(e) => setVerifyCode(e.target.value)}
+                    placeholder="123456"
+                    className="w-full h-9 bg-white border border-slate-200 px-3 rounded-lg font-mono text-sm font-medium text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full h-9 bg-blue-600 text-white px-4 rounded-lg text-xs font-medium hover:bg-blue-700 transition-colors"
+                >
+                  Verify & Enable MFA
+                </button>
+              </form>
+            )}
+
+            {recoveryCodes.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3.5 space-y-2">
+                <p className="text-[11px] font-semibold text-amber-900 uppercase tracking-wider">One-Time Recovery Codes (shown once)</p>
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-amber-950">
+                  {recoveryCodes.map((code) => (
+                    <div key={code} className="bg-white px-2.5 py-1 rounded border border-amber-200">{code}</div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!isPasswordExpired && mfaEnabled && (
+              <form onSubmit={handleDisableMfa} className="space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <Key size={13} /> Disable Two-Factor Authentication
+                  </p>
+                  {remainingRecoveryCodes !== null && (
+                    <span className="font-mono text-[11px] font-medium text-slate-500 tabular-nums">
+                      Backup codes: {remainingRecoveryCodes}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  placeholder="Current password"
+                  className="w-full h-9 bg-white border border-slate-200 px-3 rounded-lg text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  required
+                />
+                <input
+                  type="text"
+                  value={disableCode}
+                  onChange={(e) => setDisableCode(e.target.value)}
+                  placeholder="Current TOTP or recovery code"
+                  className="w-full h-9 bg-white border border-slate-200 px-3 rounded-lg font-mono text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  required
+                />
+                <button
+                  type="submit"
+                  className="w-full h-9 bg-rose-600 text-white px-4 rounded-lg text-xs font-medium hover:bg-rose-700 transition-colors"
+                >
+                  Disable MFA
+                </button>
+              </form>
+            )}
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900">Active Session Governance</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Immediately revoke all issued refresh token families and invalidate active JWT session claims across all browsers and devices.
+            </p>
+            <button
+              type="button"
+              onClick={logoutAll}
+              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-medium text-rose-700 border border-rose-200 bg-rose-50/50 hover:bg-rose-100 rounded-lg transition-colors"
+            >
+              <LogOut size={14} />
+              Revoke All Active Sessions
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-xs p-5 sm:p-6">
+          <form onSubmit={handleChangePassword} className="space-y-4">
+            <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <Lock size={15} className="text-slate-500" />
+                  Password Rotation
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Rotating your password revokes active refresh sessions and requires re-authentication.
+                </p>
+              </div>
+              <ShieldCheck size={18} className="text-slate-300 shrink-0" />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="sec-current-password" className="block text-xs font-medium text-slate-700">
+                Current Password
+              </label>
               <input
-                type="text"
-                value={verifyCode}
-                onChange={(e) => setVerifyCode(e.target.value)}
-                placeholder="123456"
-                className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm font-bold"
+                id="sec-current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                className="w-full h-9 bg-slate-50 border border-slate-200 px-3 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                 required
               />
             </div>
-            <button
-              type="submit"
-              className="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700"
-            >
-              Verify & Enable MFA
-            </button>
-          </form>
-        )}
 
-        {recoveryCodes.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
-            <p className="text-xs font-bold text-amber-900 uppercase">One-Time Recovery Codes (shown once)</p>
-            <div className="grid grid-cols-2 gap-2 font-mono text-xs text-amber-950">
-              {recoveryCodes.map((code) => (
-                <div key={code} className="bg-white px-3 py-1.5 rounded-lg border border-amber-200">{code}</div>
-              ))}
+            <div className="space-y-1.5">
+              <label htmlFor="sec-new-password" className="block text-xs font-medium text-slate-700">
+                New Password
+              </label>
+              <input
+                id="sec-new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="New strong password (12+ chars)"
+                minLength={12}
+                className="w-full h-9 bg-slate-50 border border-slate-200 px-3 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                required
+              />
             </div>
-          </div>
-        )}
 
-        {!isPasswordExpired && mfaEnabled && (
-          <form onSubmit={handleDisableMfa} className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
-                <Key size={14} /> Disable Two-Factor Authentication
+            <div className="space-y-1.5">
+              <label htmlFor="sec-confirm-password" className="block text-xs font-medium text-slate-700">
+                Confirm New Password
+              </label>
+              <input
+                id="sec-confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                minLength={12}
+                className="w-full h-9 bg-slate-50 border border-slate-200 px-3 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                required
+              />
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                Enterprise Password Policy
               </p>
-              {remainingRecoveryCodes !== null && (
-                <span className="text-[11px] font-bold text-slate-500">
-                  Recovery codes remaining: {remainingRecoveryCodes}
-                </span>
-              )}
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600">
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={13} className="text-emerald-600 shrink-0" /> 12–128 chars</li>
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={13} className="text-emerald-600 shrink-0" /> Upper & lowercase</li>
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={13} className="text-emerald-600 shrink-0" /> Number & symbol</li>
+                <li className="flex items-center gap-1.5"><CheckCircle2 size={13} className="text-emerald-600 shrink-0" /> Not in last 5 passwords</li>
+              </ul>
             </div>
-            <input
-              type="password"
-              value={disablePassword}
-              onChange={(e) => setDisablePassword(e.target.value)}
-              placeholder="Current password"
-              className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
-              required
-            />
-            <input
-              type="text"
-              value={disableCode}
-              onChange={(e) => setDisableCode(e.target.value)}
-              placeholder="Current TOTP or recovery code"
-              className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
-              required
-            />
-            <button
-              type="submit"
-              className="bg-red-600 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-red-700"
-            >
-              Disable MFA
-            </button>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={passwordLoading}
+                className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white px-5 h-9 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
+              >
+                {passwordLoading ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </div>
           </form>
-        )}
-
-        <form onSubmit={handleChangePassword} className="space-y-3 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-          <p className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
-            <Lock size={14} /> Change Password
-          </p>
-          <p className="text-[11px] text-slate-500">
-            Use 12–128 characters with uppercase, lowercase, a digit, and a special character. Cannot match your email or your last 5 passwords.
-          </p>
-          <input
-            type="password"
-            aria-label="Current password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Current password"
-            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
-            required
-          />
-          <input
-            type="password"
-            aria-label="New password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New strong password (12+ chars)"
-            minLength={12}
-            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
-            required
-          />
-          <input
-            type="password"
-            aria-label="Confirm new password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Confirm new password"
-            minLength={12}
-            className="w-full bg-white border border-slate-200 p-3 rounded-xl text-sm"
-            required
-          />
-          <button
-            type="submit"
-            disabled={passwordLoading}
-            className="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-800 disabled:opacity-60"
-          >
-            {passwordLoading ? 'Updating Password...' : 'Update Password'}
-          </button>
-        </form>
-
-        <div className="pt-4 border-t border-slate-100 flex justify-end">
-          <button
-            type="button"
-            onClick={logoutAll}
-            className="flex items-center gap-2 text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 px-4 py-2.5 rounded-xl border border-red-200"
-          >
-            <LogOut size={14} />
-            Revoke All Active Sessions
-          </button>
         </div>
       </div>
     </div>

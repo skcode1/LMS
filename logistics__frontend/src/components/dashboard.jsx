@@ -1,32 +1,41 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Package, Truck, Activity, AlertTriangle, TrendingUp, Clock, RefreshCw } from "lucide-react";
+import { Package, Truck, Activity, AlertTriangle, TrendingUp, Clock, RefreshCw, ArrowUpRight } from "lucide-react";
 import { api } from '../api/client';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 
-const StatCard = ({ title, value, trend, icon, subtitle }) => (
-  <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-    <div className="flex justify-between items-start">
-      <div className="p-3 bg-slate-50 rounded-2xl">{icon}</div>
-      <span className={`text-xs font-bold px-2 py-1 rounded-lg ${trend === 'High' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
-        {trend}
-      </span>
+const StatCard = ({ title, value, trend, icon, subtitle }) => {
+  const pillClass =
+    trend === 'High'
+      ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+  return (
+    <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-xs hover:border-slate-300 transition-colors flex flex-col justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{title}</span>
+        <div className="p-1.5 bg-slate-50 border border-slate-200/70 rounded-lg">{icon}</div>
+      </div>
+      <div>
+        <p className="text-2xl font-bold text-slate-900 tabular-nums tracking-tight">{value}</p>
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <p className="text-xs text-slate-500 truncate">{subtitle}</p>
+        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border shrink-0 ${pillClass}`}>
+          {trend}
+        </span>
+      </div>
     </div>
-    <div className="mt-4">
-      <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">{title}</h3>
-      <p className="text-3xl font-black text-slate-900">{value}</p>
-      <p className="text-xs text-slate-500 mt-1">{subtitle}</p>
-    </div>
-  </div>
-);
+  );
+};
 
 const EventItem = ({ type, desc, time, color }) => (
-  <div className="flex gap-4 items-start">
-    <div className={`w-2 h-2 rounded-full mt-2 ${color.replace('text', 'bg')}`}></div>
-    <div className="flex-1">
-      <p className="text-xs font-black text-slate-400 uppercase">{type}</p>
-      <p className="text-sm font-semibold text-slate-800">{desc}</p>
-      <p className="text-[10px] text-slate-500 mt-1">{time}</p>
+  <div className="relative pl-5 pb-4 last:pb-0 border-l border-slate-200 ml-1.5">
+    <span className={`absolute -left-[5px] top-1.5 w-2 h-2 rounded-full ring-2 ring-white ${color.replace('text', 'bg')}`} />
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{type}</span>
+      <span className="font-mono text-[11px] text-slate-400 tabular-nums">{time}</span>
     </div>
+    <p className="text-xs font-medium text-slate-800 mt-0.5 leading-relaxed">{desc}</p>
   </div>
 );
 
@@ -41,99 +50,136 @@ const EtaChart = ({
 }) => {
   const bars = result
     ? [
-        { label: 'p50 (Median)', value: result.p50Hours, color: 'bg-green-500' },
-        { label: 'p85', value: result.p85Hours, color: 'bg-amber-500' },
-        { label: 'p95 (SLA Window)', value: result.p95Hours, color: 'bg-red-500' },
+        { label: 'p50 (Median)', tag: 'P50', value: result.p50Hours, color: 'bg-emerald-500 border-emerald-600' },
+        { label: 'p85', tag: 'P85', value: result.p85Hours, color: 'bg-amber-500 border-amber-600' },
+        { label: 'p95 (SLA Window)', tag: 'P95', value: result.p95Hours, color: 'bg-rose-500 border-rose-600' },
       ]
     : [];
   const max = result ? Math.max(result.p50Hours, result.p85Hours, result.p95Hours) : 0;
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <TrendingUp size={20} className="text-blue-600" />
-          Monte Carlo ETA Simulation
-        </h3>
-        {shipments.length > 0 && (
+    <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs flex flex-col h-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div>
           <div className="flex items-center gap-2">
-            <select
-              aria-label="Active shipment for ETA simulation"
-              value={selectedShipmentId}
-              onChange={(e) => onSelectShipment(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500"
-            >
-              {shipments.map((s) => (
-                <option key={s.id} value={String(s.id)}>
-                  {s.shipmentCode} — {s.origin} → {s.destination} ({s.progress ?? 0}%)
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={onRerun}
-              disabled={etaLoading}
-              title="Re-run simulation"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={etaLoading ? 'animate-spin' : ''} />
-            </button>
+            <TrendingUp size={17} className="text-blue-600" />
+            <h3 className="text-sm font-semibold text-slate-900">
+              Monte Carlo ETA Simulation
+            </h3>
           </div>
-        )}
-      </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Percentile transit window projections across live shipment corridors
+          </p>
+        </div>
 
-      {shipments.length === 0 ? (
-        <div className="h-64 w-full bg-slate-50 rounded-2xl flex flex-col items-center justify-center text-center px-6">
-          <Truck size={28} className="text-slate-300 mb-3" />
-          <p className="text-sm font-bold text-slate-600">No active shipments available for ETA simulation</p>
-          <p className="text-xs text-slate-400 mt-1">Dispatch a PENDING or IN_TRANSIT shipment to view live percentile ETAs.</p>
-        </div>
-      ) : etaError ? (
-        <div className="h-64 w-full bg-red-50 rounded-2xl flex flex-col items-center justify-center text-center px-6 border border-red-100">
-          <AlertTriangle size={24} className="text-red-500 mb-2" />
-          <p className="text-xs font-bold text-red-700">{etaError}</p>
-        </div>
-      ) : !result ? (
-        <div className="h-64 w-full bg-slate-50 rounded-2xl flex items-center justify-center text-xs font-bold text-slate-400">
-          CALCULATING LIVE ROUTE ETA...
-        </div>
-      ) : (
-        <>
-          {result.fallback && (
-            <div className="mb-4 px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-[11px] font-semibold text-amber-800 flex items-center gap-2">
-              <AlertTriangle size={14} className="text-amber-600 shrink-0" />
-              <span>{result.warning || 'Estimated route metrics used (OSRM unavailable).'}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden md:flex items-center gap-1.5 mr-1">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">P50</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200">P85</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">P95</span>
+          </div>
+          {shipments.length > 0 && (
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Active shipment for ETA simulation"
+                value={selectedShipmentId}
+                onChange={(e) => onSelectShipment(e.target.value)}
+                className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              >
+                {shipments.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.shipmentCode} — {s.origin} → {s.destination} ({s.progress ?? 0}%)
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={onRerun}
+                disabled={etaLoading}
+                title="Re-run simulation"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw size={14} className={etaLoading ? 'animate-spin' : ''} />
+              </button>
             </div>
           )}
-          <div className="h-64 w-full bg-slate-50 rounded-2xl flex items-end justify-between px-8 pb-4 relative overflow-hidden">
-            {bars.map((b, i) => (
-              <div key={i} className="w-24 flex flex-col items-center">
-                <div className={`w-full rounded-t-lg border-t-2 ${b.color}`} style={{ height: `${max > 0 ? (b.value / max) * 100 : 0}%` }}></div>
-                <span className="text-[10px] font-bold text-slate-500 mt-2">{b.value.toFixed(1)}h</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
-            {bars.map(b => <span key={b.label}>{b.label}</span>)}
-          </div>
-          <div className="mt-4 p-4 bg-blue-50 rounded-2xl border border-blue-100">
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-blue-800 font-bold uppercase tracking-wider">
-                Base ETA {result.shipmentCode ? `(${result.shipmentCode})` : ''}
-              </p>
-              {result.routingSource && (
-                <span className="text-[10px] font-bold text-blue-700 uppercase">
-                  {result.routingSource}{result.fallback ? ' (Est.)' : ''}
-                </span>
-              )}
+        </div>
+      </div>
+
+      <div className="pt-4 flex-1 flex flex-col justify-between">
+        {shipments.length === 0 ? (
+          <div className="h-64 w-full enterprise-grid-bg bg-slate-50/70 border border-dashed border-slate-200 rounded-lg flex flex-col items-center justify-center text-center px-6">
+            <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 mb-3 shadow-xs">
+              <Truck size={20} />
             </div>
-            <p className="text-sm font-black text-blue-900">{result.baseTimeHours.toFixed(2)} hours</p>
-            <p className="text-[10px] text-blue-600 mt-1">
-              Remaining: {result.distanceKm?.toFixed(1)} km @ {result.averageSpeedKmh?.toFixed(1)} km/h | Simulations: {result.simulations} | Seed: {result.seed}
+            <p className="text-sm font-semibold text-slate-800">No active shipments available for ETA simulation</p>
+            <p className="text-xs text-slate-500 mt-1 max-w-sm">
+              Dispatch a PENDING or IN_TRANSIT shipment to view live percentile ETAs.
             </p>
+            <a
+              href="/shipments"
+              className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors"
+            >
+              Inspect Shipments
+              <ArrowUpRight size={13} />
+            </a>
           </div>
-        </>
-      )}
+        ) : etaError ? (
+          <div className="h-64 w-full bg-rose-50/70 rounded-lg flex flex-col items-center justify-center text-center px-6 border border-rose-200">
+            <AlertTriangle size={22} className="text-rose-500 mb-2" />
+            <p className="text-xs font-semibold text-rose-700">{etaError}</p>
+          </div>
+        ) : !result ? (
+          <div className="h-64 w-full bg-slate-50 rounded-lg border border-slate-200/60 flex items-center justify-center text-xs font-medium text-slate-500">
+            Calculating live route ETA...
+          </div>
+        ) : (
+          <>
+            {result.fallback && (
+              <div className="mb-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-xs font-medium text-amber-800 flex items-center gap-2">
+                <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                <span>{result.warning || 'Estimated route metrics used (OSRM unavailable).'}</span>
+              </div>
+            )}
+            <div className="h-56 w-full bg-slate-50/80 border border-slate-200/70 rounded-lg flex items-end justify-around px-8 pt-6 pb-4 relative overflow-hidden">
+              {bars.map((b, i) => (
+                <div key={i} className="w-24 flex flex-col items-center h-full justify-end">
+                  <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums mb-1.5">
+                    {b.value.toFixed(1)}h
+                  </span>
+                  <div
+                    className={`w-full rounded-t-md border-t-2 transition-all ${b.color}`}
+                    style={{ height: `${max > 0 ? Math.max(8, (b.value / max) * 78) : 0}%` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex justify-around text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              {bars.map((b) => <span key={b.label}>{b.label}</span>)}
+            </div>
+            <div className="mt-4 p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-xs text-slate-600 font-semibold uppercase tracking-wider">
+                  Base ETA {result.shipmentCode ? `(${result.shipmentCode})` : ''}
+                </p>
+                <p className="text-base font-bold text-slate-900 tabular-nums mt-0.5">
+                  {result.baseTimeHours.toFixed(2)} hours
+                </p>
+              </div>
+              <div className="sm:text-right">
+                {result.routingSource && (
+                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                    {result.routingSource}{result.fallback ? ' (Est.)' : ''}
+                  </span>
+                )}
+                <p className="font-mono text-[11px] text-slate-500 tabular-nums mt-1">
+                  Remaining: {result.distanceKm?.toFixed(1)} km @ {result.averageSpeedKmh?.toFixed(1)} km/h | Simulations: {result.simulations} | Seed: {result.seed}
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };
@@ -217,43 +263,49 @@ const Dashboard = () => {
     runShipmentSimulation(nextId);
   }, [runShipmentSimulation]);
 
-  if (loading) return <div className="p-20 text-center font-black text-slate-400">LOADING DASHBOARD...</div>;
+  if (loading) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200/90 p-12 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+        Loading workspace metrics...
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full space-y-8 animate-in fade-in duration-700">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="w-full space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Active Shipments"
           value={kpis.activeShipments ?? '--'}
           trend={kpis.activeShipments > 50 ? 'High' : 'Optimal'}
-          icon={<Truck className="text-blue-500" />}
+          icon={<Truck size={16} className="text-blue-600" />}
           subtitle="Telemetry live from fleet"
         />
         <StatCard
           title="Inventory Levels"
           value={kpis.totalInventorySkus ?? '--'}
           trend="Stable"
-          icon={<Package className="text-indigo-500" />}
-          subtitle="MySQL Transactional sync: OK"
+          icon={<Package size={16} className="text-indigo-600" />}
+          subtitle="Transactional sync: OK"
         />
         <StatCard
           title="Delivered Orders"
           value={kpis.deliveredOrders ?? '--'}
           trend={kpis.deliveredOrders > 0 ? 'Optimal' : 'High'}
-          icon={<Activity className="text-green-500" />}
+          icon={<Activity size={16} className="text-emerald-600" />}
           subtitle="Order fulfillment rate"
         />
         <StatCard
           title="SLA Risk"
           value={kpis.slaRiskShipments ?? '--'}
           trend={kpis.slaRiskShipments > 0 ? 'High' : 'Optimal'}
-          icon={<AlertTriangle className="text-red-500" />}
+          icon={<AlertTriangle size={16} className="text-rose-600" />}
           subtitle="Potential ETA breaches"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8">
           <EtaChart
             result={etaResult}
             shipments={activeShipments}
@@ -264,39 +316,53 @@ const Dashboard = () => {
             etaError={etaError}
           />
         </div>
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Clock size={20} className="text-slate-400" />
-              Live Event Stream
-            </h3>
-            <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
+        <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs flex flex-col">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <Clock size={16} className="text-slate-400" />
+              <h3 className="text-sm font-semibold text-slate-900">
+                Live Event Stream
+              </h3>
+            </div>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border ${
               wsStatus === 'connected'
-                ? 'bg-emerald-50 text-emerald-700'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : wsStatus === 'reconnecting' || wsStatus === 'connecting'
-                  ? 'bg-amber-50 text-amber-700'
-                  : 'bg-slate-100 text-slate-500'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
             }`}>
+              {wsStatus === 'connected' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              )}
               {wsStatus === 'connected' ? 'LIVE' : wsStatus === 'reconnecting' || wsStatus === 'connecting' ? 'SYNCING' : 'OFFLINE'}
             </span>
           </div>
-          <div className="space-y-6">
+          <div className="pt-4 flex-1 overflow-y-auto max-h-80">
             {events.length > 0 ? (
               events.map((e, i) => {
                 const colorMap = {
-                  TELEMETRY_RECV: 'text-green-500',
+                  TELEMETRY_RECV: 'text-emerald-500',
                   ETA_RECALC: 'text-amber-500',
-                  AUTH_SESSION: 'text-slate-500',
+                  AUTH_SESSION: 'text-slate-400',
                   INVENTORY_UPDATE: 'text-blue-500',
                   ROUTE_VARIANCE: 'text-purple-500',
-                  SLA_BREACH: 'text-red-500'
+                  SLA_BREACH: 'text-rose-500'
                 };
                 return (
-                  <EventItem key={i} type={e.type || 'EVENT'} desc={e.description || '-'} time={e.timestamp ? new Date(e.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'now'} color={colorMap[e.type] || 'text-slate-500'} />
+                  <EventItem
+                    key={i}
+                    type={e.type || 'EVENT'}
+                    desc={e.description || '-'}
+                    time={e.timestamp ? new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'now'}
+                    color={colorMap[e.type] || 'text-slate-400'}
+                  />
                 );
               })
             ) : (
-              <EventItem type="SYSTEM" desc="No recent telemetry events" time="--" color="text-slate-500" />
+              <div className="py-10 text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/60">
+                <p className="text-xs font-medium text-slate-500">No recent telemetry events</p>
+                <p className="font-mono text-[11px] text-slate-400 mt-1">Awaiting /topic/telemetry frames</p>
+              </div>
             )}
           </div>
         </div>
