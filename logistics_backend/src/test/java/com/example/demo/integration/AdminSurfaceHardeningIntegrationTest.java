@@ -29,8 +29,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "springdoc.api-docs.enabled=false",
         "springdoc.swagger-ui.enabled=false",
         "management.endpoints.web.exposure.include=health,info,prometheus",
-        "management.endpoint.health.show-details=never",
-        "management.endpoint.health.show-components=never",
+        "management.endpoint.health.show-details=when-authorized",
+        "management.endpoint.health.show-components=when-authorized",
+        "management.endpoint.health.roles=ADMIN",
         "management.endpoint.health.probes.enabled=true",
         "management.health.redis.enabled=false",
         "management.endpoint.env.enabled=false",
@@ -62,7 +63,7 @@ class AdminSurfaceHardeningIntegrationTest {
 
     @Test
     void swaggerAndOpenApiAreBlockedAndDisabledInProdSettings() throws Exception {
-        for (String path : new String[]{"/swagger-ui/index.html", "/swagger-ui.html", "/v3/api-docs"}) {
+        for (String path : new String[]{"/swagger-ui/index.html", "/swagger-ui.html", "/v3/api-docs", "/swagger-resources/configuration/ui"}) {
             mockMvc.perform(get(path))
                     .andExpect(status().isForbidden());
 
@@ -90,7 +91,24 @@ class AdminSurfaceHardeningIntegrationTest {
             assertFalse(json.has("details"), path + " must not expose details");
             assertFalse(body.contains("diskSpace"), path + " must not leak diskSpace");
             assertFalse(body.contains("\"db\""), path + " must not leak db component");
+
+            MvcResult customerResult = mockMvc.perform(get(path)
+                            .header("Authorization", "Bearer " + customerToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("UP"))
+                    .andReturn();
+            JsonNode customerJson = objectMapper.readTree(customerResult.getResponse().getContentAsString());
+            assertFalse(customerJson.has("components"), path + " must not expose components to CUSTOMER");
+            assertFalse(customerJson.has("details"), path + " must not expose details to CUSTOMER");
         }
+
+        MvcResult adminHealth = mockMvc.perform(get("/actuator/health")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andReturn();
+        JsonNode adminJson = objectMapper.readTree(adminHealth.getResponse().getContentAsString());
+        assertTrue(adminJson.has("components"), "/actuator/health should expose components to ADMIN");
     }
 
     @Test

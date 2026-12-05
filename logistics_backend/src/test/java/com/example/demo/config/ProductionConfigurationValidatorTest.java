@@ -131,6 +131,54 @@ class ProductionConfigurationValidatorTest {
                 });
     }
 
+    @Test
+    void prodProfileRejectsSwaggerUnlessExplicitlyAllowedForAdmin() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "springdoc.swagger-ui.enabled=true",
+                        "springdoc.api-docs.enabled=true")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("springdoc.swagger-ui.enabled");
+                });
+
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "springdoc.swagger-ui.enabled=true",
+                        "springdoc.api-docs.enabled=true",
+                        "app.security.allow-admin-swagger=true")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void prodProfileRejectsHealthShowDetailsAlwaysDangerousExposureAndSharedManagementPort() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "server.port=8080",
+                        "management.server.port=8080",
+                        "management.endpoint.health.show-details=always",
+                        "management.endpoints.web.exposure.include=health,env,heapdump")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("management.server.port")
+                            .hasMessageContaining("management.endpoint.health.show-details")
+                            .hasMessageContaining("env, heapdump");
+                });
+    }
+
     private String[] validProdPropertiesWithoutJwt() {
         return new String[]{
                 "app.security.mfa-encryption-key=" + VALID_MFA_KEY,

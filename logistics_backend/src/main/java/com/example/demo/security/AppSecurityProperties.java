@@ -13,6 +13,8 @@ public class AppSecurityProperties {
     private int customerPasswordMaxAgeDays = 90;
     private String passwordBlocklistResource = "classpath:password-blocklist.txt";
     private String mfaEncryptionKey = "";
+    private boolean allowAdminSwagger = false;
+    private String prometheusScrapeToken = "";
     private Cookie cookie = new Cookie();
 
     public boolean isStrictValidation() {
@@ -81,5 +83,21 @@ public class AppSecurityProperties {
 
     public void setMfaEncryptionKey(String mfaEncryptionKey) {
         this.mfaEncryptionKey = mfaEncryptionKey;
+    }
+
+    public boolean isAllowAdminSwagger() {
+        return allowAdminSwagger;
+    }
+
+    public void setAllowAdminSwagger(boolean allowAdminSwagger) {
+        this.allowAdminSwagger = allowAdminSwagger;
+    }
+
+    public String getPrometheusScrapeToken() {
+        return prometheusScrapeToken;
+    }
+
+    public void setPrometheusScrapeToken(String prometheusScrapeToken) {
+        this.prometheusScrapeToken = prometheusScrapeToken;
     }
 }

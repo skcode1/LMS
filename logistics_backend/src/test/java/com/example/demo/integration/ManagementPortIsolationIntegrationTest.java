@@ -29,8 +29,9 @@ import static org.junit.jupiter.api.Assertions.*;
         "springdoc.api-docs.enabled=false",
         "springdoc.swagger-ui.enabled=false",
         "management.endpoints.web.exposure.include=health,info,prometheus",
-        "management.endpoint.health.show-details=never",
-        "management.endpoint.health.show-components=never",
+        "management.endpoint.health.show-details=when-authorized",
+        "management.endpoint.health.show-components=when-authorized",
+        "management.endpoint.health.roles=ADMIN",
         "management.endpoint.health.probes.enabled=true",
         "management.health.redis.enabled=false",
         "management.endpoint.env.enabled=false",
@@ -72,7 +73,8 @@ class ManagementPortIsolationIntegrationTest {
                 "/actuator/configprops",
                 "/actuator/beans",
                 "/swagger-ui/index.html",
-                "/v3/api-docs"
+                "/v3/api-docs",
+                "/swagger-resources/configuration/ui"
         }) {
             ResponseEntity<String> anon = restTemplate.getForEntity(
                     "http://localhost:" + publicPort + path, String.class);
@@ -100,6 +102,18 @@ class ManagementPortIsolationIntegrationTest {
         assertEquals("UP", healthJson.get("status").asText());
         assertFalse(healthJson.has("components"));
         assertFalse(healthJson.has("details"));
+
+        HttpHeaders adminHeaders = new HttpHeaders();
+        adminHeaders.setBearerAuth(adminToken);
+        ResponseEntity<String> adminHealth = restTemplate.exchange(
+                "http://localhost:" + managementPort + "/actuator/health",
+                HttpMethod.GET,
+                new HttpEntity<>(adminHeaders),
+                String.class);
+        assertEquals(HttpStatus.OK, adminHealth.getStatusCode());
+        JsonNode adminHealthJson = objectMapper.readTree(adminHealth.getBody());
+        assertEquals("UP", adminHealthJson.get("status").asText());
+        assertTrue(adminHealthJson.has("components"), "ADMIN should see health components on management port");
 
         ResponseEntity<String> liveness = restTemplate.getForEntity(
                 "http://localhost:" + managementPort + "/actuator/health/liveness", String.class);

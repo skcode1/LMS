@@ -9,9 +9,12 @@ import com.example.demo.security.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -145,8 +148,14 @@ public class SecurityConfig {
                         ).authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/ws/**", "/telemetry/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/v3/api-docs", "/swagger-ui/**", "/swagger-ui.html")
+                        .requestMatchers("/v3/api-docs/**", "/v3/api-docs", "/swagger-ui/**", "/swagger-ui.html", "/swagger-resources/**")
                                 .hasRole("ADMIN")
+                        .requestMatchers(EndpointRequest.to("health"))
+                                .access(singlePortHealthAuthorizationManager())
+                        .requestMatchers(EndpointRequest.to("prometheus", "info"))
+                                .access(singlePortInternalAuthorizationManager())
+                        .requestMatchers(EndpointRequest.toAnyEndpoint())
+                                .access(singlePortAdminAuthorizationManager())
                         .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness")
                                 .access(singlePortHealthAuthorizationManager())
                         .requestMatchers("/actuator/prometheus", "/actuator/info")
@@ -170,9 +179,13 @@ public class SecurityConfig {
 
     private AuthorizationManager<RequestAuthorizationContext> internalNetworkOrAdminAuthorizationManager() {
         return (authenticationSupplier, context) -> {
-            boolean admin = isAdmin(authenticationSupplier.get());
-            boolean internal = isInternalIpAddress(context.getRequest().getRemoteAddr());
-            return new AuthorizationDecision(admin || internal);
+            if (isAdmin(authenticationSupplier.get())) {
+                return new AuthorizationDecision(true);
+            }
+            if (hasConfiguredScrapeToken()) {
+                return new AuthorizationDecision(matchesScrapeToken(context.getRequest()));
+            }
+            return new AuthorizationDecision(isInternalIpAddress(context.getRequest().getRemoteAddr()));
         };
     }
 
@@ -190,10 +203,39 @@ public class SecurityConfig {
             if (resolveSeparateManagementPort() != null) {
                 return new AuthorizationDecision(false);
             }
-            boolean admin = isAdmin(authenticationSupplier.get());
-            boolean internal = isInternalIpAddress(context.getRequest().getRemoteAddr());
-            return new AuthorizationDecision(admin || internal);
+            if (isAdmin(authenticationSupplier.get())) {
+                return new AuthorizationDecision(true);
+            }
+            if (hasConfiguredScrapeToken()) {
+                return new AuthorizationDecision(matchesScrapeToken(context.getRequest()));
+            }
+            return new AuthorizationDecision(isInternalIpAddress(context.getRequest().getRemoteAddr()));
         };
+    }
+
+    private boolean hasConfiguredScrapeToken() {
+        String configured = environment.getProperty("app.security.prometheus-scrape-token");
+        return configured != null && !configured.isBlank();
+    }
+
+    private boolean matchesScrapeToken(HttpServletRequest request) {
+        String configured = environment.getProperty("app.security.prometheus-scrape-token");
+        if (configured == null || configured.isBlank()) {
+            return false;
+        }
+        String candidate = request.getHeader("X-Scrape-Token");
+        if (candidate == null || candidate.isBlank()) {
+            String auth = request.getHeader("Authorization");
+            if (auth != null && auth.startsWith("Bearer ")) {
+                candidate = auth.substring(7);
+            }
+        }
+        if (candidate == null || candidate.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                configured.trim().getBytes(StandardCharsets.UTF_8),
+                candidate.trim().getBytes(StandardCharsets.UTF_8));
     }
 
     private AuthorizationManager<RequestAuthorizationContext> singlePortAdminAuthorizationManager() {

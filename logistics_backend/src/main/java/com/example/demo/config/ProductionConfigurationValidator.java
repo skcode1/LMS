@@ -43,6 +43,19 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
             "12345"
     );
 
+    private static final Set<String> DANGEROUS_ACTUATOR_ENDPOINTS = Set.of(
+            "*",
+            "env",
+            "heapdump",
+            "threaddump",
+            "beans",
+            "configprops",
+            "shutdown",
+            "mappings",
+            "loggers",
+            "conditions"
+    );
+
     private final Environment environment;
     private final JwtProperties jwtProperties;
     private final AppSecurityProperties appSecurityProperties;
@@ -85,6 +98,10 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateCorsOrigins(violations, isProd);
         validateOsrmEndpoint(violations, isProd);
         validateCookieSecurity(violations);
+        validateSwaggerDisabled(violations);
+        validateManagementPortIsolation(violations, isProd);
+        validateActuatorHealthDetails(violations);
+        validateActuatorExposure(violations);
 
         if (!violations.isEmpty()) {
             String summary = formatViolationSummary(violations);
@@ -282,6 +299,97 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         boolean effectiveSecure = overrideSecure != null ? overrideSecure : jwtCookieSecure;
         if (!effectiveSecure) {
             violations.add("app.security.cookie.secure / jwt.cookie.secure must be true in production");
+        }
+    }
+
+    private void validateSwaggerDisabled(List<String> violations) {
+        boolean allowAdminSwagger = appSecurityProperties != null && appSecurityProperties.isAllowAdminSwagger();
+        boolean swaggerUiEnabled = Boolean.TRUE.equals(
+                environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class));
+        boolean apiDocsEnabled = Boolean.TRUE.equals(
+                environment.getProperty("springdoc.api-docs.enabled", Boolean.class));
+        if ((swaggerUiEnabled || apiDocsEnabled) && !allowAdminSwagger) {
+            violations.add("springdoc.swagger-ui.enabled and springdoc.api-docs.enabled must be false in "
+                    + "production unless app.security.allow-admin-swagger=true");
+        }
+    }
+
+    private void validateManagementPortIsolation(List<String> violations, boolean isProd) {
+        if (!isProd) {
+            return;
+        }
+        String rawMgmtPort = environment.getProperty("management.server.port");
+        if (rawMgmtPort == null || rawMgmtPort.isBlank()) {
+            violations.add("MANAGEMENT_PORT (management.server.port) must be set to a dedicated internal "
+                    + "port in production");
+            return;
+        }
+        Integer mgmtPort = parsePositivePort(rawMgmtPort);
+        if (mgmtPort == null) {
+            violations.add("MANAGEMENT_PORT (management.server.port) must be a valid port number (1-65535)");
+            return;
+        }
+        Integer serverPort = parsePositivePort(environment.getProperty("server.port"));
+        int effectiveServerPort = serverPort != null ? serverPort : 8080;
+        if (mgmtPort.equals(effectiveServerPort)) {
+            violations.add("management.server.port (" + mgmtPort + ") must not match public server.port ("
+                    + effectiveServerPort + ") in production");
+        }
+    }
+
+    private void validateActuatorHealthDetails(List<String> violations) {
+        String showDetails = environment.getProperty("management.endpoint.health.show-details");
+        if (showDetails != null && "always".equalsIgnoreCase(showDetails.trim())) {
+            violations.add("management.endpoint.health.show-details must not be 'always' in production "
+                    + "(use 'when-authorized' or 'never')");
+        }
+    }
+
+    private void validateActuatorExposure(List<String> violations) {
+        Set<String> included = collectIncludedActuatorEndpoints();
+        List<String> dangerous = included.stream()
+                .filter(DANGEROUS_ACTUATOR_ENDPOINTS::contains)
+                .sorted()
+                .toList();
+        if (!dangerous.isEmpty()) {
+            violations.add("management.endpoints.web.exposure.include must not expose sensitive Actuator "
+                    + "endpoint(s) in production: " + String.join(", ", dangerous));
+        }
+    }
+
+    private Set<String> collectIncludedActuatorEndpoints() {
+        Set<String> included = new HashSet<>();
+        String csv = environment.getProperty("management.endpoints.web.exposure.include");
+        if (csv != null && !csv.isBlank()) {
+            for (String token : csv.split(",")) {
+                String normalized = token.trim().toLowerCase(Locale.ROOT);
+                if (!normalized.isEmpty()) {
+                    included.add(normalized);
+                }
+            }
+        }
+        for (int i = 0; i < 32; i++) {
+            String item = environment.getProperty("management.endpoints.web.exposure.include[" + i + "]");
+            if (item == null) {
+                break;
+            }
+            String normalized = item.trim().toLowerCase(Locale.ROOT);
+            if (!normalized.isEmpty()) {
+                included.add(normalized);
+            }
+        }
+        return included;
+    }
+
+    private Integer parsePositivePort(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            int port = Integer.parseInt(raw.trim());
+            return port >= 1 && port <= 65535 ? port : null;
+        } catch (NumberFormatException ex) {
+            return null;
         }
     }
 

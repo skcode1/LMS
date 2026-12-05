@@ -39,23 +39,30 @@ springdoc:
 
 management:
   server:
-    port: ${MANAGEMENT_SERVER_PORT:8081}
+    port: ${MANAGEMENT_PORT:${MANAGEMENT_SERVER_PORT:9090}}
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}
   endpoints:
     web:
+      base-path: /actuator
       exposure:
         include: health,info,prometheus
+        exclude: env,beans,configprops,heapdump,threaddump,mappings,conditions,shutdown,loggers
   endpoint:
     health:
-      show-details: never
-      show-components: never
+      show-details: ${ACTUATOR_HEALTH_SHOW_DETAILS:when-authorized}
+      show-components: ${ACTUATOR_HEALTH_SHOW_COMPONENTS:when-authorized}
+      roles:
+        - ADMIN
       probes:
         enabled: true
     prometheus:
       enabled: true
     env:
       enabled: false
+      show-values: never
     configprops:
       enabled: false
+      show-values: never
     beans:
       enabled: false
     heapdump:
