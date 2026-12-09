@@ -3,6 +3,13 @@
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-glacier: #E2E9E2;
+  --color-glacier-surface: #F7FAF7;
+  --color-glacier-muted: #EDF2ED;
+  --color-glacier-border: #C8D4C8;
+  --color-harbour: #0C2A3A;
+  --color-harbour-soft: #16445C;
+  --color-harbour-muted: #43606E;
 }
 
 @layer base {
@@ -12,8 +19,8 @@
     padding: 0;
     width: 100%;
     min-height: 100vh;
-    background-color: #f1f5f9;
-    color: #0f172a;
+    background-color: #E2E9E2;
+    color: #0C2A3A;
     font-family: var(--font-sans);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -39,12 +46,12 @@
 }
 
 .smooth-truck svg {
-  filter: drop-shadow(0 0 8px rgba(30, 64, 175, 0.4));
+  filter: drop-shadow(0 0 8px rgba(12, 42, 58, 0.45));
 }
 
 .enterprise-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+    linear-gradient(to right, rgba(12, 42, 58, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 42, 58, 0.08) 1px, transparent 1px);
   background-size: 24px 24px;
 }

@@ -21,14 +21,14 @@ export default function PortalDashboard({ portalRole }) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div className="bg-white rounded-xl border border-slate-200/90 px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0">
             <Icon size={18} />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border bg-blue-50 text-blue-700 border-blue-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border bg-[#0C2A3A]/10 text-[#0C2A3A] border-[#0C2A3A]/20">
                 {meta.badge}
               </span>
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -36,10 +36,10 @@ export default function PortalDashboard({ portalRole }) {
                 Sync: Live
               </span>
             </div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 mt-1.5">
+            <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A] mt-1.5">
               {meta.title}
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#43606E] mt-0.5">
               {meta.description}
             </p>
           </div>
@@ -47,7 +47,7 @@ export default function PortalDashboard({ portalRole }) {
 
         <div className="flex items-center gap-3 self-start sm:self-center">
           {user?.email && (
-            <span className="hidden md:inline-block font-mono text-xs text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-md">
+            <span className="hidden md:inline-block font-mono text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] px-2.5 py-1 rounded-md">
               {user.email}
             </span>
           )}
@@ -55,7 +55,7 @@ export default function PortalDashboard({ portalRole }) {
             <button
               type="button"
               onClick={() => setAuditOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-medium transition-colors shrink-0"
             >
               <History size={14} />
               Audit History

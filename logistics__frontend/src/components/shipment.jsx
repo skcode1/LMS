@@ -23,7 +23,7 @@ const DefaultIcon = L.icon({
 L.Marker.prototype.options.icon = DefaultIcon;
 
 const TruckIcon = L.divIcon({
-  html: `<div style="background:linear-gradient(135deg,#1e40af,#1d4ed8);padding:10px;border-radius:50%;border:4px solid #ffffff;box-shadow:0 10px 30px rgba(30,64,175,0.5);">
+  html: `<div style="background:linear-gradient(135deg,#0C2A3A,#16445C);padding:10px;border-radius:50%;border:4px solid #E2E9E2;box-shadow:0 10px 30px rgba(12,42,58,0.45);">
           <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-2.235-2.794A1 1 0 0 0 17.063 9.5H15"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>
           </svg>
@@ -478,7 +478,7 @@ export default function Shipments() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="bg-white rounded-xl border border-slate-200/90 p-12 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Syncing fleet telemetry...
         </div>
       </div>
@@ -498,20 +498,20 @@ export default function Shipments() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="bg-white rounded-xl border border-slate-200/90 px-5 py-4 shadow-xs flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] px-5 py-4 shadow-xs flex flex-col lg:flex-row justify-between lg:items-center gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 bg-slate-900 rounded-lg text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 bg-[#0C2A3A] rounded-lg text-[#E2E9E2] flex items-center justify-center shrink-0">
             <MapIcon size={18} />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">Active Dispatches</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Active Dispatches</h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border bg-emerald-50 text-emerald-700 border-emerald-200">
                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                 Live Backend API
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#43606E] mt-0.5">
               Live road routing, fleet dispatch progress, and delivery status control
             </p>
           </div>
@@ -519,19 +519,19 @@ export default function Shipments() {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
           <div className="relative flex-1 lg:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#66808C]" size={15} />
             <input
               type="text"
               placeholder="Search code, city, or driver..."
               value={searchTerm}
-              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              className="w-full h-9 pl-9 pr-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 placeholder:text-[#66808C]"
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <button
             type="button"
             onClick={() => setShowForm(!showForm)}
-            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-3.5 h-9 rounded-lg text-sm font-medium transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3.5 h-9 rounded-lg text-sm font-medium transition-colors shrink-0"
           >
             <PlusCircle size={15} />
             <span>{showForm ? "Close Form" : "New Dispatch"}</span>
@@ -540,17 +540,17 @@ export default function Shipments() {
       </div>
 
       {vehiclesLoaded && vehicles.length === 0 && canImportMasterData && (
-        <div className="bg-slate-900 text-white rounded-xl border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="bg-[#0C2A3A] text-[#F7FAF7] rounded-xl border border-[#164258] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div>
             <p className="text-sm font-semibold">No Fleet Vehicles Registered</p>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-[#B8C7C0] mt-0.5">
               Onboard hubs and fleet vehicles via CSV or JSON before creating dispatches.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-4 h-9 rounded-lg transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-lg transition-colors shrink-0"
           >
             <Upload size={14} />
             <span>Import Master Data CSV/JSON</span>
@@ -569,24 +569,24 @@ export default function Shipments() {
       />
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-xs grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form onSubmit={handleCreate} className="bg-[#F7FAF7] p-5 rounded-xl border border-[#C8D4C8] shadow-xs grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700">Shipment ID *</label>
-            <input className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg font-mono text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500" placeholder="e.g. SHP-900" value={newShipment.shipmentCode} onChange={e => setNewShipment({...newShipment, shipmentCode: e.target.value})} required />
+            <label className="text-xs font-medium text-[#0C2A3A]">Shipment ID *</label>
+            <input className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. SHP-900" value={newShipment.shipmentCode} onChange={e => setNewShipment({...newShipment, shipmentCode: e.target.value})} required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700">Origin City *</label>
-            <input className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500" placeholder="e.g. Delhi" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})} required />
+            <label className="text-xs font-medium text-[#0C2A3A]">Origin City *</label>
+            <input className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Delhi" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})} required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700">Destination City *</label>
-            <input className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500" placeholder="e.g. Jaipur" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})} required />
+            <label className="text-xs font-medium text-[#0C2A3A]">Destination City *</label>
+            <input className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Jaipur" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})} required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
+            <label className="text-xs font-medium text-[#0C2A3A] flex items-center gap-1">
               <User size={12} /> Vehicle Code
             </label>
-            <input className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg font-mono text-sm text-slate-900 outline-none focus:bg-white focus:border-blue-500" placeholder="e.g. TRUCK-001" value={newShipment.driverId} onChange={e => setNewShipment({...newShipment, driverId: e.target.value})} />
+            <input className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. TRUCK-001" value={newShipment.driverId} onChange={e => setNewShipment({...newShipment, driverId: e.target.value})} />
           </div>
           {validationErrors.length > 0 && (
             <div className="col-span-full bg-rose-50 p-3 rounded-lg border border-rose-200">
@@ -599,7 +599,7 @@ export default function Shipments() {
             <button
               type="submit"
               disabled={formLoading}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 h-9 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
+              className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
             >
               {formLoading ? "Deploying to Fleet..." : "Confirm & Deploy Dispatch"}
             </button>
@@ -609,12 +609,12 @@ export default function Shipments() {
 
       {isMapVisible && selectedShipment && (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-2 bg-white rounded-xl h-[520px] relative overflow-hidden border border-slate-200/90 shadow-xs">
+          <div className="xl:col-span-2 bg-[#F7FAF7] rounded-xl h-[520px] relative overflow-hidden border border-[#C8D4C8] shadow-xs">
             <button
               type="button"
               onClick={() => setIsMapVisible(false)}
               aria-label="Hide route map"
-              className="absolute top-4 right-4 z-[1001] bg-slate-900 text-white p-2 rounded-lg hover:bg-slate-800 transition-colors shadow-sm"
+              className="absolute top-4 right-4 z-[1001] bg-[#0C2A3A] text-[#F7FAF7] p-2 rounded-lg hover:bg-[#16445C] transition-colors shadow-sm"
             >
               <X size={16} />
             </button>
@@ -651,31 +651,31 @@ export default function Shipments() {
               />
               <MapViewHandler source={selectedShipment.sourceCoords} dest={selectedShipment.destCoords} />
             </MapContainer>
-            <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-xs p-4 rounded-xl border border-slate-200 shadow-sm z-[1000] flex flex-wrap justify-between items-center gap-4">
+            <div className="absolute bottom-4 left-4 right-4 bg-[#F7FAF7]/95 backdrop-blur-xs p-4 rounded-xl border border-[#C8D4C8] shadow-sm z-[1000] flex flex-wrap justify-between items-center gap-4">
               <div>
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                <p className="text-[10px] font-semibold text-[#66808C] uppercase tracking-wider">
                   {routeLoading ? 'Calculating Route...' : routeMeta?.fallback ? 'Estimated Signal' : 'Telemetry Signal'}
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <h4 className="font-mono text-base font-semibold text-slate-900">{selectedShipment?.shipmentCode}</h4>
+                  <h4 className="font-mono text-base font-semibold text-[#0C2A3A]">{selectedShipment?.shipmentCode}</h4>
                   {routeLoading && (
-                    <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-[#0C2A3A] border-t-transparent rounded-full animate-spin" />
                   )}
                 </div>
               </div>
 
-              <span className="px-3 py-1 bg-slate-900 text-white rounded-full text-xs font-semibold tabular-nums">
+              <span className="px-3 py-1 bg-[#0C2A3A] text-[#F7FAF7] rounded-full text-xs font-semibold tabular-nums">
                 {selectedShipment?.status === 'DELIVERED' ? 'Arrived' : `${selectedShipment?.progress}% Complete`}
               </span>
 
               <div>
-                <p className={`text-base font-bold tabular-nums leading-none ${routeMeta?.fallback ? 'text-amber-700' : 'text-blue-700'}`}>
+                <p className={`text-base font-bold tabular-nums leading-none ${routeMeta?.fallback ? 'text-amber-700' : 'text-[#0C2A3A]'}`}>
                   {remainingKm.toFixed(2)}{' '}
-                  <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                  <span className="text-[10px] text-[#66808C] uppercase font-semibold">
                     KM Left{routeMeta?.fallback ? ' (Est.)' : ''}
                   </span>
                 </p>
-                <p className="font-mono text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                <p className="font-mono text-[11px] text-[#43606E] mt-0.5 tabular-nums">
                   Route: {totalDistance.toFixed(2)} KM Total{routeMeta?.fallback ? ' (Est.)' : ''}
                 </p>
               </div>
@@ -697,59 +697,59 @@ export default function Shipments() {
               )}
 
               <div>
-                <p className="text-[11px] font-semibold text-slate-600 uppercase">{selectedShipment?.origin} → {selectedShipment?.destination}</p>
+                <p className="text-[11px] font-semibold text-[#43606E] uppercase">{selectedShipment?.origin} → {selectedShipment?.destination}</p>
                 {selectedShipment?.driverName && (
-                  <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5"><User size={12} className="text-slate-400" /> {selectedShipment.driverName}</p>
+                  <p className="text-xs text-[#43606E] flex items-center gap-1.5 mt-0.5"><User size={12} className="text-[#66808C]" /> {selectedShipment.driverName}</p>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs flex flex-col overflow-y-auto h-[520px]">
-            <h3 className="text-sm font-semibold text-slate-900 pb-4 border-b border-slate-100 flex items-center gap-2">
-              <Clock size={16} className="text-slate-400" /> Complete Order History
+          <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] p-5 shadow-xs flex flex-col overflow-y-auto h-[520px]">
+            <h3 className="text-sm font-semibold text-[#0C2A3A] pb-4 border-b border-[#DCE5DC] flex items-center gap-2">
+              <Clock size={16} className="text-[#43606E]" /> Complete Order History
             </h3>
-            <div className="pt-5 space-y-6 relative before:absolute before:left-3 before:top-6 before:bottom-6 before:w-px before:bg-slate-200">
+            <div className="pt-5 space-y-6 relative before:absolute before:left-3 before:top-6 before:bottom-6 before:w-px before:bg-[#C8D4C8]">
               <div className="flex gap-4 relative pl-9">
                 <div className="absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 bg-emerald-600 text-white"><CheckCircle2 size={13}/></div>
                 <div>
-                  <p className="font-medium text-sm text-slate-900">Order Created</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">00:00</p>
+                  <p className="font-medium text-sm text-[#0C2A3A]">Order Created</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">00:00</p>
                 </div>
               </div>
               <div className="flex gap-4 relative pl-9">
-                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.driverName ? 'bg-blue-600 text-white' : 'bg-amber-500 text-white'}`}><User size={13}/></div>
+                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.driverName ? 'bg-[#0C2A3A] text-[#F7FAF7]' : 'bg-amber-500 text-white'}`}><User size={13}/></div>
                 <div>
-                  <p className="font-medium text-sm text-slate-900">{selectedShipment.driverName ? `Vehicle Assigned: ${selectedShipment.driverName}` : 'Awaiting Vehicle Assignment'}</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">{selectedShipment.driverName ? '00:15' : 'Pending'}</p>
+                  <p className="font-medium text-sm text-[#0C2A3A]">{selectedShipment.driverName ? `Vehicle Assigned: ${selectedShipment.driverName}` : 'Awaiting Vehicle Assignment'}</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">{selectedShipment.driverName ? '00:15' : 'Pending'}</p>
                 </div>
               </div>
               <div className="flex gap-4 relative pl-9">
-                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.progress > 0 ? 'bg-indigo-600 text-white' : 'bg-slate-100 border border-slate-200 text-slate-400'}`}><Navigation size={13}/></div>
+                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.progress > 0 ? 'bg-[#0C2A3A] text-[#F7FAF7]' : 'bg-[#EDF2ED] border border-[#C8D4C8] text-[#66808C]'}`}><Navigation size={13}/></div>
                 <div>
-                  <p className={`font-medium text-sm ${selectedShipment.progress > 0 ? 'text-slate-900' : 'text-slate-400'}`}>Dispatched — {selectedShipment.origin} → {selectedShipment.destination}</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">{selectedShipment.progress > 0 ? '02:30' : 'Pending'}</p>
+                  <p className={`font-medium text-sm ${selectedShipment.progress > 0 ? 'text-[#0C2A3A]' : 'text-[#66808C]'}`}>Dispatched — {selectedShipment.origin} → {selectedShipment.destination}</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">{selectedShipment.progress > 0 ? '02:30' : 'Pending'}</p>
                 </div>
               </div>
               <div className="flex gap-4 relative pl-9">
-                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.progress >= 50 ? 'bg-purple-600 text-white' : 'bg-slate-100 border border-slate-200 text-slate-400'}`}><Truck size={13}/></div>
+                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.progress >= 50 ? 'bg-[#16445C] text-[#F7FAF7]' : 'bg-[#EDF2ED] border border-[#C8D4C8] text-[#66808C]'}`}><Truck size={13}/></div>
                 <div>
-                  <p className={`font-medium text-sm ${selectedShipment.progress >= 50 ? 'text-slate-900' : 'text-slate-400'}`}>In Transit — {Math.round(selectedShipment.progress)}% Complete</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">{selectedShipment.progress >= 50 ? '04:45' : 'Pending'}</p>
+                  <p className={`font-medium text-sm ${selectedShipment.progress >= 50 ? 'text-[#0C2A3A]' : 'text-[#66808C]'}`}>In Transit — {Math.round(selectedShipment.progress)}% Complete</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">{selectedShipment.progress >= 50 ? '04:45' : 'Pending'}</p>
                 </div>
               </div>
               <div className="flex gap-4 relative pl-9">
                 <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.status === 'DELIVERED' ? 'bg-emerald-600 text-white' : selectedShipment.status === 'CANCELLED' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}`}>{selectedShipment.status === 'DELIVERED' ? <CheckCircle2 size={13}/> : selectedShipment.status === 'CANCELLED' ? <X size={13}/> : <Play size={13}/>}</div>
                 <div>
-                  <p className="font-medium text-sm text-slate-900">{selectedShipment.status.replace('_', ' ').toUpperCase()}</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">LIVE</p>
+                  <p className="font-medium text-sm text-[#0C2A3A]">{selectedShipment.status.replace('_', ' ').toUpperCase()}</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">LIVE</p>
                 </div>
               </div>
               <div className="flex gap-4 relative pl-9">
-                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.status === 'DELIVERED' ? 'bg-emerald-600 text-white' : 'bg-slate-100 border border-slate-200 text-slate-400'}`}><Package size={13}/></div>
+                <div className={`absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 ${selectedShipment.status === 'DELIVERED' ? 'bg-emerald-600 text-white' : 'bg-[#EDF2ED] border border-[#C8D4C8] text-[#66808C]'}`}><Package size={13}/></div>
                 <div>
-                  <p className={`font-medium text-sm ${selectedShipment.status === 'DELIVERED' ? 'text-slate-900' : 'text-slate-400'}`}>Delivery Confirmed & Signed</p>
-                  <p className="font-mono text-[11px] text-slate-400 mt-0.5">{selectedShipment.status === 'DELIVERED' ? '06:20' : 'Pending'}</p>
+                  <p className={`font-medium text-sm ${selectedShipment.status === 'DELIVERED' ? 'text-[#0C2A3A]' : 'text-[#66808C]'}`}>Delivery Confirmed & Signed</p>
+                  <p className="font-mono text-[11px] text-[#66808C] mt-0.5">{selectedShipment.status === 'DELIVERED' ? '06:20' : 'Pending'}</p>
                 </div>
               </div>
             </div>
@@ -759,17 +759,17 @@ export default function Shipments() {
 
       {!isMapVisible && (
         <div className="flex justify-center">
-          <button type="button" onClick={() => setIsMapVisible(true)} className="inline-flex items-center gap-2 bg-slate-900 text-white px-4 h-9 rounded-lg text-xs font-medium hover:bg-slate-800 transition-colors">
+          <button type="button" onClick={() => setIsMapVisible(true)} className="inline-flex items-center gap-2 bg-[#0C2A3A] text-[#F7FAF7] px-4 h-9 rounded-lg text-xs font-medium hover:bg-[#16445C] transition-colors">
             <MapIcon size={15} /> Restore Visual Tracking Interface
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs overflow-hidden">
         {filteredShipments.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="bg-slate-50 text-slate-500 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200">
+              <thead className="bg-[#EDF2ED] text-[#43606E] text-[11px] font-semibold uppercase tracking-wider border-b border-[#C8D4C8]">
                 <tr>
                   <th className="px-5 py-3">Fleet Code</th>
                   <th className="px-5 py-3">Vehicle</th>
@@ -779,7 +779,7 @@ export default function Shipments() {
                   <th className="px-5 py-3 text-right">Command</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#DCE5DC]">
                 {filteredShipments.map(s => (
                   <tr
                     key={s.id}
@@ -789,31 +789,31 @@ export default function Shipments() {
                         setIsMapVisible(true);
                       }
                     }}
-                    className={`cursor-pointer transition-colors ${selectedShipment?.id === s.id ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'} ${editingShipment === s.id ? 'bg-amber-50/40' : ''}`}
+                    className={`cursor-pointer transition-colors ${selectedShipment?.id === s.id ? 'bg-[#E2E9E2]/70' : 'hover:bg-[#EDF2ED]/70'} ${editingShipment === s.id ? 'bg-amber-50/40' : ''}`}
                   >
                     <td className="px-5 py-3.5">
                       {editingShipment === s.id ? (
-                        <input value={editForm.shipmentCode} onChange={(e) => setEditForm({...editForm, shipmentCode: e.target.value})} className="w-full h-8 px-2.5 border border-amber-300 rounded-md bg-white font-mono text-sm font-semibold text-slate-900 outline-none focus:border-blue-500" autoFocus />
+                        <input value={editForm.shipmentCode} onChange={(e) => setEditForm({...editForm, shipmentCode: e.target.value})} className="w-full h-8 px-2.5 border border-amber-300 rounded-md bg-white font-mono text-sm font-semibold text-[#0C2A3A] outline-none focus:border-[#0C2A3A]" autoFocus />
                       ) : (
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-semibold text-slate-900">{s.shipmentCode}</span>
+                          <span className="font-mono text-sm font-semibold text-[#0C2A3A]">{s.shipmentCode}</span>
                           {s.version !== undefined && s.version !== null && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-600 border border-slate-200">v{s.version}</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">v{s.version}</span>
                           )}
                         </div>
                       )}
                     </td>
                     <td className="px-5 py-3.5">
                       {editingShipment === s.id ? (
-                        <input type="text" value={editForm.vehicleCode || ''} onChange={(e) => setEditForm({...editForm, vehicleCode: e.target.value})} placeholder="Vehicle ID" className="w-32 h-8 px-2.5 border border-amber-300 rounded-md bg-white font-mono text-xs text-slate-900 outline-none" />
+                        <input type="text" value={editForm.vehicleCode || ''} onChange={(e) => setEditForm({...editForm, vehicleCode: e.target.value})} placeholder="Vehicle ID" className="w-32 h-8 px-2.5 border border-amber-300 rounded-md bg-white font-mono text-xs text-[#0C2A3A] outline-none" />
                       ) : (
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 bg-slate-100 border border-slate-200 rounded-md flex items-center justify-center text-slate-700 font-semibold text-xs shrink-0">
+                          <div className="w-7 h-7 bg-[#EDF2ED] border border-[#C8D4C8] rounded-md flex items-center justify-center text-[#0C2A3A] font-semibold text-xs shrink-0">
                             {s.vehicleCode ? s.vehicleCode.substring(0,1) : '?'}
                           </div>
                           <div>
-                            <span className="text-sm font-medium text-slate-900 block">{s.driverName}</span>
-                            {s.vehicleCode && <span className="font-mono text-[11px] text-slate-400">{s.vehicleCode}</span>}
+                            <span className="text-sm font-medium text-[#0C2A3A] block">{s.driverName}</span>
+                            {s.vehicleCode && <span className="font-mono text-[11px] text-[#66808C]">{s.vehicleCode}</span>}
                           </div>
                         </div>
                       )}
@@ -821,29 +821,29 @@ export default function Shipments() {
                     <td className="px-5 py-3.5">
                       {editingShipment === s.id ? (
                         <div className="flex items-center gap-2 w-40">
-                          <input type="range" min="0" max="100" step="25" value={editForm.progress} onChange={(e) => setEditForm({...editForm, progress: parseInt(e.target.value)})} className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" />
-                          <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{editForm.progress}%</span>
+                          <input type="range" min="0" max="100" step="25" value={editForm.progress} onChange={(e) => setEditForm({...editForm, progress: parseInt(e.target.value)})} className="w-full h-1.5 bg-[#C8D4C8] rounded-lg appearance-none cursor-pointer accent-[#0C2A3A]" />
+                          <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums">{editForm.progress}%</span>
                         </div>
                       ) : (
                         <div className="flex items-center gap-3">
-                          <div className="w-24 h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${s.progress}%` }} />
+                          <div className="w-24 h-2 bg-[#E2E9E2] rounded-full overflow-hidden">
+                            <div className="h-full bg-[#0C2A3A] transition-all duration-500" style={{ width: `${s.progress}%` }} />
                           </div>
-                          <span className="font-mono text-xs font-semibold text-slate-700 tabular-nums">{s.progress}%</span>
+                          <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums">{s.progress}%</span>
                         </div>
                       )}
                     </td>
                     <td className="px-5 py-3.5">
                       {editingShipment === s.id ? (
                         <div className="flex items-center gap-1.5">
-                          <input value={editForm.origin} onChange={(e) => setEditForm({...editForm, origin: e.target.value})} placeholder="Origin" className="w-24 h-8 px-2 border border-amber-300 rounded-md bg-white text-xs font-medium text-slate-900" />
-                          <Navigation size={12} className="text-blue-600 rotate-90 shrink-0" />
-                          <input value={editForm.destination} onChange={(e) => setEditForm({...editForm, destination: e.target.value})} placeholder="Destination" className="w-24 h-8 px-2 border border-amber-300 rounded-md bg-white text-xs font-medium text-slate-900" />
+                          <input value={editForm.origin} onChange={(e) => setEditForm({...editForm, origin: e.target.value})} placeholder="Origin" className="w-24 h-8 px-2 border border-amber-300 rounded-md bg-white text-xs font-medium text-[#0C2A3A]" />
+                          <Navigation size={12} className="text-[#0C2A3A] rotate-90 shrink-0" />
+                          <input value={editForm.destination} onChange={(e) => setEditForm({...editForm, destination: e.target.value})} placeholder="Destination" className="w-24 h-8 px-2 border border-amber-300 rounded-md bg-white text-xs font-medium text-[#0C2A3A]" />
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0C2A3A]">
                           <span>{s.origin}</span>
-                          <Navigation size={12} className="text-blue-600 rotate-90" />
+                          <Navigation size={12} className="text-[#0C2A3A] rotate-90" />
                           <span>{s.destination}</span>
                         </div>
                       )}
@@ -860,15 +860,15 @@ export default function Shipments() {
                             }
                           }}
                           disabled={updatingStatus[s.id]}
-                          className="h-8 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold text-slate-800 focus:bg-white focus:border-blue-500 outline-none cursor-pointer"
+                          className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
                         >
                           {STATUS_OPTIONS.map(option => (
                             <option key={option.value} value={option.value}>{option.label}</option>
                           ))}
                         </select>
                         {updatingStatus[s.id] && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-white/80 rounded-lg">
-                            <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                          <div className="absolute inset-0 flex items-center justify-center bg-[#F7FAF7]/80 rounded-lg">
+                            <div className="w-3.5 h-3.5 border-2 border-[#0C2A3A] border-t-transparent rounded-full animate-spin" />
                           </div>
                         )}
                       </div>
@@ -877,13 +877,13 @@ export default function Shipments() {
                       <div className="flex gap-1.5 justify-end">
                         {editingShipment === s.id ? (
                           <>
-                            <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
-                            <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors" title="Cancel"><X size={15} /></button>
+                            <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
+                            <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
                           </>
                         ) : (
                           <>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-200 hover:bg-blue-50 transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                           </>
                         )}
                       </div>
@@ -894,12 +894,12 @@ export default function Shipments() {
             </table>
           </div>
         ) : (
-          <div className="px-6 py-16 text-center enterprise-grid-bg bg-slate-50/50">
-            <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto mb-3 shadow-xs">
+          <div className="px-6 py-16 text-center enterprise-grid-bg bg-[#EDF2ED]/70">
+            <div className="w-10 h-10 rounded-lg bg-[#0C2A3A] flex items-center justify-center text-[#E2E9E2] mx-auto mb-3 shadow-xs">
               <Truck size={20} />
             </div>
-            <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide">No fleet units detected</p>
-            <p className="text-xs text-slate-500 mt-1">Create a new dispatch above to initiate live route tracking.</p>
+            <p className="text-sm font-semibold text-[#0C2A3A] uppercase tracking-wide">No fleet units detected</p>
+            <p className="text-xs text-[#43606E] mt-1">Create a new dispatch above to initiate live route tracking.</p>
           </div>
         )}
       </div>

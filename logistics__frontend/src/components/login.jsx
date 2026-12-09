@@ -132,23 +132,23 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-slate-100 enterprise-grid-bg p-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
-        <div className="bg-slate-900 px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[#E2E9E2] enterprise-grid-bg p-4">
+      <div className="w-full max-w-md bg-[#F7FAF7] rounded-xl shadow-sm border border-[#C8D4C8] overflow-hidden">
+        <div className="bg-[#0C2A3A] px-6 py-5 border-b border-[#164258] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+            <div className="w-9 h-9 bg-[#E2E9E2] rounded-lg flex items-center justify-center text-[#0C2A3A]">
               {isMfaStep ? <Lock size={18} /> : <KeyRound size={18} />}
             </div>
             <div>
-              <h2 className="text-base font-bold text-white tracking-tight uppercase">VIREX LOGI</h2>
-              <p className="text-slate-400 text-xs">
+              <h2 className="text-base font-bold text-[#F7FAF7] tracking-tight uppercase">VIREX LOGI</h2>
+              <p className="text-[#B8C7C0] text-xs">
                 {isMfaStep
                   ? 'Two-Factor Verification'
                   : (isRegister ? 'Create Customer Account' : 'Logistics Control Service')}
               </p>
             </div>
           </div>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#E2E9E2]/15 text-[#E2E9E2] border border-[#E2E9E2]/30">
             Enterprise
           </span>
         </div>
@@ -167,7 +167,7 @@ export default function Login() {
 
           {isMfaStep ? (
             <div className="space-y-1.5">
-              <label htmlFor="mfa-code-input" className="block text-xs font-medium text-slate-700">
+              <label htmlFor="mfa-code-input" className="block text-xs font-medium text-[#0C2A3A]">
                 Authenticator or Recovery Code
               </label>
               <input
@@ -177,7 +177,7 @@ export default function Login() {
                 onChange={(e) => setMfaCode(e.target.value)}
                 placeholder="123456 or XXXX-XXXX"
                 autoComplete="one-time-code"
-                className="w-full h-10 bg-slate-50 border border-slate-200 px-3 rounded-lg focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 font-mono text-sm font-semibold tracking-widest text-center transition-all"
+                className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] font-mono text-sm font-semibold tracking-widest text-center transition-all"
                 required
               />
             </div>
@@ -186,7 +186,7 @@ export default function Login() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="login-portal-select"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-[#0C2A3A]"
                 >
                   Login Portal
                 </label>
@@ -195,7 +195,7 @@ export default function Login() {
                   aria-label="Login Portal"
                   value={portalRole}
                   onChange={(e) => handlePortalChange(e.target.value)}
-                  className="w-full h-10 bg-slate-50 border border-slate-200 px-3 rounded-lg focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 text-sm font-medium transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] text-sm font-medium transition-all"
                 >
                   {PORTAL_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -206,7 +206,7 @@ export default function Login() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="login-email-input" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="login-email-input" className="block text-xs font-medium text-[#0C2A3A]">
                   Email
                 </label>
                 <input
@@ -215,13 +215,13 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. admin@virex.com"
-                  className="w-full h-10 bg-slate-50 border border-slate-200 px-3 rounded-lg focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 placeholder:text-slate-400 text-sm transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#66808C] text-sm transition-all"
                   required
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="login-password-input" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="login-password-input" className="block text-xs font-medium text-[#0C2A3A]">
                   Security Key
                 </label>
                 <input
@@ -231,22 +231,22 @@ export default function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••"
                   minLength={isRegister ? 12 : undefined}
-                  className="w-full h-10 bg-slate-50 border border-slate-200 px-3 rounded-lg focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none text-slate-900 placeholder:text-slate-400 text-sm transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#66808C] text-sm transition-all"
                   required
                 />
               </div>
 
               {isRegister ? (
-                <div className="space-y-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+                <div className="space-y-1.5 text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3.5 py-2.5">
                   <p>
                     Use 12–128 characters including uppercase, lowercase, a digit, and a special character (without your email).
                   </p>
                   <p>
-                    Self-registration provisions a standard <span className="font-semibold text-slate-800">Customer</span> account.
+                    Self-registration provisions a standard <span className="font-semibold text-[#0C2A3A]">Customer</span> account.
                   </p>
                 </div>
               ) : !isCustomerPortal && (
-                <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5">
+                <div className="text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3.5 py-2.5">
                   Privileged {portalRole === PORTAL_ROLES.ADMIN ? 'Admin' : 'Operator'} access requires designated credentials provisioned by an administrator.
                 </div>
               )}
@@ -256,7 +256,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || retryCountdown > 0}
-            className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
           >
             {loading
               ? (isMfaStep ? 'Verifying...' : (isRegister ? 'Registering...' : 'Authorizing...'))
@@ -273,7 +273,7 @@ export default function Login() {
                   setMfaCode('');
                   setError('');
                 }}
-                className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors"
+                className="text-xs font-medium text-[#0C2A3A] hover:text-[#16445C] underline-offset-2 hover:underline transition-colors"
               >
                 Back to Sign In
               </button>
@@ -285,14 +285,14 @@ export default function Login() {
                   setError('');
                   setRetryCountdown(0);
                 }}
-                className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors"
+                className="text-xs font-medium text-[#0C2A3A] hover:text-[#16445C] underline-offset-2 hover:underline transition-colors"
               >
                 {isRegister ? 'Already have an account? Sign In' : 'Need an account? Create Account'}
               </button>
             ) : null}
           </div>
 
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-center">
+          <div className="pt-4 border-t border-[#DCE5DC] flex items-center justify-center">
             <div className="inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
               <ShieldCheck size={13} className="text-emerald-600" />
               <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">

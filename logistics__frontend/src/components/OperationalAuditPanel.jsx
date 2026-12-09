@@ -57,17 +57,17 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
     <div
       role="dialog"
       aria-label="Operational Audit History"
-      className="fixed inset-0 z-[120] flex items-center justify-end bg-slate-900/50 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-end bg-[#0C2A3A]/50 backdrop-blur-sm"
     >
-      <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col border-l border-slate-200">
-        <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div className="bg-[#F7FAF7] w-full max-w-3xl h-full shadow-2xl flex flex-col border-l border-[#C8D4C8]">
+        <div className="px-6 py-5 border-b border-[#164258] flex items-center justify-between bg-[#0C2A3A] text-[#F7FAF7]">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-slate-900 text-white rounded-xl">
+            <div className="p-2.5 bg-[#E2E9E2] text-[#0C2A3A] rounded-xl">
               <History size={20} />
             </div>
             <div>
-              <h2 className="text-lg font-black text-slate-900">Operational Audit History</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-lg font-bold text-[#F7FAF7]">Operational Audit History</h2>
+              <p className="text-xs text-[#B8C7C0]">
                 Immutable state transitions, version bumps, and inventory deltas
               </p>
             </div>
@@ -77,7 +77,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               onClick={loadAudit}
               disabled={loading}
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+              className="p-2 rounded-xl bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
               title="Refresh audit entries"
             >
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -86,14 +86,14 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               onClick={onClose}
               aria-label="Close audit history"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+              className="p-2 rounded-xl bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
             >
               <X size={16} />
             </button>
           </div>
         </div>
 
-        <div className="px-6 py-3 border-b border-slate-100 bg-white flex flex-wrap gap-3">
+        <div className="px-6 py-3 border-b border-[#C8D4C8] bg-[#EDF2ED] flex flex-wrap gap-3">
           <select
             aria-label="Filter by entity type"
             value={entityType}
@@ -101,7 +101,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setPage(0);
               setEntityType(e.target.value);
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+            className="px-3 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-xl text-xs font-bold text-[#0C2A3A]"
           >
             <option value="">All Entities</option>
             <option value="INVENTORY">INVENTORY</option>
@@ -115,7 +115,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setPage(0);
               setActionFilter(e.target.value);
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+            className="px-3 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-xl text-xs font-bold text-[#0C2A3A]"
           >
             <option value="">All Actions</option>
             <option value="STOCK_ADJUSTED">STOCK_ADJUSTED</option>
@@ -137,11 +137,11 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setActorFilter(e.target.value);
             }}
             placeholder="Filter actor email..."
-            className="flex-1 min-w-[160px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
+            className="flex-1 min-w-[160px] px-3 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-xl text-xs font-semibold text-[#0C2A3A]"
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-slate-50/50">
+        <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-[#E2E9E2]/60">
           {error && (
             <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
               {error}
@@ -149,50 +149,50 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
           )}
 
           {loading && entries.length === 0 ? (
-            <p className="text-center text-xs font-bold text-slate-400 py-12">LOADING AUDIT TRAIL...</p>
+            <p className="text-center text-xs font-bold text-[#43606E] py-12">LOADING AUDIT TRAIL...</p>
           ) : entries.length === 0 ? (
-            <p className="text-center text-xs font-bold text-slate-400 py-12">No audit records match these filters.</p>
+            <p className="text-center text-xs font-bold text-[#43606E] py-12">No audit records match these filters.</p>
           ) : (
             entries.map((entry) => {
               const expanded = expandedId === entry.id;
               return (
                 <div
                   key={entry.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2"
+                  className="bg-[#F7FAF7] rounded-2xl border border-[#C8D4C8] p-4 shadow-sm space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-50 text-blue-700 border border-blue-100">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#0C2A3A]/10 text-[#0C2A3A] border border-[#0C2A3A]/20">
                         {entry.action}
                       </span>
-                      <span className="text-xs font-black text-slate-900">
+                      <span className="text-xs font-bold text-[#0C2A3A]">
                         {entry.entityType} #{entry.entityId}
                       </span>
                       {entry.referenceCode && (
-                        <span className="text-[11px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">
+                        <span className="text-[11px] font-mono bg-[#EDF2ED] px-2 py-0.5 rounded text-[#43606E] border border-[#C8D4C8]">
                           {entry.referenceCode}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-400 font-medium">
+                    <span className="text-[11px] text-[#66808C] font-medium">
                       {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ''}
                     </span>
                   </div>
 
-                  <p className="text-xs font-semibold text-slate-700">{entry.summary}</p>
+                  <p className="text-xs font-semibold text-[#0C2A3A]">{entry.summary}</p>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#43606E] pt-1">
                     <div className="flex items-center gap-2">
                       <ShieldCheck size={13} className="text-emerald-600" />
-                      <span className="font-bold text-slate-700">{entry.actorEmail}</span>
+                      <span className="font-bold text-[#0C2A3A]">{entry.actorEmail}</span>
                       {entry.actorRole && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-black uppercase text-slate-600">
+                        <span className="px-1.5 py-0.5 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[10px] font-bold uppercase text-[#0C2A3A]">
                           {entry.actorRole}
                         </span>
                       )}
                       {(entry.previousVersion !== null && entry.previousVersion !== undefined) ||
                       (entry.newVersion !== null && entry.newVersion !== undefined) ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-[10px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0C2A3A] text-[#E2E9E2] font-mono text-[10px] font-bold">
                           v{entry.previousVersion ?? '-'} <ArrowRight size={10} /> v{entry.newVersion ?? '-'}
                         </span>
                       ) : null}
@@ -200,7 +200,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
                     <button
                       type="button"
                       onClick={() => setExpandedId(expanded ? null : entry.id)}
-                      className="text-blue-600 hover:underline font-bold"
+                      className="text-[#0C2A3A] hover:underline font-bold"
                     >
                       {expanded ? 'Hide State Diff' : 'View State Diff'}
                     </button>
@@ -213,16 +213,16 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
                   )}
 
                   {expanded && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#DCE5DC]">
                       <div>
-                        <p className="text-[10px] font-black uppercase text-slate-400 mb-1">Before State</p>
-                        <pre className="text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-2.5 overflow-x-auto text-slate-700">
+                        <p className="text-[10px] font-bold uppercase text-[#43606E] mb-1">Before State</p>
+                        <pre className="text-[11px] bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl p-2.5 overflow-x-auto text-[#0C2A3A]">
                           {formatStateJson(entry.previousState)}
                         </pre>
                       </div>
                       <div>
-                        <p className="text-[10px] font-black uppercase text-slate-400 mb-1">After State</p>
-                        <pre className="text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-2.5 overflow-x-auto text-slate-700">
+                        <p className="text-[10px] font-bold uppercase text-[#43606E] mb-1">After State</p>
+                        <pre className="text-[11px] bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl p-2.5 overflow-x-auto text-[#0C2A3A]">
                           {formatStateJson(entry.newState)}
                         </pre>
                       </div>
@@ -234,8 +234,8 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
           )}
         </div>
 
-        <div className="px-6 py-3 border-t border-slate-200 bg-white flex items-center justify-between text-xs">
-          <span className="text-slate-500 font-medium">
+        <div className="px-6 py-3 border-t border-[#C8D4C8] bg-[#EDF2ED] flex items-center justify-between text-xs">
+          <span className="text-[#43606E] font-medium">
             Page {page + 1} of {Math.max(1, totalPages)}
           </span>
           <div className="flex gap-2">
@@ -243,7 +243,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               disabled={page <= 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
             >
               Previous
             </button>
@@ -251,7 +251,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               disabled={page + 1 >= totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
             >
               Next
             </button>
