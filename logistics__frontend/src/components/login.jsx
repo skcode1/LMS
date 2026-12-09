@@ -132,11 +132,11 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[#E2E9E2] enterprise-grid-bg p-4">
-      <div className="w-full max-w-md bg-[#F7FAF7] rounded-xl shadow-sm border border-[#C8D4C8] overflow-hidden">
+    <div className="min-h-screen w-full flex items-center justify-center enterprise-grid-bg p-4">
+      <div className="w-full max-w-md bento-panel overflow-hidden">
         <div className="bg-[#0C2A3A] px-6 py-5 border-b border-[#164258] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-[#E2E9E2] rounded-lg flex items-center justify-center text-[#0C2A3A]">
+            <div className="w-10 h-10 bg-[#E2E9E2] rounded-2xl flex items-center justify-center text-[#0C2A3A]">
               {isMfaStep ? <Lock size={18} /> : <KeyRound size={18} />}
             </div>
             <div>
@@ -148,14 +148,14 @@ export default function Login() {
               </p>
             </div>
           </div>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#E2E9E2]/15 text-[#E2E9E2] border border-[#E2E9E2]/30">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#E2E9E2]/15 text-[#E2E9E2] border border-[#E2E9E2]/30">
             Enterprise
           </span>
         </div>
 
         <form className="p-6 space-y-4" onSubmit={handleSubmit}>
           {error && (
-            <div role="alert" className="bg-rose-50 text-rose-700 text-xs font-medium p-3 rounded-lg border border-rose-200 flex flex-col items-center text-center gap-1">
+            <div role="alert" className="bg-rose-50 text-rose-700 text-xs font-medium p-3 rounded-2xl border border-rose-200 flex flex-col items-center text-center gap-1">
               <span>{error}</span>
               {retryCountdown > 0 && (
                 <span className="font-mono text-[11px] text-rose-600 tabular-nums">
@@ -177,7 +177,7 @@ export default function Login() {
                 onChange={(e) => setMfaCode(e.target.value)}
                 placeholder="123456 or XXXX-XXXX"
                 autoComplete="one-time-code"
-                className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] font-mono text-sm font-semibold tracking-widest text-center transition-all"
+                className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] font-mono text-sm font-semibold tracking-widest text-center transition-all"
                 required
               />
             </div>
@@ -195,7 +195,7 @@ export default function Login() {
                   aria-label="Login Portal"
                   value={portalRole}
                   onChange={(e) => handlePortalChange(e.target.value)}
-                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] text-sm font-medium transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] text-sm font-medium transition-all"
                 >
                   {PORTAL_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -215,7 +215,7 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. admin@virex.com"
-                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#66808C] text-sm transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#43606E] text-sm transition-all"
                   required
                 />
               </div>
@@ -231,13 +231,13 @@ export default function Login() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••"
                   minLength={isRegister ? 12 : undefined}
-                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#66808C] text-sm transition-all"
+                  className="w-full h-10 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none text-[#0C2A3A] placeholder:text-[#43606E] text-sm transition-all"
                   required
                 />
               </div>
 
               {isRegister ? (
-                <div className="space-y-1.5 text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3.5 py-2.5">
+                <div className="space-y-1.5 text-xs text-[#43606E] bento-subcard px-3.5 py-2.5">
                   <p>
                     Use 12–128 characters including uppercase, lowercase, a digit, and a special character (without your email).
                   </p>
@@ -246,7 +246,7 @@ export default function Login() {
                   </p>
                 </div>
               ) : !isCustomerPortal && (
-                <div className="text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3.5 py-2.5">
+                <div className="text-xs text-[#43606E] bento-subcard px-3.5 py-2.5">
                   Privileged {portalRole === PORTAL_ROLES.ADMIN ? 'Admin' : 'Operator'} access requires designated credentials provisioned by an administrator.
                 </div>
               )}
@@ -256,7 +256,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || retryCountdown > 0}
-            className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 shadow-xs"
           >
             {loading
               ? (isMfaStep ? 'Verifying...' : (isRegister ? 'Registering...' : 'Authorizing...'))

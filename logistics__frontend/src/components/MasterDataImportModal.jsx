@@ -121,7 +121,7 @@ export default function MasterDataImportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2A3A]/50 backdrop-blur-xs p-4">
-      <div className="bg-[#F7FAF7] w-full max-w-2xl rounded-xl border border-[#C8D4C8] shadow-xl overflow-hidden">
+      <div className="bg-[#F7FAF7] w-full max-w-2xl rounded-3xl border border-[#C8D4C8] shadow-2xl overflow-hidden">
         <div className="px-6 py-4 bg-[#0C2A3A] text-[#F7FAF7] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Upload size={18} className="text-[#E2E9E2]" />
@@ -135,7 +135,7 @@ export default function MasterDataImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#B8C7C0] hover:text-white hover:bg-[#143D52] transition-colors"
+            className="p-1.5 rounded-full text-[#B8C7C0] hover:text-white hover:bg-[#143D52] transition-colors"
           >
             <X size={18} />
           </button>
@@ -147,14 +147,14 @@ export default function MasterDataImportModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#43606E] mb-1.5">
                 Dataset
               </label>
-              <div className="flex gap-1.5 bg-[#E2E9E2] p-1 rounded-lg">
+              <div className="flex gap-1.5 bg-[#E2E9E2] p-1 rounded-full">
                 {isAdmin && (
                   <button
                     type="button"
                     onClick={() => handleDomainChange('locations')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                    className={`flex-1 py-1.5 px-2.5 rounded-full text-xs font-medium transition-colors ${
                       domain === 'locations'
-                        ? 'bg-[#F7FAF7] text-[#0C2A3A] shadow-xs'
+                        ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-xs'
                         : 'text-[#43606E] hover:text-[#0C2A3A]'
                     }`}
                   >
@@ -164,9 +164,9 @@ export default function MasterDataImportModal({
                 <button
                   type="button"
                   onClick={() => handleDomainChange('vehicles')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-full text-xs font-medium transition-colors ${
                     domain === 'vehicles'
-                      ? 'bg-[#F7FAF7] text-[#0C2A3A] shadow-xs'
+                      ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-xs'
                       : 'text-[#43606E] hover:text-[#0C2A3A]'
                   }`}
                 >
@@ -175,9 +175,9 @@ export default function MasterDataImportModal({
                 <button
                   type="button"
                   onClick={() => handleDomainChange('inventory')}
-                  className={`flex-1 py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-full text-xs font-medium transition-colors ${
                     domain === 'inventory'
-                      ? 'bg-[#F7FAF7] text-[#0C2A3A] shadow-xs'
+                      ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-xs'
                       : 'text-[#43606E] hover:text-[#0C2A3A]'
                   }`}
                 >
@@ -190,16 +190,16 @@ export default function MasterDataImportModal({
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#43606E] mb-1.5">
                 Format
               </label>
-              <div className="flex gap-1.5 bg-[#E2E9E2] p-1 rounded-lg">
+              <div className="flex gap-1.5 bg-[#E2E9E2] p-1 rounded-full">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('csv');
                     setErrorMessage(null);
                   }}
-                  className={`flex-1 py-1.5 px-2.5 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'csv'
-                      ? 'bg-[#F7FAF7] text-[#0C2A3A] shadow-xs'
+                      ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-xs'
                       : 'text-[#43606E] hover:text-[#0C2A3A]'
                   }`}
                 >
@@ -212,9 +212,9 @@ export default function MasterDataImportModal({
                     setMode('json');
                     setErrorMessage(null);
                   }}
-                  className={`flex-1 py-1.5 px-2.5 rounded-md text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     mode === 'json'
-                      ? 'bg-[#F7FAF7] text-[#0C2A3A] shadow-xs'
+                      ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-xs'
                       : 'text-[#43606E] hover:text-[#0C2A3A]'
                   }`}
                 >
@@ -226,7 +226,7 @@ export default function MasterDataImportModal({
           </div>
 
           {mode === 'csv' ? (
-            <div className="border-2 border-dashed border-[#B7C7B7] rounded-xl p-5 bg-[#EDF2ED] text-center space-y-2">
+            <div className="border-2 border-dashed border-[#B7C7B7] rounded-2xl p-5 bg-[#EDF2ED] text-center space-y-2">
               <FileSpreadsheet size={24} className="mx-auto text-[#43606E]" />
               <p className="text-xs font-medium text-[#0C2A3A]">
                 Select a UTF-8 CSV file for <span className="font-mono font-semibold">{domain}</span>
@@ -235,7 +235,7 @@ export default function MasterDataImportModal({
                 type="file"
                 accept=".csv,text/csv"
                 onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-                className="block w-full text-xs text-[#43606E] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#C8D4C8] file:text-xs file:font-medium file:bg-[#F7FAF7] file:text-[#0C2A3A] hover:file:bg-[#E2E9E2]"
+                className="block w-full text-xs text-[#43606E] file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border file:border-[#C8D4C8] file:text-xs file:font-medium file:bg-[#F7FAF7] file:text-[#0C2A3A] hover:file:bg-[#E2E9E2]"
               />
             </div>
           ) : (
@@ -247,20 +247,20 @@ export default function MasterDataImportModal({
                 rows={10}
                 value={jsonText}
                 onChange={(e) => setJsonText(e.target.value)}
-                className="w-full p-3 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] font-mono text-xs text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none"
+                className="w-full p-3 rounded-2xl border border-[#C8D4C8] bg-[#EDF2ED] font-mono text-xs text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none"
               />
             </div>
           )}
 
           {errorMessage && (
-            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+            <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
               <AlertCircle size={15} className="shrink-0 mt-0.5 text-rose-600" />
               <div className="break-words">{errorMessage}</div>
             </div>
           )}
 
           {result && (
-            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+            <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
               <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600" />
               <div>
                 Imported <span className="font-semibold tabular-nums">{result.processedCount}</span> {result.entityType.toLowerCase()} record(s)
@@ -273,14 +273,14 @@ export default function MasterDataImportModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED] transition-colors"
+              className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED] transition-colors"
             >
               Close
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-medium inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+              className="px-5 h-9 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
             >
               <Upload size={13} />
               {submitting ? 'Importing...' : 'Run Import'}

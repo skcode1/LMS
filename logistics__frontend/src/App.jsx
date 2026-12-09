@@ -34,52 +34,60 @@ function RequireGuest({ children }) {
   return children;
 }
 
+function AppShell() {
+  const { user } = useAuth();
+
+  return (
+    <div className="min-h-screen text-[#0C2A3A] font-sans flex flex-col">
+      <Navbar />
+      <main className={`flex-1 ${user ? 'lg:pl-20 pb-20 lg:pb-8' : ''}`}>
+        <Routes>
+          <Route path="/" element={<RequireAuth />} />
+          <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
+
+          <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
+            <Route
+              path="customer/dashboard"
+              element={<PortalDashboard portalRole={PORTAL_ROLES.CUSTOMER} />}
+            />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.OPERATOR]} />}>
+            <Route
+              path="operator/dashboard"
+              element={<PortalDashboard portalRole={PORTAL_ROLES.OPERATOR} />}
+            />
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.ADMIN]} />}>
+            <Route
+              path="admin/dashboard"
+              element={<PortalDashboard portalRole={PORTAL_ROLES.ADMIN} />}
+            />
+          </Route>
+
+          <Route element={<ProtectedRoute allowWhenPasswordExpired />}>
+            <Route path="security" element={<SecuritySettings />} />
+          </Route>
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="dashboard" element={<PortalHomeRedirect />} />
+            <Route path="inventory" element={<Inventory />} />
+            <Route path="shipments" element={<Shipments />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="*" element={<PortalHomeRedirect />} />
+          </Route>
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans flex flex-col">
-          <Navbar />
-          <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<RequireAuth />} />
-              <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
-
-              <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
-                <Route
-                  path="customer/dashboard"
-                  element={<PortalDashboard portalRole={PORTAL_ROLES.CUSTOMER} />}
-                />
-              </Route>
-
-              <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.OPERATOR]} />}>
-                <Route
-                  path="operator/dashboard"
-                  element={<PortalDashboard portalRole={PORTAL_ROLES.OPERATOR} />}
-                />
-              </Route>
-
-              <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.ADMIN]} />}>
-                <Route
-                  path="admin/dashboard"
-                  element={<PortalDashboard portalRole={PORTAL_ROLES.ADMIN} />}
-                />
-              </Route>
-
-              <Route element={<ProtectedRoute allowWhenPasswordExpired />}>
-                <Route path="security" element={<SecuritySettings />} />
-              </Route>
-
-              <Route element={<ProtectedRoute />}>
-                <Route path="dashboard" element={<PortalHomeRedirect />} />
-                <Route path="inventory" element={<Inventory />} />
-                <Route path="shipments" element={<Shipments />} />
-                <Route path="orders" element={<Orders />} />
-                <Route path="*" element={<PortalHomeRedirect />} />
-              </Route>
-            </Routes>
-          </main>
-        </div>
+        <AppShell />
       </BrowserRouter>
     </AuthProvider>
   );

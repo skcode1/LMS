@@ -18,11 +18,11 @@ function InventoryStat({ title, value, color, icon, onClick }) {
   return (
     <div
       onClick={onClick}
-      className="bg-[#F7FAF7] p-4 rounded-xl border border-[#C8D4C8] shadow-xs hover:border-[#9EB2A0] transition-colors cursor-pointer flex flex-col justify-between gap-2"
+      className="bento-panel p-4 sm:p-5 hover:border-[#9EB2A0] transition-colors cursor-pointer flex flex-col justify-between gap-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[#43606E] text-xs font-semibold uppercase tracking-wider">{title}</p>
-        <div className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg">{icon}</div>
+        <div className="p-2 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl">{icon}</div>
       </div>
       <h2 className={`text-2xl font-bold tabular-nums tracking-tight ${accent[color]}`}>{value}</h2>
     </div>
@@ -192,8 +192,8 @@ export default function Inventory() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6">
+        <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading inventory...
         </div>
       </div>
@@ -201,7 +201,7 @@ export default function Inventory() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -213,7 +213,7 @@ export default function Inventory() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Inventory & Stock Ledger</h1>
           <p className="text-xs text-[#43606E] mt-0.5">
@@ -224,7 +224,7 @@ export default function Inventory() {
           type="button"
           onClick={() => setIsAddModalOpen(true)}
           title="Add New Asset"
-          className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-sm font-medium px-3.5 h-9 rounded-lg transition-colors shrink-0 self-start sm:self-center"
+          className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0 self-start sm:self-center shadow-xs"
         >
           <PlusCircle size={15} />
           <span>Add SKU</span>
@@ -239,7 +239,7 @@ export default function Inventory() {
       </div>
 
       {itemsList.length === 0 && !searchQuery && activeTab === 'all' && canImportMasterData && (
-        <div className="bg-[#0C2A3A] text-[#F7FAF7] rounded-xl border border-[#164258] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="harbour-glass text-[#F7FAF7] border border-[#164258] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
           <div>
             <p className="text-sm font-semibold">No Inventory SKUs Onboarded</p>
             <p className="text-xs text-[#B8C7C0] mt-0.5">
@@ -249,7 +249,7 @@ export default function Inventory() {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-lg transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0"
           >
             <Upload size={14} />
             <span>Import Master Data CSV/JSON</span>
@@ -265,39 +265,39 @@ export default function Inventory() {
         userRole={user?.role}
       />
 
-      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs overflow-hidden flex flex-col">
+      <div className="bento-panel overflow-hidden flex flex-col">
         <div className="px-5 py-4 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-[#0C2A3A] rounded-lg text-[#E2E9E2]">
+            <div className="p-2 bg-[#0C2A3A] rounded-xl text-[#E2E9E2]">
               <HardDrive size={16} />
             </div>
             <h2 className="text-sm font-semibold text-[#0C2A3A]">Stock Ledger</h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
               {filteredItems.length}
             </span>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#66808C]" size={15} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#43606E]" size={15} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search SKUs, name, brand..."
-              className="w-full h-9 pl-9 pr-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#66808C]"
+              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#43606E]"
             />
           </div>
         </div>
 
-        <div className="border-b border-[#C8D4C8] bg-[#EDF2ED] px-4 flex gap-1 overflow-x-auto">
+        <div className="border-b border-[#C8D4C8] bg-[#EDF2ED]/90 px-4 py-2 flex gap-1.5 overflow-x-auto">
           {categories.map(cat => (
             <button
               type="button"
               key={cat.id}
               onClick={() => setActiveTab(cat.id)}
-              className={`px-3 py-2.5 text-xs whitespace-nowrap transition-colors border-b-2 ${
+              className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
                 activeTab === cat.id
-                  ? 'border-[#0C2A3A] text-[#0C2A3A] font-semibold'
-                  : 'border-transparent text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]'
+                  ? 'bg-[#0C2A3A] text-[#E2E9E2] font-semibold shadow-xs'
+                  : 'text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]'
               }`}
             >
               {cat.label}
@@ -307,33 +307,33 @@ export default function Inventory() {
 
         {isAddModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2A3A]/50 backdrop-blur-xs p-4">
-            <div className="bg-[#F7FAF7] w-full max-w-xl rounded-xl shadow-xl border border-[#C8D4C8] overflow-hidden">
+            <div className="bg-[#F7FAF7] w-full max-w-xl rounded-3xl shadow-2xl border border-[#C8D4C8] overflow-hidden">
               <div className="px-6 py-4 border-b border-[#164258] flex justify-between items-center bg-[#0C2A3A] text-[#F7FAF7]">
                 <div>
                   <h2 className="text-base font-semibold">Add New Asset</h2>
                   <p className="text-xs text-[#B8C7C0]">Register product specifications and warehouse allocation.</p>
                 </div>
-                <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-lg transition-colors"><X size={18} /></button>
+                <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-full transition-colors"><X size={18} /></button>
               </div>
               <form onSubmit={handleSaveItem} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Product Name</label>
-                    <input required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. MacBook Pro" onChange={(e) => setNewItem({...newItem, name: e.target.value})} />
+                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. MacBook Pro" onChange={(e) => setNewItem({...newItem, name: e.target.value})} />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Brand</label>
-                    <input required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. Apple" onChange={(e) => setNewItem({...newItem, brand: e.target.value})} />
+                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. Apple" onChange={(e) => setNewItem({...newItem, brand: e.target.value})} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Variant / Model</label>
-                    <input className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. 16GB / 512GB" onChange={(e) => setNewItem({...newItem, variant: e.target.value})} />
+                    <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. 16GB / 512GB" onChange={(e) => setNewItem({...newItem, variant: e.target.value})} />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Category</label>
-                    <select className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, category: e.target.value})}>
+                    <select className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, category: e.target.value})}>
                       <option value="ELECTRONICS">Electronics</option>
                       <option value="APPAREL">Apparel</option>
                       <option value="HOME_KITCHEN">Home & Kitchen</option>
@@ -347,30 +347,30 @@ export default function Inventory() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">SKU Code</label>
-                    <input required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="AP-MBP-16" onChange={(e) => setNewItem({...newItem, sku: e.target.value})} />
+                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="AP-MBP-16" onChange={(e) => setNewItem({...newItem, sku: e.target.value})} />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Stock Count</label>
-                    <input type="number" required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: parseInt(e.target.value) || 0})} />
+                    <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: parseInt(e.target.value) || 0})} />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Price</label>
-                    <input type="number" required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: parseFloat(e.target.value) || 0})} />
+                    <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: parseFloat(e.target.value) || 0})} />
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Warehouse</label>
-                    <input required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Main DC" onChange={(e) => setNewItem({...newItem, warehouse: e.target.value})} />
+                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Main DC" onChange={(e) => setNewItem({...newItem, warehouse: e.target.value})} />
                   </div>
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[#0C2A3A]">Zone / Location</label>
-                  <input required className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Zone B-12" onChange={(e) => setNewItem({...newItem, location: e.target.value})} />
+                  <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Zone B-12" onChange={(e) => setNewItem({...newItem, location: e.target.value})} />
                 </div>
                 <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#C8D4C8]">
-                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-3.5 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                  <button type="submit" className="px-4 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-medium rounded-lg transition-colors">Confirm & Save</button>
+                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
+                  <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-full transition-colors">Confirm & Save</button>
                 </div>
               </form>
             </div>
@@ -393,10 +393,10 @@ export default function Inventory() {
                 <tr key={item.id} className={`transition-colors ${editingId === item.id ? 'bg-[#E2E9E2]/60' : 'hover:bg-[#EDF2ED]/70'}`}>
                   <td className="px-5 py-3.5">
                     {editingId === item.id ? (
-                      <input value={editForm.name} onChange={(e) => setEditForm({...editForm, name: e.target.value})} className="w-full h-8 px-2.5 bg-white border border-[#0C2A3A]/40 rounded-md text-sm font-medium text-[#0C2A3A] outline-none focus:ring-2 focus:ring-[#0C2A3A]/20" />
+                      <input value={editForm.name} onChange={(e) => setEditForm({...editForm, name: e.target.value})} className="w-full h-8 px-2.5 bg-white border border-[#0C2A3A]/40 rounded-xl text-sm font-medium text-[#0C2A3A] outline-none focus:ring-2 focus:ring-[#0C2A3A]/20" />
                     ) : (
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg flex items-center justify-center text-xs font-semibold text-[#0C2A3A] shrink-0">
+                        <div className="w-8 h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full flex items-center justify-center text-xs font-semibold text-[#0C2A3A] shrink-0">
                           {item.category?.charAt(0) || 'P'}
                         </div>
                         <div className="min-w-0">
@@ -408,15 +408,15 @@ export default function Inventory() {
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === item.id ? (
-                      <input value={editForm.sku} onChange={(e) => setEditForm({...editForm, sku: e.target.value})} className="w-full h-8 px-2.5 bg-white border border-[#C8D4C8] rounded-md font-mono text-xs text-[#0C2A3A] outline-none focus:border-[#0C2A3A]" />
+                      <input value={editForm.sku} onChange={(e) => setEditForm({...editForm, sku: e.target.value})} className="w-full h-8 px-2.5 bg-white border border-[#C8D4C8] rounded-xl font-mono text-xs text-[#0C2A3A] outline-none focus:border-[#0C2A3A]" />
                     ) : (
-                      <span className="font-mono text-xs bg-[#EDF2ED] text-[#0C2A3A] px-2 py-0.5 rounded border border-[#C8D4C8]">{item.sku}</span>
+                      <span className="font-mono text-xs bg-[#EDF2ED] text-[#0C2A3A] px-2.5 py-0.5 rounded-full border border-[#C8D4C8]">{item.sku}</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === item.id ? (
                       <div className="flex flex-col gap-1 w-40">
-                        <input type="range" min="0" max="1000" step="10" value={editForm.stock} onChange={(e) => setEditForm({...editForm, stock: parseInt(e.target.value)})} className="w-full h-1.5 bg-[#C8D4C8] rounded-lg appearance-none cursor-pointer accent-[#0C2A3A]" />
+                        <input type="range" min="0" max="1000" step="10" value={editForm.stock} onChange={(e) => setEditForm({...editForm, stock: parseInt(e.target.value)})} className="w-full h-1.5 bg-[#C8D4C8] rounded-full appearance-none cursor-pointer accent-[#0C2A3A]" />
                         <span className="font-mono text-xs font-medium text-[#43606E] tabular-nums">{editForm.stock} qty</span>
                       </div>
                     ) : (
@@ -431,7 +431,7 @@ export default function Inventory() {
                         )}
                         <StockBadge qty={item.availableQuantity ?? item.stock} />
                         {item.version !== undefined && item.version !== null && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
                             v{item.version}
                           </span>
                         )}
@@ -444,20 +444,20 @@ export default function Inventory() {
                         <MapPin size={13} className="text-[#43606E]" />
                         <span>{item.warehouse}</span>
                       </div>
-                      <p className="text-xs font-mono text-[#66808C] uppercase mt-0.5">{item.location}</p>
+                      <p className="text-xs font-mono text-[#43606E] uppercase mt-0.5">{item.location}</p>
                     </div>
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex justify-end gap-1.5">
                       {editingId === item.id ? (
                         <>
-                          <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
-                          <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
+                          <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
+                          <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
                         </>
                       ) : (
                         <>
-                          <button type="button" onClick={() => startEdit(item)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit"><Edit3 size={15} /></button>
-                          <button type="button" onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
+                          <button type="button" onClick={() => startEdit(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit"><Edit3 size={15} /></button>
+                          <button type="button" onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                         </>
                       )}
                     </div>
@@ -468,7 +468,7 @@ export default function Inventory() {
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center">
                     <div className="inline-flex flex-col items-center">
-                      <Package size={24} className="text-[#7FA0B0] mb-2" />
+                      <Package size={24} className="text-[#43606E] mb-2" />
                       <p className="text-sm font-medium text-[#0C2A3A]">No items found matching your criteria</p>
                       <p className="text-xs text-[#43606E] mt-0.5">Try clearing filters or add a new SKU to the ledger.</p>
                     </div>

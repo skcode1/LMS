@@ -115,17 +115,17 @@ export default function SecuritySettings() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0">
-            <Shield size={18} />
+          <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
+            <Shield size={19} />
           </div>
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Account Security & MFA</h1>
             <p className="text-xs text-[#43606E] mt-0.5 flex items-center gap-2">
               <span className="font-mono">{user?.email}</span>
               {user?.role && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]">
                   {user.role}
                 </span>
               )}
@@ -133,7 +133,7 @@ export default function SecuritySettings() {
           </div>
         </div>
 
-        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border self-start sm:self-center ${
+        <span className={`px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide border self-start sm:self-center ${
           mfaEnabled
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
             : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -145,7 +145,7 @@ export default function SecuritySettings() {
       {isPasswordExpired && (
         <div
           role="alert"
-          className="bg-amber-50 text-amber-900 text-xs font-medium p-4 rounded-xl border border-amber-200 flex items-start gap-2.5"
+          className="bg-amber-50 text-amber-900 text-xs font-medium p-4 rounded-2xl border border-amber-200 flex items-start gap-2.5"
         >
           <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
           <span>
@@ -155,12 +155,12 @@ export default function SecuritySettings() {
       )}
 
       {error && (
-        <div className="bg-rose-50 text-rose-700 text-xs font-medium p-3.5 rounded-xl border border-rose-200">
+        <div className="bg-rose-50 text-rose-700 text-xs font-medium p-3.5 rounded-2xl border border-rose-200">
           {error}
         </div>
       )}
       {statusMessage && (
-        <div className="bg-emerald-50 text-emerald-700 text-xs font-medium p-3.5 rounded-xl border border-emerald-200 flex items-center gap-2">
+        <div className="bg-emerald-50 text-emerald-700 text-xs font-medium p-3.5 rounded-2xl border border-emerald-200 flex items-center gap-2">
           <CheckCircle2 size={16} className="shrink-0" />
           <span>{statusMessage}</span>
         </div>
@@ -168,7 +168,7 @@ export default function SecuritySettings() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs p-5 space-y-4">
+          <div className="bento-panel p-5 sm:p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#0C2A3A]">TOTP Multi-Factor Authentication</h2>
@@ -176,7 +176,7 @@ export default function SecuritySettings() {
                   Protect privileged portal access using an RFC 6238 authenticator app and single-use backup codes.
                 </p>
               </div>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border shrink-0 ${
+              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border shrink-0 ${
                 mfaEnabled
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -189,17 +189,17 @@ export default function SecuritySettings() {
               <button
                 type="button"
                 onClick={handleStartSetup}
-                className="w-full h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 rounded-lg text-xs font-medium transition-colors"
+                className="w-full h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 rounded-full text-xs font-semibold transition-colors"
               >
                 Enroll TOTP Authenticator
               </button>
             )}
 
             {!isPasswordExpired && setupData && !mfaEnabled && (
-              <form onSubmit={handleEnableMfa} className="space-y-3 bg-[#EDF2ED] p-4 rounded-lg border border-[#C8D4C8]">
+              <form onSubmit={handleEnableMfa} className="space-y-3 bento-subcard p-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-semibold text-[#0C2A3A] uppercase tracking-wider">1. Add Secret Key to Authenticator App</p>
-                  <code className="block bg-[#F7FAF7] p-2.5 rounded-lg border border-[#C8D4C8] text-xs font-mono break-all text-[#0C2A3A]">
+                  <code className="block bg-[#F7FAF7] p-2.5 rounded-xl border border-[#C8D4C8] text-xs font-mono break-all text-[#0C2A3A]">
                     {setupData.secret}
                   </code>
                   <p className="text-[11px] font-mono text-[#43606E] break-all">URI: {setupData.otpauthUri}</p>
@@ -214,13 +214,13 @@ export default function SecuritySettings() {
                     value={verifyCode}
                     onChange={(e) => setVerifyCode(e.target.value)}
                     placeholder="123456"
-                    className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3 rounded-lg font-mono text-sm font-medium text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
+                    className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3.5 rounded-xl font-mono text-sm font-medium text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
                     required
                   />
                 </div>
                 <button
                   type="submit"
-                  className="w-full h-9 bg-[#0C2A3A] text-[#F7FAF7] px-4 rounded-lg text-xs font-medium hover:bg-[#16445C] transition-colors"
+                  className="w-full h-9 bg-[#0C2A3A] text-[#F7FAF7] px-4 rounded-full text-xs font-semibold hover:bg-[#16445C] transition-colors"
                 >
                   Verify & Enable MFA
                 </button>
@@ -228,18 +228,18 @@ export default function SecuritySettings() {
             )}
 
             {recoveryCodes.length > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3.5 space-y-2">
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2">
                 <p className="text-[11px] font-semibold text-amber-900 uppercase tracking-wider">One-Time Recovery Codes (shown once)</p>
                 <div className="grid grid-cols-2 gap-1.5 font-mono text-xs text-amber-950">
                   {recoveryCodes.map((code) => (
-                    <div key={code} className="bg-white px-2.5 py-1 rounded border border-amber-200">{code}</div>
+                    <div key={code} className="bg-white px-2.5 py-1 rounded-lg border border-amber-200">{code}</div>
                   ))}
                 </div>
               </div>
             )}
 
             {!isPasswordExpired && mfaEnabled && (
-              <form onSubmit={handleDisableMfa} className="space-y-3 bg-[#EDF2ED] p-4 rounded-lg border border-[#C8D4C8]">
+              <form onSubmit={handleDisableMfa} className="space-y-3 bento-subcard p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-[#0C2A3A] uppercase tracking-wider flex items-center gap-1.5">
                     <Key size={13} /> Disable Two-Factor Authentication
@@ -255,7 +255,7 @@ export default function SecuritySettings() {
                   value={disablePassword}
                   onChange={(e) => setDisablePassword(e.target.value)}
                   placeholder="Current password"
-                  className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3 rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
+                  className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3.5 rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
                   required
                 />
                 <input
@@ -263,12 +263,12 @@ export default function SecuritySettings() {
                   value={disableCode}
                   onChange={(e) => setDisableCode(e.target.value)}
                   placeholder="Current TOTP or recovery code"
-                  className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3 rounded-lg font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
+                  className="w-full h-9 bg-[#F7FAF7] border border-[#C8D4C8] px-3.5 rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
                   required
                 />
                 <button
                   type="submit"
-                  className="w-full h-9 bg-rose-600 text-white px-4 rounded-lg text-xs font-medium hover:bg-rose-700 transition-colors"
+                  className="w-full h-9 bg-rose-600 text-white px-4 rounded-full text-xs font-semibold hover:bg-rose-700 transition-colors"
                 >
                   Disable MFA
                 </button>
@@ -276,7 +276,7 @@ export default function SecuritySettings() {
             )}
           </div>
 
-          <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs p-5 space-y-3">
+          <div className="bento-panel p-5 sm:p-6 space-y-3">
             <h2 className="text-sm font-semibold text-[#0C2A3A]">Active Session Governance</h2>
             <p className="text-xs text-[#43606E] leading-relaxed">
               Immediately revoke all issued refresh token families and invalidate active JWT session claims across all browsers and devices.
@@ -284,7 +284,7 @@ export default function SecuritySettings() {
             <button
               type="button"
               onClick={logoutAll}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-medium text-rose-700 border border-rose-200 bg-rose-50/70 hover:bg-rose-100 rounded-lg transition-colors"
+              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-semibold text-rose-700 border border-rose-200 bg-rose-50/70 hover:bg-rose-100 rounded-full transition-colors"
             >
               <LogOut size={14} />
               Revoke All Active Sessions
@@ -292,7 +292,7 @@ export default function SecuritySettings() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs p-5 sm:p-6">
+        <div className="lg:col-span-7 bento-panel p-5 sm:p-6">
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="pb-3 border-b border-[#DCE5DC] flex items-center justify-between">
               <div>
@@ -304,7 +304,7 @@ export default function SecuritySettings() {
                   Rotating your password revokes active refresh sessions and requires re-authentication.
                 </p>
               </div>
-              <ShieldCheck size={18} className="text-[#7FA0B0] shrink-0" />
+              <ShieldCheck size={18} className="text-[#43606E] shrink-0" />
             </div>
 
             <div className="space-y-1.5">
@@ -317,7 +317,7 @@ export default function SecuritySettings() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Enter current password"
-                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
+                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
                 required
               />
             </div>
@@ -333,7 +333,7 @@ export default function SecuritySettings() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="New strong password (12+ chars)"
                 minLength={12}
-                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
+                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
                 required
               />
             </div>
@@ -349,12 +349,12 @@ export default function SecuritySettings() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Confirm new password"
                 minLength={12}
-                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3 rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
+                className="w-full h-9 bg-[#EDF2ED] border border-[#C8D4C8] px-3.5 rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
                 required
               />
             </div>
 
-            <div className="bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg p-3.5">
+            <div className="bento-subcard p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E] mb-2">
                 Enterprise Password Policy
               </p>
@@ -370,7 +370,7 @@ export default function SecuritySettings() {
               <button
                 type="submit"
                 disabled={passwordLoading}
-                className="w-full sm:w-auto bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-lg text-xs font-medium transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-full text-xs font-semibold transition-colors disabled:opacity-60"
               >
                 {passwordLoading ? 'Updating Password...' : 'Update Password'}
               </button>

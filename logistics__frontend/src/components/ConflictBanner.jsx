@@ -30,7 +30,7 @@ export default function ConflictBanner({ alert, onReload, onDismiss }) {
           <button
             type="button"
             onClick={onReload}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0C2A3A] text-[#F7FAF7] text-xs font-bold hover:bg-[#16445C] transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0C2A3A] text-[#F7FAF7] text-xs font-bold hover:bg-[#16445C] transition-colors"
           >
             <RefreshCw size={13} />
             Refresh Latest State
@@ -41,7 +41,7 @@ export default function ConflictBanner({ alert, onReload, onDismiss }) {
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss alert"
-            className="p-2 rounded-xl hover:bg-[#0C2A3A]/5 text-[#43606E]"
+            className="p-2 rounded-full hover:bg-[#0C2A3A]/5 text-[#43606E]"
           >
             <X size={15} />
           </button>

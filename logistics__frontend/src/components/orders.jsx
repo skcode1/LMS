@@ -15,10 +15,10 @@ function StatCard({ title, value, color, icon }) {
     red: "text-rose-700",
   };
   return (
-    <div className="bg-[#F7FAF7] p-4 rounded-xl border border-[#C8D4C8] shadow-xs hover:border-[#9EB2A0] transition-colors flex flex-col justify-between gap-2">
+    <div className="bento-panel p-4 sm:p-5 hover:border-[#9EB2A0] transition-colors flex flex-col justify-between gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[#43606E] text-xs font-semibold uppercase tracking-wider">{title}</p>
-        <div className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg">{icon}</div>
+        <div className="p-2 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl">{icon}</div>
       </div>
       <h2 className={`text-2xl font-bold tabular-nums tracking-tight ${accent[color]}`}>{value}</h2>
     </div>
@@ -48,7 +48,7 @@ function Input({ label, value, onChange, ...props }) {
     <div className="space-y-1 flex-1">
       <label className="text-xs font-medium text-[#0C2A3A]">{label}</label>
       <input
-        className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
+        className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all"
         value={value}
         onChange={e => onChange(e.target.value)}
         {...props}
@@ -207,8 +207,8 @@ export default function Orders() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6">
+        <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading orders...
         </div>
       </div>
@@ -216,7 +216,7 @@ export default function Orders() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -228,10 +228,10 @@ export default function Orders() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#0C2A3A] rounded-lg text-[#E2E9E2] flex items-center justify-center shrink-0">
-            <ClipboardEdit size={18} />
+      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 bg-[#0C2A3A] rounded-2xl text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
+            <ClipboardEdit size={19} />
           </div>
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Order Ledger</h1>
@@ -241,7 +241,7 @@ export default function Orders() {
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3.5 h-9 rounded-lg text-sm font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shadow-xs"
         >
           <PlusCircle size={15} />
           <span>Add New Dispatch</span>
@@ -255,22 +255,22 @@ export default function Orders() {
         <StatCard title="Awaiting" value={stats.pending} color="red" icon={<X size={16} className="text-rose-600"/>} />
       </div>
 
-      <div className="bg-[#F7FAF7] rounded-xl border border-[#C8D4C8] shadow-xs overflow-hidden">
+      <div className="bento-panel overflow-hidden">
         <div className="px-5 py-4 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold text-[#0C2A3A] text-sm">Recent Dispatches</h2>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
               {filteredOrders.length}
             </span>
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#66808C]" size={15} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#43606E]" size={15} />
             <input
               type="text"
               placeholder="Search order reference or client..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#66808C]"
+              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#43606E]"
             />
           </div>
         </div>
@@ -292,43 +292,43 @@ export default function Orders() {
                 <tr key={order.id} className={`transition-colors ${editingId === order.id ? 'bg-[#E2E9E2]/60' : 'hover:bg-[#EDF2ED]/70'}`}>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <input value={editForm.orderReference} onChange={e => setEditForm({...editForm, orderReference: e.target.value})} className="w-28 h-8 px-2 border border-[#0C2A3A]/40 text-[#0C2A3A] rounded-md bg-white font-mono text-xs font-semibold" />
+                      <input value={editForm.orderReference} onChange={e => setEditForm({...editForm, orderReference: e.target.value})} className="w-28 h-8 px-2.5 border border-[#0C2A3A]/40 text-[#0C2A3A] rounded-xl bg-white font-mono text-xs font-semibold" />
                     ) : (
-                      <span className="font-mono text-xs font-semibold bg-[#EDF2ED] text-[#0C2A3A] px-2 py-0.5 rounded border border-[#C8D4C8]">
+                      <span className="font-mono text-xs font-semibold bg-[#EDF2ED] text-[#0C2A3A] px-2.5 py-0.5 rounded-full border border-[#C8D4C8]">
                         {order.orderReference}
                       </span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <input value={editForm.customer} onChange={e => setEditForm({...editForm, customer: e.target.value})} className="w-full h-8 px-2 border border-[#0C2A3A]/40 rounded-md bg-white text-[#0C2A3A] text-sm" />
+                      <input value={editForm.customer} onChange={e => setEditForm({...editForm, customer: e.target.value})} className="w-full h-8 px-2.5 border border-[#0C2A3A]/40 rounded-xl bg-white text-[#0C2A3A] text-sm" />
                     ) : (
                       <div className="flex items-center gap-2.5">
-                        <div className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-md text-[#0C2A3A]"><Package size={13}/></div>
+                        <div className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-[#0C2A3A]"><Package size={13}/></div>
                         <span className="font-medium text-[#0C2A3A] text-sm">{order.customer}</span>
                       </div>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <input value={editForm.location} onChange={e => setEditForm({...editForm, location: e.target.value})} className="w-full h-8 px-2 border border-[#0C2A3A]/40 rounded-md bg-white text-[#0C2A3A] text-xs" />
+                      <input value={editForm.location} onChange={e => setEditForm({...editForm, location: e.target.value})} className="w-full h-8 px-2.5 border border-[#0C2A3A]/40 rounded-xl bg-white text-[#0C2A3A] text-xs" />
                     ) : (
                       <div className="flex items-center gap-1.5 text-[#43606E] text-xs font-medium">
-                        <MapPin size={13} className="text-[#66808C]" />
+                        <MapPin size={13} className="text-[#43606E]" />
                         <span>{order.location}</span>
                       </div>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <input type="date" value={editForm.dispatchDate} onChange={e => setEditForm({...editForm, dispatchDate: e.target.value})} className="h-8 px-2 border border-[#0C2A3A]/40 rounded-md bg-white text-[#0C2A3A] text-xs" style={{ colorScheme: "light" }}/>
+                      <input type="date" value={editForm.dispatchDate} onChange={e => setEditForm({...editForm, dispatchDate: e.target.value})} className="h-8 px-2.5 border border-[#0C2A3A]/40 rounded-xl bg-white text-[#0C2A3A] text-xs" style={{ colorScheme: "light" }}/>
                     ) : (
                       <span className="font-mono text-xs text-[#43606E] tabular-nums">{order.dispatchDate ? String(order.dispatchDate).slice(0, 10) : '—'}</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <select value={editForm.status} onChange={e => setEditForm({...editForm, status: e.target.value})} className="h-8 px-2 border border-[#0C2A3A]/40 rounded-md bg-white text-xs text-[#0C2A3A] font-medium">
+                      <select value={editForm.status} onChange={e => setEditForm({...editForm, status: e.target.value})} className="h-8 px-2.5 border border-[#0C2A3A]/40 rounded-full bg-white text-xs text-[#0C2A3A] font-medium">
                         <option>PENDING</option>
                         <option>IN_TRANSIT</option>
                         <option>DELIVERED</option>
@@ -343,7 +343,7 @@ export default function Orders() {
                           </span>
                         )}
                         {order.version !== undefined && order.version !== null && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
                             v{order.version}
                           </span>
                         )}
@@ -354,14 +354,14 @@ export default function Orders() {
                     <div className="flex justify-end gap-1.5">
                       {editingId === order.id ? (
                         <>
-                          <button type="button" onClick={saveEdit} className="p-1.5 bg-[#0C2A3A] text-[#F7FAF7] rounded-lg hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15}/></button>
-                          <button type="button" onClick={() => setEditingId(null)} className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] rounded-lg hover:bg-[#E2E9E2] transition-colors"><X size={15}/></button>
+                          <button type="button" onClick={saveEdit} className="p-1.5 bg-[#0C2A3A] text-[#F7FAF7] rounded-full hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15}/></button>
+                          <button type="button" onClick={() => setEditingId(null)} className="p-1.5 bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] rounded-full hover:bg-[#E2E9E2] transition-colors"><X size={15}/></button>
                         </>
                       ) : (
                         <>
-                          <button type="button" onClick={() => setSelectedOrder(order)} className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] hover:border-[#0C2A3A] transition-colors font-medium text-xs">View</button>
-                          <button type="button" onClick={() => startEdit(order)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Order"><Edit3 size={15}/></button>
-                          <button type="button" onClick={() => handleDelete(order)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete Order"><Trash2 size={15}/></button>
+                          <button type="button" onClick={() => setSelectedOrder(order)} className="px-3 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] hover:border-[#0C2A3A] transition-colors font-medium text-xs">View</button>
+                          <button type="button" onClick={() => startEdit(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Order"><Edit3 size={15}/></button>
+                          <button type="button" onClick={() => handleDelete(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete Order"><Trash2 size={15}/></button>
                         </>
                       )}
                     </div>
@@ -372,7 +372,7 @@ export default function Orders() {
                 <tr>
                   <td colSpan={6} className="px-6 py-14 text-center enterprise-grid-bg bg-[#EDF2ED]/70">
                     <div className="inline-flex flex-col items-center">
-                      <div className="w-10 h-10 rounded-lg bg-[#0C2A3A] flex items-center justify-center text-[#E2E9E2] mb-2 shadow-xs">
+                      <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] flex items-center justify-center text-[#E2E9E2] mb-2 shadow-xs">
                         <ClipboardEdit size={18} />
                       </div>
                       <p className="text-sm font-medium text-[#0C2A3A]">No orders found in the ledger</p>
@@ -388,10 +388,10 @@ export default function Orders() {
 
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2A3A]/50 backdrop-blur-xs p-4">
-          <div className="bg-[#F7FAF7] w-full max-w-lg rounded-xl shadow-xl border border-[#C8D4C8] overflow-hidden">
+          <div className="bg-[#F7FAF7] w-full max-w-lg rounded-3xl shadow-2xl border border-[#C8D4C8] overflow-hidden">
             <div className="px-6 py-4 border-b border-[#164258] flex justify-between items-center bg-[#0C2A3A] text-[#F7FAF7]">
               <h2 className="text-base font-semibold">Initiate Dispatch</h2>
-              <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-lg transition-colors"><X size={18}/></button>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-full transition-colors"><X size={18}/></button>
             </div>
             <form onSubmit={handleCreate} className="p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -403,7 +403,7 @@ export default function Orders() {
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-[#0C2A3A]">Initial Status</label>
                   <select
-                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                    className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
                     value={newOrder.status}
                     onChange={e => setNewOrder({...newOrder, status: e.target.value})}
                   >
@@ -420,7 +420,7 @@ export default function Orders() {
                   <div className="col-span-2 space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Reserve SKU (Optional)</label>
                     <select
-                      className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                      className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
                       value={newOrder.inventoryItemId}
                       onChange={e => setNewOrder({ ...newOrder, inventoryItemId: e.target.value })}
                     >
@@ -442,8 +442,8 @@ export default function Orders() {
                 </div>
               )}
               <div className="pt-2 flex justify-end gap-2 border-t border-[#C8D4C8]">
-                <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-3.5 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                <button type="submit" className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-lg font-medium text-xs transition-colors">Deploy Transaction</button>
+                <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
+                <button type="submit" className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-full font-semibold text-xs transition-colors">Deploy Transaction</button>
               </div>
             </form>
           </div>
@@ -452,16 +452,16 @@ export default function Orders() {
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2A3A]/50 backdrop-blur-xs p-4">
-          <div className="bg-[#F7FAF7] w-full max-w-md rounded-xl shadow-xl border border-[#C8D4C8] overflow-hidden">
+          <div className="bg-[#F7FAF7] w-full max-w-md rounded-3xl shadow-2xl border border-[#C8D4C8] overflow-hidden">
             <div className="px-6 py-5 bg-[#0C2A3A] text-[#F7FAF7] flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-[#E2E9E2] text-[#0C2A3A] flex items-center justify-center"><FileText size={18} /></div>
+                <div className="w-10 h-10 rounded-2xl bg-[#E2E9E2] text-[#0C2A3A] flex items-center justify-center"><FileText size={18} /></div>
                 <div>
                   <h2 className="text-base font-semibold">Dispatch Slip</h2>
                   <p className="font-mono text-xs text-[#B8C7C0]">{selectedOrder.orderReference}</p>
                 </div>
               </div>
-              <button type="button" onClick={() => setSelectedOrder(null)} className="p-1.5 text-[#B8C7C0] hover:text-white rounded-lg hover:bg-[#143D52]"><X size={18}/></button>
+              <button type="button" onClick={() => setSelectedOrder(null)} className="p-1.5 text-[#B8C7C0] hover:text-white rounded-full hover:bg-[#143D52]"><X size={18}/></button>
             </div>
             <div className="p-6 space-y-4">
               <div className="divide-y divide-[#DCE5DC] border-b border-[#C8D4C8] pb-3">
@@ -474,8 +474,8 @@ export default function Orders() {
                 )}
               </div>
               <div className="flex gap-2.5">
-                <button type="button" className="flex-1 inline-flex items-center justify-center gap-1.5 border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] h-9 rounded-lg font-medium text-xs hover:bg-[#E2E9E2]"><Printer size={14}/> Print Slip</button>
-                <button type="button" className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] text-[#F7FAF7] h-9 rounded-lg font-medium text-xs hover:bg-[#16445C]"><ExternalLink size={14}/> Track Live</button>
+                <button type="button" className="flex-1 inline-flex items-center justify-center gap-1.5 border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] h-9 rounded-full font-medium text-xs hover:bg-[#E2E9E2]"><Printer size={14}/> Print Slip</button>
+                <button type="button" className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] text-[#F7FAF7] h-9 rounded-full font-semibold text-xs hover:bg-[#16445C]"><ExternalLink size={14}/> Track Live</button>
               </div>
             </div>
           </div>

@@ -17,8 +17,8 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#E2E9E2]">
-          <div className="bg-[#F7FAF7] p-8 rounded-2xl shadow-lg border border-[#C8D4C8] max-w-md text-center">
+        <div className="min-h-screen flex items-center justify-center bg-[#E2E9E2] enterprise-grid-bg p-4">
+          <div className="bento-panel p-8 max-w-md text-center">
             <div className="text-6xl mb-4">⚠️</div>
             <h2 className="text-2xl font-bold text-[#0C2A3A] mb-4">Component Error</h2>
             <p className="text-[#43606E] mb-6">
@@ -26,7 +26,7 @@ class ErrorBoundary extends React.Component {
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="bg-[#0C2A3A] text-[#F7FAF7] px-6 py-3 rounded-xl font-semibold hover:bg-[#16445C] transition-all"
+              className="bg-[#0C2A3A] text-[#F7FAF7] px-6 py-2.5 rounded-full font-semibold hover:bg-[#16445C] transition-all"
             >
               Refresh Page
             </button>
