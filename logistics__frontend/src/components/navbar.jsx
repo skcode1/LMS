@@ -124,7 +124,10 @@ export default function Navbar() {
           <div className="flex items-center gap-2.5">
             {user && (
               <>
-                <div className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8]/80 shadow-sm">
+                <div
+                  className="flex items-center gap-2.5 pl-1.5 pr-4 py-1 rounded-full bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8]/80 shadow-sm"
+                  style={{ borderRadius: "9999px" }}
+                >
                   <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
                     {userInitials}
                   </div>
