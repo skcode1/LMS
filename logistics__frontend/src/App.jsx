@@ -44,7 +44,7 @@ function AppShell() {
       <div className="relative z-10 min-h-screen flex flex-col">
         <Navbar />
         <main className={`w-full px-3 sm:px-6 pt-5 pb-20 lg:pb-8 ${user ? 'lg:pl-24 lg:pr-6' : ''}`}>
-          <div className="max-w-[1440px] mx-auto">
+          <div className="w-full">
             <Routes>
             <Route path="/" element={<RequireAuth />} />
             <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />

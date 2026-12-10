@@ -51,7 +51,7 @@ export default function Navbar() {
           user ? "lg:pl-24 lg:pr-6" : ""
         }`}
       >
-        <nav className="pointer-events-auto max-w-[1440px] mx-auto rounded-2xl bg-[#F7FAF7]/88 backdrop-blur-xl text-[#0C2A3A] border border-[#C8D4C8] shadow-[0_12px_32px_rgba(12,42,58,0.16)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
+        <nav className="pointer-events-auto w-full rounded-2xl bg-[#F7FAF7]/88 backdrop-blur-xl text-[#0C2A3A] border border-[#C8D4C8] shadow-[0_12px_32px_rgba(12,42,58,0.16)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             {user && (
               <button
