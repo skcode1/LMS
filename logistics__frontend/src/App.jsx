@@ -43,8 +43,9 @@ function AppShell() {
       <LogisticsCanopyBackground />
       <div className="relative z-10 min-h-screen flex flex-col">
         <Navbar />
-        <main className={`flex-1 ${user ? 'lg:pl-20 pb-20 lg:pb-8' : ''}`}>
-          <Routes>
+        <main className={`w-full px-3 sm:px-6 pt-5 pb-20 lg:pb-8 ${user ? 'lg:pl-24 lg:pr-6' : ''}`}>
+          <div className="max-w-[1440px] mx-auto">
+            <Routes>
             <Route path="/" element={<RequireAuth />} />
             <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
 
@@ -81,6 +82,7 @@ function AppShell() {
               <Route path="*" element={<PortalHomeRedirect />} />
             </Route>
           </Routes>
+          </div>
         </main>
       </div>
     </div>

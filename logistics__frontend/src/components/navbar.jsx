@@ -46,7 +46,11 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full px-3 sm:px-6 pt-3 pointer-events-none">
+      <header
+        className={`sticky top-0 z-40 w-full px-3 sm:px-6 pt-3 pointer-events-none ${
+          user ? "lg:pl-24 lg:pr-6" : ""
+        }`}
+      >
         <nav className="pointer-events-auto max-w-[1440px] mx-auto rounded-2xl bg-[#F7FAF7]/88 backdrop-blur-xl text-[#0C2A3A] border border-[#C8D4C8] shadow-[0_12px_32px_rgba(12,42,58,0.16)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             {user && (
