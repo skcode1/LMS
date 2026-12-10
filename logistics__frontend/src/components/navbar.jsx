@@ -75,7 +75,7 @@ export default function Navbar() {
             )}
 
             <NavLink to={dashboardPath} className="flex items-center gap-2.5 select-none">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F7FAF7] text-[#0C2A3A] text-xs font-bold tracking-tight shadow-sm">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0C2A3A] text-[#E2E9E2] text-xs font-bold tracking-tight shadow-sm">
                 VL
               </span>
               <div className="leading-tight">
@@ -165,7 +165,10 @@ export default function Navbar() {
         </nav>
 
         {user && isMobileMenuOpen && (
-          <div className="pointer-events-auto lg:hidden mt-2 mx-auto max-w-[1440px] rounded-3xl bg-[#F7FAF7]/80 backdrop-blur-2xl border border-[#F7FAF7]/45 p-2.5 flex flex-col gap-1 shadow-xl">
+          <div
+            className="pointer-events-auto lg:hidden mt-2 mx-auto max-w-[1440px] rounded-3xl p-2.5 flex flex-col gap-1"
+            style={liquidGlassStyle}
+          >
             {navLinks.map((link) => (
               <NavLink
                 key={link.path}
@@ -200,7 +203,7 @@ export default function Navbar() {
                 title={link.label}
                 aria-label={link.label}
                 className={({ isActive }) => `
-                  w-10 h-10 rounded-xl flex items-center justify-center transition-all
+                  w-10 h-10 rounded-full flex items-center justify-center transition-all
                   ${isActive
                     ? 'bg-[#0C2A3A] text-[#E2E9E2] shadow-sm'
                     : 'text-[#0C2A3A]/80 hover:text-[#0C2A3A] hover:bg-[#EDF2ED]/80'}
@@ -213,7 +216,7 @@ export default function Navbar() {
 
           <nav
             aria-label="Mobile quick dock"
-            className="lg:hidden fixed bottom-3 left-3 right-3 z-40 px-2 py-1.5 rounded-full transition-all"
+            className="lg:hidden fixed bottom-3 left-3 right-3 z-40 px-2 py-1.5 rounded-full flex items-center justify-around transition-all"
             style={liquidGlassStyle}
           >
             {navLinks.map((link) => (
