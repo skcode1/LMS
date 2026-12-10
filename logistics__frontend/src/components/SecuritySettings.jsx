@@ -114,8 +114,8 @@ export default function SecuritySettings() {
   };
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 space-y-6">
-      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="w-full space-y-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
             <Shield size={19} />
@@ -166,9 +166,9 @@ export default function SecuritySettings() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 space-y-6">
-          <div className="bento-panel p-5 sm:p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-5 space-y-4">
+          <div className="bento-panel p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#0C2A3A]">TOTP Multi-Factor Authentication</h2>
@@ -196,7 +196,7 @@ export default function SecuritySettings() {
             )}
 
             {!isPasswordExpired && setupData && !mfaEnabled && (
-              <form onSubmit={handleEnableMfa} className="space-y-3 bento-subcard p-4">
+              <form onSubmit={handleEnableMfa} className="space-y-3 bento-subcard p-3.5 sm:p-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-semibold text-[#0C2A3A] uppercase tracking-wider">1. Add Secret Key to Authenticator App</p>
                   <code className="block bg-[#F7FAF7] p-2.5 rounded-xl border border-[#C8D4C8] text-xs font-mono break-all text-[#0C2A3A]">
@@ -239,7 +239,7 @@ export default function SecuritySettings() {
             )}
 
             {!isPasswordExpired && mfaEnabled && (
-              <form onSubmit={handleDisableMfa} className="space-y-3 bento-subcard p-4">
+              <form onSubmit={handleDisableMfa} className="space-y-3 bento-subcard p-3.5 sm:p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-[#0C2A3A] uppercase tracking-wider flex items-center gap-1.5">
                     <Key size={13} /> Disable Two-Factor Authentication
@@ -276,7 +276,7 @@ export default function SecuritySettings() {
             )}
           </div>
 
-          <div className="bento-panel p-5 sm:p-6 space-y-3">
+          <div className="bento-panel p-4 sm:p-5 space-y-3">
             <h2 className="text-sm font-semibold text-[#0C2A3A]">Active Session Governance</h2>
             <p className="text-xs text-[#43606E] leading-relaxed">
               Immediately revoke all issued refresh token families and invalidate active JWT session claims across all browsers and devices.
@@ -292,7 +292,7 @@ export default function SecuritySettings() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bento-panel p-5 sm:p-6">
+        <div className="lg:col-span-7 bento-panel p-4 sm:p-5">
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="pb-3 border-b border-[#DCE5DC] flex items-center justify-between">
               <div>
@@ -354,7 +354,7 @@ export default function SecuritySettings() {
               />
             </div>
 
-            <div className="bento-subcard p-3.5">
+            <div className="bento-subcard p-3.5 sm:p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E] mb-2">
                 Enterprise Password Policy
               </p>

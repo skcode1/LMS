@@ -20,8 +20,8 @@ export default function PortalDashboard({ portalRole }) {
   const [auditOpen, setAuditOpen] = useState(false);
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 space-y-6">
-      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="w-full space-y-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-4">
           <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
             <Icon size={19} />

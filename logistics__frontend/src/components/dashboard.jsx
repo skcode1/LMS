@@ -42,8 +42,8 @@ const OperationsOverviewBento = ({ kpis }) => {
   const gaugeOffset = gaugeCirc * (1 - slaCompliancePct / 100);
 
   return (
-    <div className="bento-panel p-5 sm:p-6 flex flex-col justify-between h-full">
-      <div className="flex items-center justify-between gap-3 pb-4">
+    <div className="bento-panel p-4 sm:p-5 flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between gap-3 pb-3">
         <div>
           <h2 className="text-sm font-semibold text-[#0C2A3A] tracking-tight">Operations Overview</h2>
           <p className="text-xs text-[#43606E] mt-0.5">Live telemetry, inventory sync, and SLA health</p>
@@ -59,7 +59,7 @@ const OperationsOverviewBento = ({ kpis }) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
         {/* KPI 1: Active Shipments + Area Sparkline */}
-        <div className="bento-subcard p-4 flex flex-col justify-between gap-3">
+        <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Active Shipments</span>
             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
@@ -98,7 +98,7 @@ const OperationsOverviewBento = ({ kpis }) => {
         </div>
 
         {/* KPI 2: Inventory Levels + Vertical Stem-and-Dot Lollipops */}
-        <div className="bento-subcard p-4 flex flex-col justify-between gap-3">
+        <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Inventory Levels</span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-[#0C2A3A]/10 text-[#0C2A3A] border-[#0C2A3A]/20">
@@ -128,7 +128,7 @@ const OperationsOverviewBento = ({ kpis }) => {
         </div>
 
         {/* KPI 3: Delivered Orders + Dotted Curve Sparkline */}
-        <div className="bento-subcard p-4 flex flex-col justify-between gap-3">
+        <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Delivered Orders</span>
             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
@@ -159,7 +159,7 @@ const OperationsOverviewBento = ({ kpis }) => {
         </div>
 
         {/* KPI 4: SLA Risk + Semi-Circular Radial Gauge */}
-        <div className="bento-subcard p-4 flex flex-col justify-between gap-2">
+        <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">SLA Risk</span>
             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
@@ -226,7 +226,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
   const progress = Math.max(0, Math.min(100, Number(activeShipment?.progress) || 0));
 
   return (
-    <div className="bento-panel p-5 sm:p-6 flex flex-col justify-between gap-4 h-full">
+    <div className="bento-panel p-4 sm:p-5 flex flex-col justify-between gap-3.5 h-full">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[#0C2A3A] tracking-tight">Route Spotlight</h2>
@@ -237,7 +237,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
         </span>
       </div>
 
-      <div className="relative rounded-2xl bg-[#EDF2ED]/75 border border-[#C8D4C8] enterprise-grid-bg p-4 sm:p-5 min-h-[205px] flex items-center justify-between gap-3 overflow-hidden">
+      <div className="relative rounded-2xl bg-[#EDF2ED]/75 border border-[#C8D4C8] enterprise-grid-bg p-3.5 sm:p-4 min-h-[195px] flex items-center justify-between gap-3 overflow-hidden">
         {activeShipment ? (
           <div className="w-full max-w-sm rounded-2xl bg-[#F7FAF7]/90 backdrop-blur-2xl border border-[#C8D4C8] p-4 shadow-[0_12px_28px_rgba(12,42,58,0.1)] space-y-3 z-10">
             <div className="flex items-center justify-between gap-2">
@@ -305,7 +305,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
       </div>
 
       {/* Active Shipment Progress Strip */}
-      <div className="bento-subcard px-4 py-3 flex items-center justify-between gap-3">
+      <div className="bento-subcard p-3.5 sm:p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-8 h-8 rounded-full bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center text-[11px] font-bold shrink-0">
             {activeShipment?.shipmentCode ? activeShipment.shipmentCode.slice(0, 2) : 'VL'}
@@ -347,13 +347,13 @@ const MixDonutBento = ({ kpis }) => {
   ];
 
   return (
-    <div className="bento-panel p-5 sm:p-6 flex flex-col justify-between h-full">
-      <div className="pb-4 border-b border-[#DCE5DC]">
+    <div className="bento-panel p-4 sm:p-5 flex flex-col justify-between h-full">
+      <div className="pb-3 border-b border-[#DCE5DC]">
         <h3 className="text-sm font-semibold text-[#0C2A3A]">Inventory & Fleet Mix</h3>
         <p className="text-xs text-[#43606E] mt-0.5">Proportional allocation across catalog and fulfillment</p>
       </div>
 
-      <div className="pt-5 flex flex-col sm:flex-row items-center justify-between gap-6 flex-1">
+      <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 flex-1">
         <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
           <svg viewBox="0 0 130 130" className="w-36 h-36 -rotate-90" aria-hidden="true">
             {segments.map((seg) => {
@@ -391,9 +391,9 @@ const MixDonutBento = ({ kpis }) => {
           </div>
         </div>
 
-        <div className="flex-1 w-full space-y-3">
+        <div className="flex-1 w-full space-y-2.5">
           {segments.map((seg) => (
-            <div key={seg.label} className="bento-subcard px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div key={seg.label} className="bento-subcard p-3.5 sm:p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
                 <span className="text-xs font-medium text-[#43606E]">{seg.label}</span>
@@ -432,8 +432,8 @@ const CorridorThroughputBento = ({ shipments, selectedShipmentId }) => {
   const maxVal = useMemo(() => Math.max(100, ...bars.map((b) => b.value)), [bars]);
 
   return (
-    <div className="bento-panel p-5 sm:p-6 flex flex-col justify-between h-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#DCE5DC]">
+    <div className="bento-panel p-4 sm:p-5 flex flex-col justify-between h-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE5DC]">
         <div>
           <h3 className="text-sm font-semibold text-[#0C2A3A]">Corridor Throughput</h3>
           <p className="text-xs text-[#43606E] mt-0.5">Live completion balance across active dispatches</p>
@@ -449,9 +449,9 @@ const CorridorThroughputBento = ({ shipments, selectedShipmentId }) => {
         </select>
       </div>
 
-      <div className="pt-6 flex-1 flex items-end">
+      <div className="pt-4 flex-1 flex items-end">
         {bars.length > 0 ? (
-          <div className="w-full h-44 bento-subcard px-4 pt-8 pb-4 flex items-end justify-around gap-3">
+          <div className="w-full h-44 bento-subcard p-3.5 sm:p-4 pt-7 flex items-end justify-around gap-3">
             {bars.map((bar) => {
               const isActive = bar.id === String(selectedShipmentId) || (!selectedShipmentId && bars[0]?.id === bar.id);
               const pctHeight = Math.max(16, Math.round((bar.value / maxVal) * 100));
@@ -504,8 +504,8 @@ const EtaChart = ({
   const max = result ? Math.max(result.p50Hours, result.p85Hours, result.p95Hours) : 0;
 
   return (
-    <div className="bento-panel p-5 sm:p-6 flex flex-col h-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#DCE5DC]">
+    <div className="bento-panel p-4 sm:p-5 flex flex-col h-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DCE5DC]">
         <div>
           <div className="flex items-center gap-2">
             <TrendingUp size={17} className="text-[#0C2A3A]" />
@@ -587,7 +587,7 @@ const EtaChart = ({
                 <span>{result.warning || 'Estimated route metrics used (OSRM unavailable).'}</span>
               </div>
             )}
-            <div className="h-56 w-full bento-subcard flex items-end justify-around px-8 pt-7 pb-4 relative overflow-hidden">
+            <div className="h-52 w-full bento-subcard flex items-end justify-around p-3.5 sm:p-4 pt-6 relative overflow-hidden">
               {bars.map((b, i) => (
                 <div key={i} className="w-20 sm:w-24 flex flex-col items-center h-full justify-end gap-2">
                   <span className="px-2.5 py-0.5 rounded-full bg-[#0C2A3A] text-[#E2E9E2] font-mono text-[11px] font-semibold tabular-nums shadow-xs">
@@ -603,7 +603,7 @@ const EtaChart = ({
             <div className="mt-3 flex justify-around text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">
               {bars.map((b) => <span key={b.label}>{b.label}</span>)}
             </div>
-            <div className="mt-4 p-4 bento-subcard flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="mt-3 p-3.5 sm:p-4 bento-subcard flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <p className="text-xs text-[#43606E] font-semibold uppercase tracking-wider">
                   Base ETA {result.shipmentCode ? `(${result.shipmentCode})` : ''}
@@ -711,15 +711,15 @@ const Dashboard = () => {
 
   if (loading) {
     return (
-      <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
         Loading workspace metrics...
       </div>
     );
   }
 
   return (
-    <div className="w-full space-y-6">
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+    <div className="w-full space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-6">
           <OperationsOverviewBento kpis={kpis} />
         </div>
@@ -733,7 +733,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-8">
           <EtaChart
             result={etaResult}
@@ -745,8 +745,8 @@ const Dashboard = () => {
             etaError={etaError}
           />
         </div>
-        <div className="lg:col-span-4 bento-panel p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between pb-4 border-b border-[#DCE5DC]">
+        <div className="lg:col-span-4 bento-panel p-4 sm:p-5 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-[#DCE5DC]">
             <div className="flex items-center gap-2">
               <Clock size={16} className="text-[#43606E]" />
               <h3 className="text-sm font-semibold text-[#0C2A3A]">
@@ -766,7 +766,7 @@ const Dashboard = () => {
               {wsStatus === 'connected' ? 'LIVE' : wsStatus === 'reconnecting' || wsStatus === 'connecting' ? 'SYNCING' : 'OFFLINE'}
             </span>
           </div>
-          <div className="pt-4 flex-1 overflow-y-auto max-h-80">
+          <div className="pt-3 flex-1 overflow-y-auto max-h-80">
             {events.length > 0 ? (
               events.map((e, i) => {
                 const colorMap = {
@@ -788,7 +788,7 @@ const Dashboard = () => {
                 );
               })
             ) : (
-              <div className="py-10 text-center bento-subcard border-dashed">
+              <div className="p-3.5 sm:p-4 py-8 text-center bento-subcard border-dashed">
                 <p className="text-xs font-medium text-[#43606E]">No recent telemetry events</p>
                 <p className="font-mono text-[11px] text-[#43606E] mt-1">Awaiting /topic/telemetry frames</p>
               </div>
@@ -797,7 +797,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5">
           <MixDonutBento kpis={kpis} />
         </div>

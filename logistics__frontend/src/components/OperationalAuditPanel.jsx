@@ -60,7 +60,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
       className="fixed inset-0 z-[120] flex items-center justify-end bg-[#0C2A3A]/50 backdrop-blur-sm"
     >
       <div className="bg-[#F7FAF7] w-full h-full shadow-2xl flex flex-col border-l border-[#C8D4C8]">
-        <div className="px-6 py-5 border-b border-[#164258] flex items-center justify-between bg-[#0C2A3A] text-[#F7FAF7]">
+        <div className="px-5 py-4 border-b border-[#164258] flex items-center justify-between bg-[#0C2A3A] text-[#F7FAF7]">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-[#E2E9E2] text-[#0C2A3A] rounded-xl">
               <History size={20} />
@@ -93,7 +93,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
           </div>
         </div>
 
-        <div className="px-6 py-3 border-b border-[#C8D4C8] bg-[#EDF2ED] flex flex-wrap gap-3">
+        <div className="px-5 py-3 border-b border-[#C8D4C8] bg-[#EDF2ED] flex flex-wrap gap-3">
           <select
             aria-label="Filter by entity type"
             value={entityType}
@@ -141,7 +141,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-[#E2E9E2]/60">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[#E2E9E2]/60">
           {error && (
             <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
               {error}
@@ -158,7 +158,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               return (
                 <div
                   key={entry.id}
-                  className="bg-[#F7FAF7] rounded-2xl border border-[#C8D4C8] p-4 shadow-sm space-y-2"
+                  className="bg-[#F7FAF7] rounded-2xl border border-[#C8D4C8] p-3.5 sm:p-4 shadow-sm space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -234,7 +234,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
           )}
         </div>
 
-        <div className="px-6 py-3 border-t border-[#C8D4C8] bg-[#EDF2ED] flex items-center justify-between text-xs">
+        <div className="px-5 py-3 border-t border-[#C8D4C8] bg-[#EDF2ED] flex items-center justify-between text-xs">
           <span className="text-[#43606E] font-medium">
             Page {page + 1} of {Math.max(1, totalPages)}
           </span>

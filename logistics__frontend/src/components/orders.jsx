@@ -207,8 +207,8 @@ export default function Orders() {
 
   if (loading) {
     return (
-      <div className="w-full px-4 sm:px-6 py-6">
-        <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="w-full space-y-4">
+        <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading orders...
         </div>
       </div>
@@ -216,7 +216,7 @@ export default function Orders() {
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 space-y-6">
+    <div className="w-full space-y-4">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -228,7 +228,7 @@ export default function Orders() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 bg-[#0C2A3A] rounded-2xl text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
             <ClipboardEdit size={19} />
@@ -256,7 +256,7 @@ export default function Orders() {
       </div>
 
       <div className="bento-panel overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+        <div className="p-4 sm:p-5 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold text-[#0C2A3A] text-sm">Recent Dispatches</h2>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">

@@ -481,8 +481,8 @@ export default function Shipments() {
 
   if (loading) {
     return (
-      <div className="w-full px-4 sm:px-6 py-6">
-        <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="w-full space-y-4">
+        <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Syncing fleet telemetry...
         </div>
       </div>
@@ -490,7 +490,7 @@ export default function Shipments() {
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 space-y-6">
+    <div className="w-full space-y-4">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -502,7 +502,7 @@ export default function Shipments() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 bg-[#0C2A3A] rounded-2xl text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
             <MapIcon size={19} />
@@ -573,7 +573,7 @@ export default function Shipments() {
       />
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bento-panel p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form onSubmit={handleCreate} className="bento-panel p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="space-y-1">
             <label className="text-xs font-medium text-[#0C2A3A]">Shipment ID *</label>
             <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. SHP-900" value={newShipment.shipmentCode} onChange={e => setNewShipment({...newShipment, shipmentCode: e.target.value})} required />
@@ -612,8 +612,8 @@ export default function Shipments() {
       )}
 
       {isMapVisible && selectedShipment && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-2 bento-panel h-[540px] relative overflow-hidden">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          <div className="xl:col-span-2 bento-panel h-[500px] relative overflow-hidden">
             <button
               type="button"
               onClick={() => setIsMapVisible(false)}
@@ -736,11 +736,11 @@ export default function Shipments() {
             </div>
           </div>
 
-          <div className="bento-panel p-5 sm:p-6 flex flex-col overflow-y-auto h-[540px]">
-            <h3 className="text-sm font-semibold text-[#0C2A3A] pb-4 border-b border-[#DCE5DC] flex items-center gap-2">
+          <div className="bento-panel p-4 sm:p-5 flex flex-col overflow-y-auto h-[500px]">
+            <h3 className="text-sm font-semibold text-[#0C2A3A] pb-3 border-b border-[#DCE5DC] flex items-center gap-2">
               <Clock size={16} className="text-[#43606E]" /> Complete Order History
             </h3>
-            <div className="pt-5 space-y-6 relative before:absolute before:left-3 before:top-6 before:bottom-6 before:w-px before:bg-[#C8D4C8]">
+            <div className="pt-4 space-y-5 relative before:absolute before:left-3 before:top-5 before:bottom-6 before:w-px before:bg-[#C8D4C8]">
               <div className="flex gap-4 relative pl-9">
                 <div className="absolute left-0 w-6 h-6 rounded-full flex items-center justify-center z-10 bg-emerald-600 text-white"><CheckCircle2 size={13}/></div>
                 <div>

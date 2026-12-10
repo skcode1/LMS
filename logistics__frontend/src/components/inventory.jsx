@@ -192,8 +192,8 @@ export default function Inventory() {
 
   if (loading) {
     return (
-      <div className="w-full px-4 sm:px-6 py-6">
-        <div className="bento-panel p-12 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
+      <div className="w-full space-y-4">
+        <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading inventory...
         </div>
       </div>
@@ -201,7 +201,7 @@ export default function Inventory() {
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 space-y-6">
+    <div className="w-full space-y-4">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -213,7 +213,7 @@ export default function Inventory() {
         onDismiss={() => setMutationAlert(null)}
       />
 
-      <div className="bento-panel px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Inventory & Stock Ledger</h1>
           <p className="text-xs text-[#43606E] mt-0.5">
@@ -266,7 +266,7 @@ export default function Inventory() {
       />
 
       <div className="bento-panel overflow-hidden flex flex-col">
-        <div className="px-5 py-4 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+        <div className="p-4 sm:p-5 border-b border-[#C8D4C8] flex flex-col sm:flex-row justify-between sm:items-center gap-4">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-[#0C2A3A] rounded-xl text-[#E2E9E2]">
               <HardDrive size={16} />
