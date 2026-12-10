@@ -51,20 +51,20 @@ export default function Navbar() {
           user ? "lg:pl-24 lg:pr-6" : ""
         }`}
       >
-        <nav className="pointer-events-auto w-full rounded-2xl bg-[#F7FAF7]/88 backdrop-blur-xl text-[#0C2A3A] border border-[#C8D4C8] shadow-[0_12px_32px_rgba(12,42,58,0.16)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
+        <nav className="pointer-events-auto w-full bg-transparent border-transparent shadow-none px-1 sm:px-2 h-14 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             {user && (
               <button
                 type="button"
                 aria-label="Toggle navigation menu"
-                className="lg:hidden p-2 rounded-full text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors"
+                className="lg:hidden p-2.5 rounded-full bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8]/80 text-[#0C2A3A] hover:text-[#0C2A3A] hover:bg-[#F7FAF7]/70 transition-colors"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               >
                 {isMobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
               </button>
             )}
 
-            <NavLink to={dashboardPath} className="flex items-center gap-2.5 select-none">
+            <NavLink to={dashboardPath} className="flex items-center gap-2.5 select-none px-3 py-1.5 rounded-full bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8]/80 shadow-sm">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0C2A3A] text-[#E2E9E2] text-xs font-bold tracking-tight shadow-xs">
                 VL
               </span>
@@ -90,7 +90,7 @@ export default function Navbar() {
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Jump to workspace view..."
                 aria-label="Global workspace search"
-                className="w-full h-9 pl-9 pr-4 rounded-full bg-[#0C2A3A] border border-[#1E526C] text-xs text-[#F7FAF7] placeholder:text-[#8FB0BE] outline-none focus:border-[#0C2A3A] focus:bg-[#16445C] transition-all"
+                className="w-full h-9 pl-9 pr-4 rounded-full bg-[#0C2A3A]/85 backdrop-blur-xl border border-[#E2E9E2]/25 text-xs text-[#F7FAF7] placeholder:text-[#8FB0BE] outline-none focus:border-[#E2E9E2]/60 focus:bg-[#0C2A3A] shadow-sm transition-all"
               />
               {searchFocused && (
                 <div className="absolute top-11 left-0 right-0 rounded-2xl bg-[#F7FAF7]/95 backdrop-blur-xl border border-[#C8D4C8] shadow-[0_14px_32px_rgba(12,42,58,0.16)] p-1.5 z-50">
@@ -124,7 +124,7 @@ export default function Navbar() {
           <div className="flex items-center gap-2.5">
             {user && (
               <>
-                <div className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 bg-[#EDF2ED] rounded-full border border-[#C8D4C8]">
+                <div className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8]/80 shadow-sm">
                   <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
                     {userInitials}
                   </div>
@@ -142,7 +142,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-[#0C2A3A] bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#0C2A3A]/90 backdrop-blur-xl border border-[#E2E9E2]/25 text-[#E2E9E2] hover:bg-[#16445C] shadow-sm text-xs font-medium transition-colors"
               >
                 <LogOut size={14} className="text-[#E2E9E2]" />
                 <span className="hidden sm:inline">Logout</span>
