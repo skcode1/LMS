@@ -57,7 +57,7 @@ const OperationsOverviewBento = ({ kpis }) => {
         </a>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
         {/* KPI 1: Active Shipments + Area Sparkline */}
         <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -718,8 +718,8 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="w-full space-y-4">
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+    <div className="w-full space-y-3">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
         <div className="xl:col-span-6">
           <OperationsOverviewBento kpis={kpis} />
         </div>
@@ -733,7 +733,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-8">
           <EtaChart
             result={etaResult}
@@ -797,7 +797,7 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
         <div className="lg:col-span-5">
           <MixDonutBento kpis={kpis} />
         </div>

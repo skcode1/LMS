@@ -114,7 +114,7 @@ export default function SecuritySettings() {
   };
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3">
       <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
@@ -166,8 +166,8 @@ export default function SecuritySettings() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-5 space-y-3">
           <div className="bento-panel p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>

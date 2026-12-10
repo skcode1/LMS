@@ -481,7 +481,7 @@ export default function Shipments() {
 
   if (loading) {
     return (
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-3">
         <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Syncing fleet telemetry...
         </div>
@@ -490,7 +490,7 @@ export default function Shipments() {
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -573,7 +573,7 @@ export default function Shipments() {
       />
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bento-panel p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form onSubmit={handleCreate} className="bento-panel p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="space-y-1">
             <label className="text-xs font-medium text-[#0C2A3A]">Shipment ID *</label>
             <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. SHP-900" value={newShipment.shipmentCode} onChange={e => setNewShipment({...newShipment, shipmentCode: e.target.value})} required />
@@ -612,7 +612,7 @@ export default function Shipments() {
       )}
 
       {isMapVisible && selectedShipment && (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
           <div className="xl:col-span-2 bento-panel h-[500px] relative overflow-hidden">
             <button
               type="button"

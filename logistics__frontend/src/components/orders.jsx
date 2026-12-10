@@ -207,7 +207,7 @@ export default function Orders() {
 
   if (loading) {
     return (
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-3">
         <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading orders...
         </div>
@@ -216,7 +216,7 @@ export default function Orders() {
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -248,7 +248,7 @@ export default function Orders() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard title="Total Volume" value={stats.total} color="slate" icon={<Package size={16} className="text-[#0C2A3A]"/>} />
         <StatCard title="Successful" value={stats.delivered} color="green" icon={<CheckCircle2 size={16} className="text-emerald-600"/>} />
         <StatCard title="On Route" value={stats.transit} color="amber" icon={<Clock size={16} className="text-amber-600"/>} />

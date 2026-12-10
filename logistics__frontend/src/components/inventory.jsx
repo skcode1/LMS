@@ -192,7 +192,7 @@ export default function Inventory() {
 
   if (loading) {
     return (
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-3">
         <div className="bento-panel p-4 sm:p-5 py-10 text-center text-xs font-semibold uppercase tracking-wider text-[#43606E]">
           Loading inventory...
         </div>
@@ -201,7 +201,7 @@ export default function Inventory() {
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3">
       <ConflictBanner
         alert={mutationAlert}
         onReload={() => {
@@ -231,7 +231,7 @@ export default function Inventory() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <InventoryStat title="Total SKUs" value={itemsList.length} color="slate" icon={<Package className="text-[#0C2A3A]" size={16}/>}/>
         <InventoryStat title="In Stock" value={itemsList.filter(i => (i.stock||0) > 50).length} color="green" icon={<CheckCircle2 size={16} className="text-emerald-600"/>}/>
         <InventoryStat title="Low Stock" value={itemsList.filter(i => (i.stock||0) <= 50 && (i.stock||0) > 0).length} color="amber" icon={<Clock size={16} className="text-amber-600"/>}/>
