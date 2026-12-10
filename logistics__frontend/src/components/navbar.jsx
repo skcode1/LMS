@@ -47,13 +47,13 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full px-3 sm:px-6 pt-3 pointer-events-none">
-        <nav className="pointer-events-auto max-w-[1440px] mx-auto harbour-glass text-[#E2E9E2] border border-[#1E526C]/80 shadow-[0_12px_32px_rgba(12,42,58,0.18)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
+        <nav className="pointer-events-auto max-w-[1440px] mx-auto rounded-2xl bg-[#F7FAF7]/88 backdrop-blur-xl text-[#0C2A3A] border border-[#C8D4C8] shadow-[0_12px_32px_rgba(12,42,58,0.16)] px-4 sm:px-5 h-14 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             {user && (
               <button
                 type="button"
                 aria-label="Toggle navigation menu"
-                className="lg:hidden p-2 rounded-full text-[#B8C7C0] hover:text-white hover:bg-[#143D52] transition-colors"
+                className="lg:hidden p-2 rounded-full text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               >
                 {isMobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
@@ -61,14 +61,14 @@ export default function Navbar() {
             )}
 
             <NavLink to={dashboardPath} className="flex items-center gap-2.5 select-none">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E2E9E2] text-[#0C2A3A] text-xs font-bold tracking-tight shadow-xs">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0C2A3A] text-[#E2E9E2] text-xs font-bold tracking-tight shadow-xs">
                 VL
               </span>
               <div className="leading-tight">
-                <span className="text-sm font-bold text-[#F7FAF7] tracking-tight uppercase block">
+                <span className="text-sm font-bold text-[#0C2A3A] tracking-tight uppercase block">
                   VIREX LOGI
                 </span>
-                <span className="text-[10px] font-medium text-[#8FB0BE] hidden sm:block">
+                <span className="text-[10px] font-medium text-[#43606E] hidden sm:block">
                   Spatial Command
                 </span>
               </div>
@@ -86,7 +86,7 @@ export default function Navbar() {
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Jump to workspace view..."
                 aria-label="Global workspace search"
-                className="w-full h-9 pl-9 pr-4 rounded-full bg-[#143D52]/85 border border-[#1E526C] text-xs text-[#F7FAF7] placeholder:text-[#8FB0BE] outline-none focus:border-[#E2E9E2]/60 focus:bg-[#16445C] transition-all"
+                className="w-full h-9 pl-9 pr-4 rounded-full bg-[#0C2A3A] border border-[#1E526C] text-xs text-[#F7FAF7] placeholder:text-[#8FB0BE] outline-none focus:border-[#0C2A3A] focus:bg-[#16445C] transition-all"
               />
               {searchFocused && (
                 <div className="absolute top-11 left-0 right-0 rounded-2xl bg-[#F7FAF7]/95 backdrop-blur-xl border border-[#C8D4C8] shadow-[0_14px_32px_rgba(12,42,58,0.16)] p-1.5 z-50">
@@ -120,27 +120,13 @@ export default function Navbar() {
           <div className="flex items-center gap-2.5">
             {user && (
               <>
-                <NavLink
-                  to="/security"
-                  title="Security & MFA"
-                  className={({ isActive }) =>
-                    `hidden sm:inline-flex h-9 w-9 rounded-full items-center justify-center border transition-colors ${
-                      isActive
-                        ? 'bg-[#E2E9E2] text-[#0C2A3A] border-[#E2E9E2]'
-                        : 'bg-[#143D52] text-[#E2E9E2] border-[#1E526C] hover:bg-[#16445C]'
-                    }`
-                  }
-                >
-                  <Shield size={15} />
-                </NavLink>
-
-                <div className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 bg-[#143D52] rounded-full border border-[#1E526C]">
-                  <div className="w-7 h-7 bg-[#E2E9E2] text-[#0C2A3A] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
+                <div className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 bg-[#EDF2ED] rounded-full border border-[#C8D4C8]">
+                  <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
                     {userInitials}
                   </div>
                   <div className="hidden sm:flex flex-col leading-tight">
-                    <span className="text-xs font-semibold text-[#F7FAF7] max-w-[150px] truncate">{user.email}</span>
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-[#B8C7C0]">
+                    <span className="text-xs font-semibold text-[#0C2A3A] max-w-[150px] truncate">{user.email}</span>
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[#43606E]">
                       {user.role} Portal
                     </span>
                   </div>
@@ -152,9 +138,9 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={logout}
-                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-[#1E526C] bg-[#143D52] text-[#E2E9E2] hover:text-white hover:bg-[#16445C] hover:border-[#E2E9E2]/40 text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-[#0C2A3A] bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] text-xs font-medium transition-colors"
               >
-                <LogOut size={14} className="text-[#B8C7C0]" />
+                <LogOut size={14} className="text-[#E2E9E2]" />
                 <span className="hidden sm:inline">Logout</span>
               </button>
             )}
@@ -162,7 +148,7 @@ export default function Navbar() {
         </nav>
 
         {user && isMobileMenuOpen && (
-          <div className="pointer-events-auto lg:hidden mt-2 mx-auto max-w-[1440px] harbour-glass border border-[#1E526C] p-2.5 flex flex-col gap-1 shadow-xl">
+          <div className="pointer-events-auto lg:hidden mt-2 mx-auto max-w-[1440px] rounded-2xl bg-[#F7FAF7]/95 backdrop-blur-xl border border-[#C8D4C8] p-2.5 flex flex-col gap-1 shadow-xl">
             {navLinks.map((link) => (
               <NavLink
                 key={link.path}
@@ -170,7 +156,7 @@ export default function Navbar() {
                 onClick={() => setIsMobileMenuOpen(false)}
                 className={({ isActive }) => `
                   flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-medium transition-colors
-                  ${isActive ? 'bg-[#E2E9E2] text-[#0C2A3A] font-semibold' : 'text-[#E2E9E2] hover:bg-[#143D52]'}
+                  ${isActive ? 'bg-[#0C2A3A] text-[#E2E9E2] font-semibold' : 'text-[#0C2A3A] hover:bg-[#EDF2ED]'}
                 `}
               >
                 <span>{link.icon}</span>
@@ -185,7 +171,7 @@ export default function Navbar() {
         <>
           <aside
             aria-label="Workspace quick dock"
-            className="hidden lg:flex flex-col gap-2 fixed left-4 top-24 z-30 p-2 rounded-2xl bg-[#F7FAF7]/85 backdrop-blur-xl border border-[#C8D4C8] shadow-[0_10px_30px_rgba(12,42,58,0.08)]"
+            className="hidden lg:flex flex-col gap-2 fixed left-4 top-1/2 -translate-y-1/2 z-30 p-2 rounded-2xl bg-glacier-surface/90 backdrop-blur-xl border border-[#C8D4C8] shadow-[0_10px_30px_rgba(12,42,58,0.08)]"
           >
             {navLinks.map((link) => (
               <NavLink
