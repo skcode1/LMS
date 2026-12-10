@@ -61,23 +61,25 @@ export default function Navbar() {
           user ? "lg:pl-24 lg:pr-6" : ""
         }`}
       >
-        <nav
-          className="pointer-events-auto w-full rounded-full text-[#F7FAF7] px-4 sm:px-5 h-14 flex justify-between items-center gap-3 transition-all"
-          style={liquidGlassStyle}
-        >
+        <nav className="pointer-events-auto w-full bg-transparent border-none shadow-none px-0 h-14 flex justify-between items-center gap-3">
           <div className="flex items-center gap-3">
             {user && (
               <button
                 type="button"
                 aria-label="Toggle navigation menu"
-                className="lg:hidden p-2.5 rounded-full bg-[#F7FAF7]/16 backdrop-blur-xl border border-[#F7FAF7]/40 text-[#F7FAF7] hover:bg-[#F7FAF7]/28 transition-colors"
+                style={liquidGlassStyle}
+                className="lg:hidden p-2.5 rounded-full text-[#F7FAF7] hover:bg-[#F7FAF7]/28 transition-colors"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               >
                 {isMobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
               </button>
             )}
 
-            <NavLink to={dashboardPath} className="flex items-center gap-2.5 select-none">
+            <NavLink
+              to={dashboardPath}
+              style={liquidGlassStyle}
+              className="inline-flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full select-none transition-all"
+            >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F7FAF7] text-[#0C2A3A] text-xs font-bold tracking-tight shadow-[0_0_12px_rgba(247,250,247,0.45)]">
                 VL
               </span>
@@ -138,7 +140,7 @@ export default function Navbar() {
             {user && (
               <>
                 <div
-                  className="flex items-center gap-2.5 pl-1.5 pr-4 py-1 rounded-full"
+                  className="flex items-center gap-2.5 pl-1.5 pr-4 py-1 rounded-full backdrop-blur-xl"
                   style={{
                     borderRadius: "9999px",
                     background:
@@ -166,7 +168,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={logout}
-                className="rounded-full bg-[#F7FAF7]/16 hover:bg-[#F7FAF7]/28 border border-[#F7FAF7]/40 text-[#F7FAF7] text-xs font-medium px-3.5 h-9 inline-flex items-center gap-1.5 transition-all"
+                className="rounded-full bg-[#F7FAF7]/16 hover:bg-[#F7FAF7]/28 backdrop-blur-xl border border-[#F7FAF7]/40 text-[#F7FAF7] text-xs font-medium px-3.5 h-9 inline-flex items-center gap-1.5 transition-all"
                 style={{ boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.6)" }}
               >
                 <LogOut size={14} className="text-[#F7FAF7]" />
