@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getPortalDashboardPath } from "../utils/portalRoutes";
 import {
@@ -27,10 +27,14 @@ export default function Navbar() {
   );
 
   const userInitials = useMemo(() => {
-    if (!user?.email) return "VL";
-    const local = user.email.split("@")[0] || user.email;
+    if (!user?.email) return 'VL';
+    const local = user.email.split('@')[0] || user.email;
     return local.slice(0, 2).toUpperCase();
   }, [user?.email]);
+
+  const { pathname } = useLocation();
+  const isDashboardRoute =
+    pathname === "/dashboard" || pathname.endsWith("/dashboard");
 
   return (
     <>
@@ -54,11 +58,12 @@ export default function Navbar() {
                   key={link.path}
                   to={link.path}
                   end={link.path === "/"}
-                  className={({ isActive }) =>
-                    isActive
+                  className={({ isActive }) => {
+                    const active = link.label === "Dashboard" ? isActive || isDashboardRoute : isActive;
+                    return active
                       ? "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-[#0C2A3A] font-semibold border-b-2 border-[#0C2A3A]"
-                      : "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#EDF2ED]"
-                  }
+                      : "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#EDF2ED]";
+                  }}
                 >
                   {link.label}
                 </NavLink>
@@ -121,11 +126,12 @@ export default function Navbar() {
                 to={link.path}
                 onClick={() => setIsMobileMenuOpen(false)}
                 end={link.path === "/"}
-                className={({ isActive }) =>
-                  isActive
+                className={({ isActive }) => {
+                  const active = link.label === "Dashboard" ? isActive || isDashboardRoute : isActive;
+                  return active
                     ? "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors text-[#0C2A3A] font-semibold bg-[#EDF2ED]"
-                    : "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]"
-                }
+                    : "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]";
+                }}
               >
                 {link.label}
               </NavLink>

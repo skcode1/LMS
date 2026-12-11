@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Truck, Package, MapPin, Shield, Clock, AlertTriangle, ExternalLink } from "lucide-react";
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { getPortalDashboardPath } from '../utils/portalRoutes';
 
 export default function LandingHome() {
   const [kpis, setKpis] = useState({ activeShipments: 842, deliveredOrders: 9998, totalInventorySkus: 14200, slaRiskShipments: 0 });
   const [loading, setLoading] = useState(false);
+  const { user } = useAuth();
+  const dashboardPath = user ? getPortalDashboardPath(user.role) : "/dashboard";
 
   useEffect(() => {
     const load = async () => {
@@ -83,7 +87,7 @@ export default function LandingHome() {
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => window.location.href = "/login"}
+                  onClick={() => { window.location.href = dashboardPath; }}
                   className="px-6 py-3 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] font-semibold hover:bg-[#16445C] transition-colors"
                 >
                   OPEN COMMAND WORKSPACE
@@ -241,7 +245,7 @@ export default function LandingHome() {
               </div>
               <div className="space-y-3">
                 {[
-                  { module: "Dashboard", desc: "Operations KPIs & live event telemetry", path: "/dashboard" },
+                  { module: "Dashboard", desc: "Operations KPIs & live event telemetry", path: dashboardPath },
                   { module: "Inventory", desc: "Stock ledger & SKU management", path: "/inventory" },
                   { module: "Orders", desc: "Dispatch & order fulfillment", path: "/orders" },
                   { module: "Shipments", desc: "Fleet tracking & ETA simulation", path: "/shipments" },
