@@ -34,13 +34,6 @@ export default function LandingHome() {
     { label: "CHARTERED HUBS & PORTS", value: kpis.slaRiskShipments?.toLocaleString() || "48", tag: "Hubs", delta: "ACTIVE", deltaColor: "text-[#0C2A3A]" },
   ];
 
-  const metricRows = [
-    { label: "LATEST TELEMETRY", text: "Corridor 08 Maritime & Rail Sync Active", cellClass: "bg-[#0C2A3A] text-[#F7FAF7]" },
-    { label: "INVENTORY LEDGER", text: "Optimistic Concurrency & Real-Time SKU Tracking", cellClass: "bg-[#F7FAF7] text-[#0C2A3A]" },
-    { label: "MONTE CARLO ENGINE", text: "P50 / P85 / P95 Probabilistic Transit Windows", cellClass: "bg-[#F7FAF7] text-[#0C2A3A]" },
-    { label: "SECURITY & AUDIT", text: "MFA Enforcement & Immutable Operational Logs", cellClass: "bg-[#F7FAF7] text-[#0C2A3A]" },
-  ];
-
   const features = [
     {
       badge: "INVENTORY",
@@ -139,24 +132,103 @@ export default function LandingHome() {
         </div>
       </section>
 
-      {/* Section 2 — Full-Width Enterprise Ticker / Status Strip */}
+      {/* Section 2 — Architectural Spec & Live Status Bar */}
       <section className="border-y border-[#C8D4C8] bg-[#F7FAF7] py-6">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-4 gap-0">
-            {metricRows.map((row, i) => (
-              <div
-                key={i}
-                className={`p-4 border-r border-[#C8D4C8]/60 last:border-0 flex items-center justify-between text-sm ${row.cellClass}`}
-              >
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#43606E]">{row.label}</span>
-                  <span className="font-bold text-[#0C2A3A]">{row.text}</span>
-                </div>
-                {i === 0 && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                )}
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+          {/* Tier 1 — Harbour Navy Status Header */}
+          <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#C8D4C8]/20 bg-[#0C2A3A]">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+              </span>
+              <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#E2E9E2]">
+                LATEST TELEMETRY
+              </span>
+              <span className="text-xs text-[#C8D4C8]">|</span>
+              <span className="text-xs text-[#C8D4C8]">Core Logistics Control Plane</span>
+            </div>
+            <div className="flex items-center gap-2 hidden md:flex">
+              <span className="px-2.5 py-0.5 rounded bg-[#F7FAF7]/10 border border-[#F7FAF7]/15 text-[11px] font-mono uppercase text-[#E2E9E2]/90">
+                Engine: Active
+              </span>
+              <span className="text-[11px] font-mono uppercase text-[#C8D4C8]">Sync: &lt; 50ms</span>
+            </div>
+          </div>
+
+          {/* Tier 2 — 3-Column Structured Capability Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#C8D4C8] mt-4">
+            {/* Card 01 — INVENTORY LEDGER */}
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
+                  Inventory Ledger
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[11px] font-mono text-[#0C2A3A]">
+                  01
+                </span>
               </div>
-            ))}
+              <div className="my-3">
+                <h3 className="text-[17px] font-bold leading-snug text-[#0C2A3A] mb-2">
+                  Optimistic Concurrency &amp; Real-Time SKU Tracking
+                </h3>
+                <p className="text-xs leading-relaxed text-[#0C2A3A]/75">
+                  Version-locked stock mutations prevent race conditions across multi-warehouse dispatches.
+                </p>
+              </div>
+              <div className="mt-5 pt-3 border-t border-[#C8D4C8]/70 flex items-center justify-between">
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">LOCKING: ATOMIC CAS</span>
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">ZERO DRIFT</span>
+              </div>
+            </div>
+
+            {/* Card 02 — MONTE CARLO ENGINE */}
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
+                  Monte Carlo Engine
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[11px] font-mono text-[#0C2A3A]">
+                  02
+                </span>
+              </div>
+              <div className="my-3">
+                <h3 className="text-[17px] font-bold leading-snug text-[#0C2A3A] mb-2">
+                  P50 / P85 / P95 Probabilistic Transit Windows
+                </h3>
+                <p className="text-xs leading-relaxed text-[#0C2A3A]/75">
+                  Stochastic corridor simulations quantify arrival variance before SLA breaches occur.
+                </p>
+              </div>
+              <div className="mt-5 pt-3 border-t border-[#C8D4C8]/70 flex items-center justify-between">
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">CONFIDENCE: 95TH PCTL</span>
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">LIVE ETA</span>
+              </div>
+            </div>
+
+            {/* Card 03 — SECURITY & AUDIT */}
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
+                  Security &amp; Audit
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[11px] font-mono text-[#0C2A3A]">
+                  03
+                </span>
+              </div>
+              <div className="my-3">
+                <h3 className="text-[17px] font-bold leading-snug text-[#0C2A3A] mb-2">
+                  MFA Enforcement &amp; Immutable Operational Logs
+                </h3>
+                <p className="text-xs leading-relaxed text-[#0C2A3A]/75">
+                  Tamper-evident audit trails and role-scoped access verify every manifest and dispatch action.
+                </p>
+              </div>
+              <div className="mt-5 pt-3 border-t border-[#C8D4C8]/70 flex items-center justify-between">
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">TRAIL: APPEND-ONLY</span>
+                <span className="text-[11px] font-mono text-[#0C2A3A]/80">MFA VERIFIED</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
