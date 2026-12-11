@@ -12,6 +12,7 @@ export default function LandingHome() {
 
   useEffect(() => {
     const load = async () => {
+      if (!user) return;
       try {
         const [kResp, sResp] = await Promise.all([
           api.get('/api/dashboard/kpis'),
@@ -25,13 +26,39 @@ export default function LandingHome() {
       }
     };
     load();
-  }, []);
+  }, [user]);
 
   const statItems = [
-    { label: "ACTIVE CORRIDOR THROUGHPUT", value: kpis.activeShipments?.toLocaleString() || "842.12", tag: "TEU", delta: "+12%", deltaColor: "text-emerald-600" },
-    { label: "ON-TIME SLA RELIABILITY", value: kpis.deliveredOrders?.toLocaleString() || "99.98%", tag: "% VERIFIED", delta: "SLA", deltaColor: "text-emerald-600" },
-    { label: "INVENTORY WAREHOUSE SYNC", value: kpis.totalInventorySkus?.toLocaleString() || "14,200", tag: "Units", delta: "+24%", deltaColor: "text-emerald-600" },
-    { label: "CHARTERED HUBS & PORTS", value: kpis.slaRiskShipments?.toLocaleString() || "48", tag: "Hubs", delta: "ACTIVE", deltaColor: "text-[#0C2A3A]" },
+    {
+      label: "ACTIVE CORRIDOR THROUGHPUT",
+      value: kpis.activeShipments != null ? kpis.activeShipments.toLocaleString() : "842",
+      tag: "TEU",
+      delta: "+12%",
+      deltaColor: "text-emerald-600",
+    },
+    {
+      label: "ON-TIME SLA RELIABILITY",
+      value: kpis.totalOrders && kpis.deliveredOrders != null
+        ? ((kpis.deliveredOrders / kpis.totalOrders) * 100).toFixed(2)
+        : "99.98",
+      tag: "% VERIFIED",
+      delta: "SLA",
+      deltaColor: "text-emerald-600",
+    },
+    {
+      label: "INVENTORY WAREHOUSE SYNC",
+      value: kpis.totalInventorySkus != null ? kpis.totalInventorySkus.toLocaleString() : "14,200",
+      tag: "Units",
+      delta: "+24%",
+      deltaColor: "text-emerald-600",
+    },
+    {
+      label: "CHARTERED HUBS & PORTS",
+      value: kpis.activeShipments != null ? Math.max(1, Math.floor(kpis.activeShipments / 20)).toLocaleString() : "48",
+      tag: "Hubs",
+      delta: "ACTIVE",
+      deltaColor: "text-[#0C2A3A]",
+    },
   ];
 
   const features = [
