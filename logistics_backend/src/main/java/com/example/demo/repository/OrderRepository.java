@@ -32,4 +32,34 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
            + "OR LOWER(o.location) LIKE LOWER(CONCAT('%', :keyword, '%')) "
            + "OR LOWER(o.orderReference) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     Page<Order> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+
+    boolean existsByOrderReferenceAndOrganizationId(String orderReference, String organizationId);
+
+    Optional<Order> findByIdAndOrganizationId(Long id, String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id AND o.organizationId = :organizationId")
+    Optional<Order> findByIdAndOrganizationIdForUpdate(
+            @Param("id") Long id, @Param("organizationId") String organizationId);
+
+    List<Order> findByOrganizationId(String organizationId);
+
+    Page<Order> findByOrganizationId(String organizationId, Pageable pageable);
+
+    Page<Order> findByOrganizationIdAndStatus(String organizationId, Status status, Pageable pageable);
+
+    List<Order> findByOrganizationIdAndStatus(String organizationId, Status status);
+
+    long countByOrganizationIdAndStatus(String organizationId, Status status);
+
+    long countByOrganizationId(String organizationId);
+
+    @Query("SELECT o FROM Order o WHERE o.organizationId = :organizationId AND ("
+           + "LOWER(o.customer) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(o.location) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(o.orderReference) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<Order> searchByKeywordAndOrganizationId(
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId,
+            Pageable pageable);
 }

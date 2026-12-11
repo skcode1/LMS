@@ -2,6 +2,7 @@ package com.example.demo.websocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
@@ -39,6 +40,12 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
 
     private volatile RedisMessageListenerContainer listenerContainer;
     private volatile boolean running = false;
+    private MeterRegistry meterRegistry;
+
+    @Autowired(required = false)
+    public void setMeterRegistry(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+    }
 
     public RedisWebSocketBridge(ObjectProvider<RedisConnectionFactory> connectionFactoryProvider,
                                 StringRedisTemplate redisTemplate,
@@ -137,6 +144,10 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
                     } catch (JsonProcessingException ex) {
                         throw new IllegalArgumentException("Failed to serialize WebSocket broadcast message", ex);
                     } catch (Exception ex) {
+                        if (meterRegistry != null) {
+                            meterRegistry.counter("redis.degraded.total", "component", "websocket_bridge", "mode", "local_only")
+                                    .increment();
+                        }
                         // Fall back to local node delivery if Redis is temporarily unreachable
                         log.warn("Redis Pub/Sub publish failed; delivering locally to {}: {}",
                                 message.destination(), ex.getMessage());

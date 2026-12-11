@@ -4,6 +4,7 @@ import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.OperationalAuditHistory;
 import com.example.demo.repository.OperationalAuditHistoryRepository;
 import com.example.demo.security.SortAllowListValidator;
+import com.example.demo.security.TenantContext;
 import java.time.Instant;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -57,8 +58,9 @@ public class OperationalAuditController {
         String normAction = normalizeUpper(action);
         String normActor = normalize(actorEmail);
 
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         Page<OperationalAuditHistory> results = auditHistoryRepository.findFiltered(
-                normType, normId, normAction, normActor, from, to, validated);
+                orgId, normType, normId, normAction, normActor, from, to, validated);
 
         return ResponseEntity.ok(new PageResponse<>(
                 results.getContent(),

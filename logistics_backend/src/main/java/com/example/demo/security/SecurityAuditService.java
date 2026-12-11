@@ -60,6 +60,7 @@ public class SecurityAuditService {
                        String failureReason,
                        String details) {
         SecurityAuditLog entry = new SecurityAuditLog();
+        entry.setOrganizationId(TenantContext.resolveCurrentOrganizationId());
         entry.setEventType(eventType);
         entry.setActorEmail(truncate(actorEmail, 255));
         entry.setTargetEmail(truncate(targetEmail, 255));

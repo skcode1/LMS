@@ -1,84 +1,70 @@
 # Production Operational Runbook
 
-## 1. Services & Ports
+## 1. Network Segmentation, TLS & Internal Ports
 
-| Service | Container | Port(s) | Notes |
-|---|---|---|---|
-| Backend API & STOMP WS | `lms_backend` | `8080` (API), `9090` (internal mgmt) | Spring Boot 3.2.5 (`prod`), REST + STOMP (`/ws`, `/telemetry`); Actuator isolated on internal port `9090` |
-| Frontend UI | `lms_frontend` | `5173` -> `80` | React + Vite Nginx bundle; proxies `/api/` and `/ws`, denies `/actuator`, `/swagger-ui`, `/v3/api-docs` |
-| MySQL 8.0 | `lms_mysql` | `3306` | Primary relational database (`logistics` schema managed by Flyway) |
-| Redis 7 | `lms_redis` | `6379` | Telemetry Streams (`logistics:telemetry`), Pub/Sub (`lms:websocket:broadcast`), rate-limit/revocation state |
-| Prometheus | `lms_prometheus` | `9090` | Scrapes `backend:9090/actuator/prometheus` every 15s (`observability` profile) |
-| Grafana | `lms_grafana` | `3000` | Dashboards provisioned from `observability/grafana/` |
-| Loki / Promtail | `lms_loki`, `lms_promtail` | `3100`, `9080` | Centralized JSON log aggregation (`traceId`, `spanId`, `level`) |
-| Tempo | `lms_tempo` | `3200`, `4317`, `4318` | OpenTelemetry trace store |
+Zero database (`mysql:3306`, `redis:6379`) or observability (`prometheus:9090`, `loki:3100`, `tempo:3200/4317/4318`, `grafana:3000`) ports are published on public host interfaces in `docker-compose.yml`.
 
-## 2. Lifecycle Commands
+| Service | Container | Internal Port(s) | Host Exposure | Transport Security |
+|---|---|---|---|---|
+| Edge Ingress / UI | `lms_frontend` | `80`, `443` | `80` (301 redirect), `443` (HTTPS) | TLS 1.2/1.3, proxies `https://backend:8080` & `WSS` |
+| Backend API | `lms_backend` | `8080` (API), `9090` (Mgmt) | None (`ingress_net`, `data_net`, `observability_net`) | HTTPS (`PKCS12`), Actuator isolated on `9090` over HTTPS |
+| MySQL 8.0 | `lms_mysql` | `3306` | None (`data_net` internal network) | `--require_secure_transport=ON`, JDBC `sslMode=VERIFY_CA` |
+| Redis 7 | `lms_redis` | `6379` (TLS) | None (`data_net` internal network) | Native TLS (`--port 0 --tls-port 6379`), Lettuce `verifyPeer=true` |
+| Prometheus | `lms_prometheus` | `9090` | None (`observability_net` internal network) | HTTPS scrape + web UI |
+| Loki / Promtail | `lms_loki`, `lms_promtail` | `3100` | None (`observability_net` internal network) | HTTPS push & query |
+| Tempo | `lms_tempo` | `3200`, `4317`, `4318` | None (`observability_net` internal network) | OTLP TLS |
+| Grafana | `lms_grafana` | `3000` | None (`observability_net` internal network) | HTTPS UI (`GF_SERVER_PROTOCOL=https`) |
+
+## 2. TLS Bootstrap & Lifecycle Commands
 
 ```bash
-# Core stack
+# Generate internal Root CA, signed service certs, PKCS12 keystore & truststore into ./infra/certs
+./scripts/generate-tls-certs.sh
+
+# Start hardened production stack (TLS everywhere, internal DB/observability networks)
 docker compose up -d --build
 
-# Full stack + observability
-docker compose --profile observability up -d --build
-
-# Stop containers (retain volumes)
-docker compose --profile observability down
-
-# Horizontal backend scale (STOMP broadcasts fan out via Redis Pub/Sub)
-docker compose up -d --scale backend=2 --no-recreate
+# Optional local debugging overlay binding Grafana/Prometheus strictly to 127.0.0.1
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
 ### Verification
 
-- Backend health: `docker exec lms_backend wget -qO- http://localhost:9090/actuator/health`
-- Prometheus metrics: `docker exec lms_backend wget -qO- http://localhost:9090/actuator/prometheus | head -n 30`
-- Prometheus targets & alerts: `http://localhost:9090/targets`, `http://localhost:9090/alerts`
-- Grafana dashboard: `http://localhost:3000/d/lms-operations-overview`
-- Reload Prometheus config/rules: `curl -X POST http://localhost:9090/-/reload`
+- Backend health (inside container):
+  `docker exec lms_backend curl -fsS --cacert /etc/certs/ca.crt https://localhost:9090/actuator/health`
+- Frontend production build args (`VITE_API_BASE_URL=""` / `VITE_WS_URL=""`): built into static bundle during `docker compose build` so zero `localhost` URLs exist in `dist/`.
+- Trusted Proxy (`TRUSTED_PROXY_IPS`): `backend` resolves `X-Forwarded-For` right-to-left **only** when `remoteAddr` matches exact ingress proxy IP `172.28.0.10`.
 
 ## 3. Configuration & Security Baseline
 
-- **Profile & startup checks**: `prod` enables `ProductionConfigurationValidator` (`app.security.strict-validation=true`), rejecting missing/placeholder `JWT_SECRET`, `MFA_ENCRYPTION_KEY`, `DB_PASSWORD`, `REDIS_HOST`/`REDIS_PASSWORD`, insecure CORS/cookie settings, public `router.project-osrm.org`, shared management ports, or public Swagger.
-- **Swagger & Actuator**: Swagger/OpenAPI is disabled by default in `prod` (`SPRINGDOC_API_DOCS_ENABLED=false`). Actuator exposes only `health`, `info`, `prometheus` on the separate management port (`MANAGEMENT_PORT`), with `show-details: when-authorized`.
-- **IAM & provisioning**: See [Access & Provisioning](ACCESS_AND_PROVISIONING.md).
+- **Profile & startup checks**: `prod` enables `ProductionConfigurationValidator`, rejecting missing/placeholder secrets, H2, MySQL SSL disabled or `allowPublicKeyRetrieval=true`, Redis plaintext (`REDIS_SSL_ENABLED=false`), fail-open revocation (`app.security.revocation.fail-closed=false`), wildcard `TRUSTED_PROXY_IPS`, or disabled `server.ssl.enabled`.
+- **Fail-Closed Revocation**: `TokenRevocationService` fails closed (`503 REVOCATION_STORE_UNAVAILABLE`) when Redis is unreachable; rate limiting, WebSocket fan-out, and telemetry streams degrade explicitly with `redis.degraded.total` counters.
+- **Swagger & Actuator**: Swagger/OpenAPI is disabled in `prod` and blocked at nginx (`return 404`).
 
-### Zero-Downtime JWT Key Rotation
+## 4. Encrypted Backups & Restore Drills
 
-1. Add the outgoing key to `JWT_PREVIOUS_KEYS` and set the new signing key:
-   ```bash
-   JWT_ACTIVE_KEY_ID=v2
-   JWT_SECRET="<new-256-bit-secret>"
-   JWT_PREVIOUS_KEYS="v1:<previous-secret-v1>"
-   ```
-2. Rolling restart `backend` (`docker compose up -d --no-deps backend`). Existing `v1` tokens validate against `JWT_PREVIOUS_KEYS` while new tokens sign with `kid=v2`.
-3. Wait at least one `JWT_ACCESS_EXPIRATION_MS` window (15m default), then clear `JWT_PREVIOUS_KEYS` and restart.
-
-## 4. Backups & Restore
-
-Schedule `scripts/backup.sh` daily (e.g. `02:00 UTC`):
-
-```cron
-0 2 * * * cd /opt/lms && BACKUP_DIR=/var/backups/lms BACKUP_RETENTION_DAYS=7 ./scripts/backup.sh >> /var/log/lms-backup.log 2>&1
-```
-
-Restore from verified archives:
+Schedule `scripts/backup.sh` daily (`02:00 UTC`). Only AES-256-CBC (PBKDF2 600k iterations) `.enc` archives, `.sha256` digests, and `manifest.json` are retained or replicated off-site:
 
 ```bash
-./scripts/restore.sh \
-  --mysql ./backups/<TIMESTAMP>/mysql_logistics_<TIMESTAMP>.sql.gz \
-  --redis ./backups/<TIMESTAMP>/redis_dump_<TIMESTAMP>.rdb.gz
+BACKUP_ENCRYPTION_KEY="<strong-passphrase>" \
+OFFSITE_BACKUP_TARGET="s3://virex-logi-backups/prod" \
+./scripts/backup.sh
 ```
 
-## 5. SLOs & Error-Budget Policy
+Run periodic verification drills:
 
-| SLI | SLO Target | Window | Prometheus Rule |
-|---|---|---|---|
-| API availability (non-5xx) | 99.9% (`43.2m`/30d budget) | 30d | `slo:availability:ratio_30d` |
-| API fast latency (`<= 300ms`) | 95% | 5m / 30d | `slo:api_latency_fast_300ms:ratio5m` |
-| API tail latency (`<= 1000ms`) | 99% | 5m / 30d | `slo:api_latency_acceptable_1000ms:ratio5m` |
-| OSRM live routing (non-fallback) | `>= 80%` | 10m | `1 - sli:osrm_fallback:ratio10m` |
+```bash
+# Offline cryptographic, tamper-rejection & SQL recovery drill
+./scripts/backup-restore-drill.sh --mode local
 
-- **Remaining budget > 25%**: normal deployments.
-- **10% – 25%**: elevated review; prioritize reliability fixes.
-- **< 10% or `SloErrorBudgetFastBurn` active**: feature freeze until burn stabilizes above 10%.
+# Full containerized MySQL + Redis live wipe & restore drill
+BACKUP_ENCRYPTION_KEY="<passphrase>" ./scripts/backup-restore-drill.sh --mode docker
+```
+
+Restore manually from an off-site encrypted archive:
+
+```bash
+BACKUP_ENCRYPTION_KEY="<passphrase>" ./scripts/restore.sh \
+  --mysql ./backups/<TS>/mysql_logistics_<TS>.sql.gz.enc \
+  --redis ./backups/<TS>/redis_dump_<TS>.rdb.gz.enc
+```

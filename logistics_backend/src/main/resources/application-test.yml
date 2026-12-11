@@ -59,7 +59,7 @@ cors:
 
 management:
   server:
-    port: 0       
+    port: 0
   endpoint:
     health:
       show-details: never
@@ -93,6 +93,8 @@ app:
     write-requests-per-minute: 200
   security:
     strict-validation: false
+    revocation:
+      fail-closed: false
     mfa-encryption-key: test-aes-256-mfa-encryption-key-material
     jwt:
       secret: test-secret-key-for-testing-only-minimum-32-chars-long

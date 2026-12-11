@@ -18,6 +18,8 @@ public class AdminUserProvisionRequest {
     @NotNull
     private User.Role role;
 
+    private String organizationId;
+
     public AdminUserProvisionRequest() {
     }
 
@@ -43,5 +45,13 @@ public class AdminUserProvisionRequest {
 
     public void setRole(User.Role role) {
         this.role = role;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = organizationId;
     }
 }

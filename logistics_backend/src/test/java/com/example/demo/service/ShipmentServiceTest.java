@@ -55,8 +55,9 @@ class ShipmentServiceTest {
         req.setDestination("Mumbai");
         req.setVehicleCode("TRUCK-001");
 
-        when(shipmentRepository.existsByShipmentCode("SHP-001")).thenReturn(false);
-        when(vehicleRepository.findByVehicleCodeForUpdate("TRUCK-001")).thenReturn(Optional.of(vehicle));
+        when(shipmentRepository.existsByShipmentCodeAndOrganizationId("SHP-001", "DEFAULT")).thenReturn(false);
+        when(vehicleRepository.findByVehicleCodeAndOrganizationIdForUpdate("TRUCK-001", "DEFAULT"))
+                .thenReturn(Optional.of(vehicle));
         when(shipmentRepository.save(any(Shipment.class))).thenReturn(shipment);
         when(modelMapper.map(shipment, ShipmentDto.class)).thenReturn(new ShipmentDto());
 
@@ -73,7 +74,7 @@ class ShipmentServiceTest {
         req.setDestination("Mumbai");
         req.setVehicleCode("TRUCK-001");
 
-        when(shipmentRepository.existsByShipmentCode("SHP-001")).thenReturn(true);
+        when(shipmentRepository.existsByShipmentCodeAndOrganizationId("SHP-001", "DEFAULT")).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class,
             () -> shipmentService.create(req));
@@ -81,7 +82,7 @@ class ShipmentServiceTest {
 
     @Test
     void updateProgress_beyond100_setsDelivered() {
-        when(shipmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(shipment));
+        when(shipmentRepository.findByIdAndOrganizationIdForUpdate(1L, "DEFAULT")).thenReturn(Optional.of(shipment));
         when(shipmentRepository.save(any())).thenReturn(shipment);
         when(modelMapper.map(shipment, ShipmentDto.class)).thenReturn(new ShipmentDto());
 
@@ -92,7 +93,7 @@ class ShipmentServiceTest {
 
     @Test
     void findById_notFound_throws() {
-        when(shipmentRepository.findById(99L)).thenReturn(Optional.empty());
+        when(shipmentRepository.findByIdAndOrganizationId(99L, "DEFAULT")).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class,
             () -> shipmentService.findById(99L));
     }
@@ -100,7 +101,7 @@ class ShipmentServiceTest {
     @Test
     void findAll_returnsPage() {
         Page<Shipment> page = new PageImpl<>(List.of(shipment));
-        when(shipmentRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(shipmentRepository.findByOrganizationId(eq("DEFAULT"), any(Pageable.class))).thenReturn(page);
         when(modelMapper.map(shipment, ShipmentDto.class)).thenReturn(new ShipmentDto());
 
         PageResponse<ShipmentDto> result = shipmentService.findAll(0, 20, "createdAt", "desc");

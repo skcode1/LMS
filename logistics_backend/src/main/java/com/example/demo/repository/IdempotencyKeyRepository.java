@@ -12,5 +12,8 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
     Optional<IdempotencyKey> findByIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(
             String idempotencyKey, String actorEmail, String httpMethod, String requestPath);
 
+    Optional<IdempotencyKey> findByOrganizationIdAndIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(
+            String organizationId, String idempotencyKey, String actorEmail, String httpMethod, String requestPath);
+
     long deleteByExpiresAtBefore(Instant cutoff);
 }

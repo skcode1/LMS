@@ -34,6 +34,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role = Role.CUSTOMER;
 
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
     @Column(nullable = false)
     private boolean enabled = true;
 
@@ -109,6 +112,16 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public boolean isEnabled() {

@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.VehicleDto;
 import com.example.demo.entity.Vehicle;
 import com.example.demo.repository.VehicleRepository;
+import com.example.demo.security.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -27,7 +28,8 @@ public class VehicleController {
     @Operation(summary = "List registered fleet vehicles")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<VehicleDto>> listAll() {
-        List<VehicleDto> dtos = vehicleRepository.findAll().stream()
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        List<VehicleDto> dtos = vehicleRepository.findByOrganizationId(orgId).stream()
                 .map(this::toDto)
                 .toList();
         return ResponseEntity.ok(dtos);

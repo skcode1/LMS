@@ -3,6 +3,7 @@ package com.example.demo.config;
 import com.example.demo.security.ApiRateLimitFilter;
 import com.example.demo.security.ApiRateLimitService;
 import com.example.demo.security.AppSecurityProperties;
+import com.example.demo.security.ClientIpResolver;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.TokenRevocationService;
@@ -55,6 +56,7 @@ public class SecurityConfig {
     private final ObjectProvider<TokenRevocationService> tokenRevocationServiceProvider;
     private final ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider;
     private final ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider;
+    private final ObjectProvider<ClientIpResolver> clientIpResolverProvider;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
@@ -62,7 +64,8 @@ public class SecurityConfig {
                           ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider,
                           ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider,
                           ObjectProvider<AppSecurityProperties> appSecurityPropertiesProvider,
-                          ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider) {
+                          ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider,
+                          ObjectProvider<ClientIpResolver> clientIpResolverProvider) {
         if (productionValidatorProvider != null) {
             productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
         }
@@ -72,6 +75,7 @@ public class SecurityConfig {
         this.tokenRevocationServiceProvider = tokenRevocationServiceProvider;
         this.apiRateLimitServiceProvider = apiRateLimitServiceProvider;
         this.infraPropertiesProvider = infraPropertiesProvider;
+        this.clientIpResolverProvider = clientIpResolverProvider;
         this.allowedOrigins = resolveConfiguredOrigins(appSecurityPropertiesProvider, environment);
     }
 
@@ -109,7 +113,9 @@ public class SecurityConfig {
     }
 
     private ApiRateLimitFilter buildApiRateLimitFilter() {
-        return new ApiRateLimitFilter(apiRateLimitServiceProvider.getIfAvailable());
+        return new ApiRateLimitFilter(
+                apiRateLimitServiceProvider.getIfAvailable(),
+                clientIpResolverProvider != null ? clientIpResolverProvider.getIfAvailable() : null);
     }
 
     /**

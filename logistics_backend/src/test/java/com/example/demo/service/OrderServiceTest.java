@@ -50,7 +50,7 @@ class OrderServiceTest {
         req.setLocation("Chennai");
         req.setDispatchDate(Instant.now());
 
-        when(orderRepository.existsByOrderReference("ORD-001")).thenReturn(false);
+        when(orderRepository.existsByOrderReferenceAndOrganizationId("ORD-001", "DEFAULT")).thenReturn(false);
         when(orderRepository.save(any(Order.class))).thenReturn(order);
         when(modelMapper.map(order, OrderDto.class)).thenReturn(new OrderDto());
 
@@ -64,7 +64,7 @@ class OrderServiceTest {
         req.setOrderReference("ORD-001");
         req.setCustomer("Amazon");
         req.setLocation("Chennai");
-        when(orderRepository.existsByOrderReference("ORD-001")).thenReturn(true);
+        when(orderRepository.existsByOrderReferenceAndOrganizationId("ORD-001", "DEFAULT")).thenReturn(true);
         assertThrows(IllegalArgumentException.class, () -> orderService.create(req));
     }
 
@@ -72,7 +72,7 @@ class OrderServiceTest {
     void updateStatus_success() {
         OrderStatusUpdateRequest req = new OrderStatusUpdateRequest();
         req.setStatus("DELIVERED");
-        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdAndOrganizationIdForUpdate(1L, "DEFAULT")).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenReturn(order);
         when(modelMapper.map(order, OrderDto.class)).thenReturn(new OrderDto());
 
@@ -82,14 +82,14 @@ class OrderServiceTest {
 
     @Test
     void findById_notFound_throws() {
-        when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+        when(orderRepository.findByIdAndOrganizationId(99L, "DEFAULT")).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> orderService.findById(99L));
     }
 
     @Test
     void findAll_returnsPage() {
         Page<Order> page = new PageImpl<>(List.of(order));
-        when(orderRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(orderRepository.findByOrganizationId(eq("DEFAULT"), any(Pageable.class))).thenReturn(page);
         when(modelMapper.map(order, OrderDto.class)).thenReturn(new OrderDto());
 
         PageResponse<OrderDto> result = orderService.findAll(0, 20, "createdAt", "desc");

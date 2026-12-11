@@ -8,7 +8,15 @@ import {
   purgeLegacyStorage,
 } from './tokenStore';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const resolveApiBaseUrl = () => {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (configured !== undefined && configured !== null && String(configured).trim() !== '') {
+    return String(configured).trim().replace(/\/+$/, '');
+  }
+  return '';
+};
+
+const API_BASE_URL = resolveApiBaseUrl();
 const DEFAULT_EXPIRY_MS = 900000;
 const REFRESH_THRESHOLD_MS = 60000;
 

@@ -1,5 +1,6 @@
 package com.example.demo.security;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -7,6 +8,7 @@ import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -25,10 +27,16 @@ public class ApiRateLimitService {
     private final ApiRateLimitProperties properties;
     private final StringRedisTemplate redisTemplate;
     private final ConcurrentMap<String, Deque<Instant>> fallbackWindows = new ConcurrentHashMap<>();
+    private MeterRegistry meterRegistry;
 
     public ApiRateLimitService(ApiRateLimitProperties properties, StringRedisTemplate redisTemplate) {
         this.properties = properties;
         this.redisTemplate = redisTemplate;
+    }
+
+    @Autowired(required = false)
+    public void setMeterRegistry(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
     }
 
     public boolean isEnabled() {
@@ -52,6 +60,10 @@ public class ApiRateLimitService {
             long remaining = Math.max(0L, effectiveLimit - current);
             return new RateLimitResult(allowed, effectiveLimit, remaining, resetSeconds);
         } catch (DataAccessException ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("redis.degraded.total", "component", "api_rate_limit", "mode", "in_memory_fallback")
+                        .increment();
+            }
             log.debug("Redis unavailable for API rate limiter; using in-memory sliding window fallback");
         }
 

@@ -31,6 +31,13 @@ spring:
 
 server:
   port: ${SERVER_PORT:}
+  forward-headers-strategy: none
+  ssl:
+    enabled: ${SERVER_SSL_ENABLED:true}
+    key-store: ${SERVER_SSL_KEY_STORE:}
+    key-store-password: ${SERVER_SSL_KEY_STORE_PASSWORD:}
+    key-store-type: ${SERVER_SSL_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${SERVER_SSL_KEY_ALIAS:backend}
   tomcat:
     max-http-form-post-size: 1MB
     max-swallow-size: 1MB
@@ -45,6 +52,12 @@ management:
   server:
     port: ${MANAGEMENT_PORT:${MANAGEMENT_SERVER_PORT:9090}}
     address: ${MANAGEMENT_ADDRESS:127.0.0.1}
+    ssl:
+      enabled: ${MANAGEMENT_SSL_ENABLED:${SERVER_SSL_ENABLED:true}}
+      key-store: ${MANAGEMENT_SSL_KEY_STORE:${SERVER_SSL_KEY_STORE:}}
+      key-store-password: ${MANAGEMENT_SSL_KEY_STORE_PASSWORD:${SERVER_SSL_KEY_STORE_PASSWORD:}}
+      key-store-type: ${MANAGEMENT_SSL_KEY_STORE_TYPE:${SERVER_SSL_KEY_STORE_TYPE:PKCS12}}
+      key-alias: ${MANAGEMENT_SSL_KEY_ALIAS:${SERVER_SSL_KEY_ALIAS:backend}}
   endpoints:
     web:
       base-path: /actuator
@@ -130,6 +143,9 @@ app:
       port: ${REDIS_PORT:}
       password: ${REDIS_PASSWORD:}
       ssl-enabled: ${REDIS_SSL_ENABLED:true}
+      verify-peer: ${REDIS_SSL_VERIFY_PEER:true}
+      trust-store-path: ${REDIS_SSL_TRUSTSTORE_PATH:}
+      trust-store-password: ${REDIS_SSL_TRUSTSTORE_PASSWORD:}
       timeout: ${REDIS_TIMEOUT:3s}
       max-active: ${REDIS_POOL_MAX_ACTIVE:32}
       max-idle: ${REDIS_POOL_MAX_IDLE:16}
@@ -177,6 +193,9 @@ app:
   security:
     strict-validation: true
     allow-embedded-db: ${APP_SECURITY_ALLOW_EMBEDDED_DB:false}
+    trusted-proxies: ${TRUSTED_PROXY_IPS:}
+    revocation:
+      fail-closed: ${APP_SECURITY_REVOCATION_FAIL_CLOSED:true}
     password-max-age-days: ${APP_SECURITY_PASSWORD_MAX_AGE_DAYS:90}
     customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
     password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}

@@ -71,6 +71,9 @@ public class OperationalAuditHistory {
     @Column(name = "reference_code", length = 128)
     private String referenceCode;
 
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
     public Long getId() {
         return id;
     }
@@ -197,5 +200,15 @@ public class OperationalAuditHistory {
 
     public void setReferenceCode(String referenceCode) {
         this.referenceCode = referenceCode;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
     }
 }

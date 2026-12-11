@@ -55,7 +55,7 @@ class InventoryServiceTest {
         req.setWarehouse("Chennai DC");
         req.setLocation("Zone A-1");
 
-        when(inventoryRepository.existsBySku("SKU-001")).thenReturn(false);
+        when(inventoryRepository.existsBySkuAndOrganizationId("SKU-001", "DEFAULT")).thenReturn(false);
         when(inventoryRepository.save(any(InventoryItem.class))).thenReturn(item);
         when(modelMapper.map(item, InventoryItemDto.class)).thenReturn(new InventoryItemDto());
 
@@ -67,13 +67,13 @@ class InventoryServiceTest {
     void create_duplicateSku_throws() {
         InventoryItemCreateRequest req = new InventoryItemCreateRequest();
         req.setSku("SKU-001");
-        when(inventoryRepository.existsBySku("SKU-001")).thenReturn(true);
+        when(inventoryRepository.existsBySkuAndOrganizationId("SKU-001", "DEFAULT")).thenReturn(true);
         assertThrows(IllegalArgumentException.class, () -> inventoryService.create(req));
     }
 
     @Test
     void updateStock_success() {
-        when(inventoryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        when(inventoryRepository.findByIdAndOrganizationIdForUpdate(1L, "DEFAULT")).thenReturn(Optional.of(item));
         when(inventoryRepository.save(any())).thenReturn(item);
         when(modelMapper.map(item, InventoryItemDto.class)).thenReturn(new InventoryItemDto());
 
@@ -83,21 +83,21 @@ class InventoryServiceTest {
 
     @Test
     void deductStock_preventsNegativeStock() {
-        when(inventoryRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(item));
+        when(inventoryRepository.findByIdAndOrganizationIdForUpdate(1L, "DEFAULT")).thenReturn(Optional.of(item));
         assertThrows(IllegalArgumentException.class, () -> inventoryService.deductStock(1L, 101));
         verify(inventoryRepository, never()).save(any());
     }
 
     @Test
     void findById_notFound_throws() {
-        when(inventoryRepository.findById(99L)).thenReturn(Optional.empty());
+        when(inventoryRepository.findByIdAndOrganizationId(99L, "DEFAULT")).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> inventoryService.findById(99L));
     }
 
     @Test
     void findAll_returnsPage() {
         Page<InventoryItem> page = new PageImpl<>(List.of(item));
-        when(inventoryRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(inventoryRepository.findByOrganizationId(eq("DEFAULT"), any(Pageable.class))).thenReturn(page);
         when(modelMapper.map(item, InventoryItemDto.class)).thenReturn(new InventoryItemDto());
 
         PageResponse<InventoryItemDto> result = inventoryService.findAll(0, 20, "createdAt", "desc");

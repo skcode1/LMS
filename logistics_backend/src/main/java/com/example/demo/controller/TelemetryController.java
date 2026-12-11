@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.entity.TelemetryEvent;
 import com.example.demo.entity.TelemetryEvent.Type;
 import com.example.demo.repository.TelemetryEventRepository;
+import com.example.demo.security.TenantContext;
 import com.example.demo.telemetry.TelemetryPublisher;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -66,6 +67,7 @@ public class TelemetryController {
             throw new IllegalArgumentException("Invalid telemetry type: " + request.getType());
         }
         TelemetryEvent event = new TelemetryEvent(type, request.getDescription(), request.getEntityId());
+        event.setOrganizationId(TenantContext.resolveCurrentOrganizationId());
         event.setSpeedKmh(request.getSpeedKmh());
         event.setLatitude(request.getLatitude());
         event.setLongitude(request.getLongitude());

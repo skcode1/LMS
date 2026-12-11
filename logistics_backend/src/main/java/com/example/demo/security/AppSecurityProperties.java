@@ -22,6 +22,11 @@ public class AppSecurityProperties {
     private String mfaEncryptionKey = "";
     private boolean allowAdminSwagger = false;
     private String prometheusScrapeToken = "";
+    private List<String> trustedProxies = new ArrayList<>();
+
+    @Valid
+    @NotNull
+    private Revocation revocation = new Revocation();
 
     @Valid
     @NotNull
@@ -285,5 +290,33 @@ public class AppSecurityProperties {
 
     public void setPrometheusScrapeToken(String prometheusScrapeToken) {
         this.prometheusScrapeToken = prometheusScrapeToken;
+    }
+
+    public List<String> getTrustedProxies() {
+        return trustedProxies;
+    }
+
+    public void setTrustedProxies(List<String> trustedProxies) {
+        this.trustedProxies = trustedProxies != null ? new ArrayList<>(trustedProxies) : new ArrayList<>();
+    }
+
+    public Revocation getRevocation() {
+        return revocation;
+    }
+
+    public void setRevocation(Revocation revocation) {
+        this.revocation = revocation != null ? revocation : new Revocation();
+    }
+
+    public static class Revocation {
+        private boolean failClosed = true;
+
+        public boolean isFailClosed() {
+            return failClosed;
+        }
+
+        public void setFailClosed(boolean failClosed) {
+            this.failClosed = failClosed;
+        }
     }
 }

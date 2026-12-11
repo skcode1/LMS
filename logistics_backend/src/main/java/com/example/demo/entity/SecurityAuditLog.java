@@ -60,6 +60,9 @@ public class SecurityAuditLog {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
     public Long getId() {
         return id;
     }
@@ -167,5 +170,15 @@ public class SecurityAuditLog {
     @JsonProperty("timestamp")
     public Instant getTimestamp() {
         return createdAt;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
     }
 }

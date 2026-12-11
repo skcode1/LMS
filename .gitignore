@@ -18,6 +18,14 @@ target/
 **/.env.*
 !.env.example
 !**/.env.example
+!.env.production.example
+!**/.env.production.example
+
+# Generated TLS key material & local backup archives
+infra/certs/
+backups/
+*.p12
+*.enc
 
 # IDE specific files
 .idea/

@@ -69,4 +69,8 @@ public class CustomUserDetails implements UserDetails {
     public int getTokenVersion() {
         return user.getTokenVersion();
     }
+
+    public String getOrganizationId() {
+        return TenantContext.normalizeOrganizationId(user.getOrganizationId());
+    }
 }

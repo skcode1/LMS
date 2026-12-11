@@ -23,9 +23,15 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private final ApiRateLimitService rateLimitService;
+    private final ClientIpResolver clientIpResolver;
 
     public ApiRateLimitFilter(ApiRateLimitService rateLimitService) {
+        this(rateLimitService, null);
+    }
+
+    public ApiRateLimitFilter(ApiRateLimitService rateLimitService, ClientIpResolver clientIpResolver) {
         this.rateLimitService = rateLimitService;
+        this.clientIpResolver = clientIpResolver != null ? clientIpResolver : ClientIpResolver.defaultUntrusted();
     }
 
     @Override
@@ -89,10 +95,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
+        String ip = clientIpResolver.resolveClientIp(request);
+        return ip != null ? ip : "unknown";
     }
 }

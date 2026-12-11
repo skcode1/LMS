@@ -4,89 +4,52 @@ All playbooks map to Prometheus alert rules in `observability/prometheus/alert_r
 
 ## 1. Backend Outage / CrashLoop (`BackendDown`, `JvmHighHeapUsage`)
 
-**Symptoms**: `up{job="logistics-backend"} == 0` or heap usage > 85%; callers see `502` or connection refused.
-
 **Triage**:
 ```bash
 docker compose ps backend mysql redis
 docker logs --tail 200 lms_backend
 ```
-Query Loki for pre-crash errors: `{service="backend"} | json | level="ERROR"`.
+Query Loki over internal TLS network: `{service="backend"} | json | level="ERROR"`.
 
 **Recovery**:
-- Flyway validation error: roll back backend image tag and run `docker compose up -d --no-deps backend`.
-- Heap pressure/OOM: set explicit bounds in `JAVA_TOOL_OPTIONS="-Xms512m -Xmx1024m -XX:+HeapDumpOnOutOfMemoryError"` and restart.
-- Verify: `docker exec lms_backend wget -qO- http://localhost:9090/actuator/health` reports `UP`.
+- Verify HTTPS management health: `docker exec lms_backend curl -fsS --cacert /etc/certs/ca.crt https://localhost:9090/actuator/health` reports `UP`.
 
-## 2. High 5xx Rate / Error Budget Burn (`HighHttp5xxErrorRate`, `SloErrorBudgetFastBurn`)
+## 2. Authentication Revocation Outage (`REVOCATION_STORE_UNAVAILABLE` / Redis Offline)
 
-**Symptoms**: 5xx ratio > 1% or fast-burn alert active.
+**Symptoms**: Protected API requests return `503 REVOCATION_STORE_UNAVAILABLE` because Redis is unreachable and `app.security.revocation.fail-closed=true` is enforced.
 
-**Triage**: Inspect Grafana `API Request Rate & 5xx Errors`, query Loki `{service="backend"} | json | level=~"ERROR|WARN"`, and follow `TraceID` into Tempo.
+**Triage**:
+```bash
+docker exec lms_redis redis-cli --tls --cacert /etc/redis/certs/ca.crt -a "${REDIS_PASSWORD}" ping
+docker exec lms_redis redis-cli --tls --cacert /etc/redis/certs/ca.crt -a "${REDIS_PASSWORD}" info clients memory
+```
 
 **Recovery**:
-- Bad deployment: roll back immediately and enforce the deployment freeze in `docs/RUNBOOK.md` if remaining budget < 10%.
-- OSRM circuit open: verify `resilience4j_circuitbreaker_state` in Prometheus and ensure `OSRM_FALLBACK_ENABLED=true`.
-- DB lock contention: proceed to Playbook 5.
+- Restore TLS connectivity or restart Redis (`docker compose restart redis`). Never disable `APP_SECURITY_REVOCATION_FAIL_CLOSED` in production to bypass an outage.
 
 ## 3. OSRM Routing Fallback Spike (`OsrmFallbackSpike`)
 
-**Symptoms**: `sli:osrm_fallback:ratio10m > 20%`; UI displays estimated-route warnings.
+**Triage & Recovery**: Keep `OSRM_FALLBACK_ENABLED=true` (`1.3x` Haversine fallback) while restoring connectivity to the private `OSRM_BASE_URL` endpoint.
+
+## 4. MySQL TLS / Data Corruption Recovery (`MysqlConnectionPoolPending`)
 
 **Triage**:
-- Check `sli:osrm_requests:rate5m` by `outcome` (`osrm`, `fallback`, `error`) and Tempo `osrm.route` spans.
-- Test connectivity from `lms_backend` to configured `OSRM_BASE_URL`:
-  ```bash
-  docker exec lms_backend wget -qO- "${OSRM_BASE_URL}/route/v1/driving/80.27,13.08;77.59,12.97?overview=false"
-  ```
-
-**Recovery**: Keep `OSRM_FALLBACK_ENABLED=true` (`1.3x` Haversine fallback) to avoid `503` failures, or adjust `OSRM_READ_TIMEOUT_MS` / `OSRM_RETRY_MAX_ATTEMPTS` and point `OSRM_BASE_URL` at a healthy private OSRM instance.
-
-## 4. Redis Disconnection / STOMP Fan-Out Degradation
-
-**Symptoms**: Logs show `Redis WebSocket Pub/Sub listener startup degraded to local delivery` or Redis telemetry consumer failures.
-
-**Triage**:
-```bash
-docker exec lms_redis redis-cli -a "${REDIS_PASSWORD}" ping
-docker exec lms_redis redis-cli -a "${REDIS_PASSWORD}" info clients memory
-docker exec lms_redis redis-cli -a "${REDIS_PASSWORD}" pubsub numsub lms:websocket:broadcast
-```
-
-**Recovery**: Restart Redis (`docker compose restart redis`) and restart `backend` so `RedisWebSocketBridge` re-subscribes `RedisMessageListenerContainer`. Confirm `websocket.redis.publish` spans resume in Tempo.
-
-## 5. MySQL Pool Exhaustion / Data Corruption (`MysqlConnectionPoolPending`)
-
-**Symptoms**: `hikaricp_connections_pending > 5` or `SQLTransientConnectionException`.
-
-**Triage**: Inspect HikariCP metrics in Grafana and active queries in MySQL:
 ```bash
 docker exec -e MYSQL_PWD="${DB_PASSWORD}" lms_mysql \
-  mysql -u"${DB_USERNAME}" -e "SHOW FULL PROCESSLIST;"
+  mysql --ssl-mode=VERIFY_CA --ssl-ca=/etc/mysql/certs/ca.crt -u"${DB_USERNAME}" -e "SHOW STATUS LIKE 'Ssl_cipher';"
 ```
 
-**Recovery**:
-- Pool exhaustion: kill blocking queries (`KILL <process_id>;`), inspect Tempo SQL spans for slow unindexed queries, and keep backend pool size within `mysql` `max_connections`.
-- Data corruption:
-  1. `docker compose stop backend`
-  2. Locate latest verified archive in `./backups/`
-  3. `./scripts/restore.sh --mysql ./backups/<TS>/mysql_logistics_<TS>.sql.gz --redis ./backups/<TS>/redis_dump_<TS>.rdb.gz`
-  4. `docker compose start backend` and verify `http://localhost:9090/actuator/health`.
+**Recovery from Encrypted Off-Site Backups**:
+1. `docker compose stop backend`
+2. Pull the latest verified `.enc`, `.enc.sha256`, and `manifest.json` artifacts from `OFFSITE_BACKUP_TARGET`.
+3. Run encrypted restore with TLS verification:
+   ```bash
+   BACKUP_ENCRYPTION_KEY="${BACKUP_ENCRYPTION_KEY}" ./scripts/restore.sh \
+     --mysql ./restore/<TS>/mysql_logistics_<TS>.sql.gz.enc \
+     --redis ./restore/<TS>/redis_dump_<TS>.rdb.gz.enc
+   ```
+4. `docker compose start backend` and confirm `https://localhost:9090/actuator/health` returns `{"status":"UP"}`.
 
-## 6. Post-Incident RCA Template
+## 5. Verification After Incident
 
-```markdown
-# Incident RCA: [INC-YYYY-MM-DD-XXX]
-
-- **Window**: YYYY-MM-DD HH:MM–HH:MM UTC
-- **Severity**: Critical / Warning
-- **Alerts**: ...
-- **Error Budget Impact**: XX% of 30-day budget
-- **Root Cause**: Technical cause with trace/log evidence
-- **Timeline**:
-  - HH:MM — Detection / alert
-  - HH:MM — Mitigation applied
-  - HH:MM — Recovered
-- **Follow-ups**:
-  1. [Action item] — Owner — Due YYYY-MM-DD
-```
+Re-run `./scripts/backup-restore-drill.sh --mode local` or `--mode docker` during post-incident remediation to validate archive integrity and encryption key custody.

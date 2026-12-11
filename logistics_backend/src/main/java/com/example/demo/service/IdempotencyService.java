@@ -2,10 +2,12 @@ package com.example.demo.service;
 
 import com.example.demo.entity.IdempotencyKey;
 import com.example.demo.repository.IdempotencyKeyRepository;
+import com.example.demo.security.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -16,6 +18,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -49,6 +52,12 @@ public class IdempotencyService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper canonicalMapper;
     private final TransactionTemplate requiresNewTx;
+    private MeterRegistry meterRegistry;
+
+    @Autowired(required = false)
+    public void setMeterRegistry(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+    }
 
     public IdempotencyService(IdempotencyKeyRepository idempotencyKeyRepository,
                               StringRedisTemplate redisTemplate,
@@ -173,6 +182,7 @@ public class IdempotencyService {
                                                      String path,
                                                      String requestHash,
                                                      Class<T> responseType) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         ResponseEntity<T> redisReplay = checkRedisReplay(actor, method, path, key, requestHash, responseType);
         if (redisReplay != null) {
             return new AcquireResult<>(null, redisReplay);
@@ -181,7 +191,8 @@ public class IdempotencyService {
         try {
             return requiresNewTx.execute(status -> {
                 IdempotencyKey existing = idempotencyKeyRepository
-                        .findByIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(key, actor, method, path)
+                        .findByOrganizationIdAndIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(
+                                orgId, key, actor, method, path)
                         .orElse(null);
 
                 if (existing != null) {
@@ -193,6 +204,7 @@ public class IdempotencyService {
                 }
 
                 IdempotencyKey lock = new IdempotencyKey();
+                lock.setOrganizationId(orgId);
                 lock.setIdempotencyKey(key);
                 lock.setActorEmail(actor);
                 lock.setHttpMethod(method);
@@ -208,7 +220,8 @@ public class IdempotencyService {
         } catch (DataIntegrityViolationException race) {
             return requiresNewTx.execute(status -> {
                 IdempotencyKey winner = idempotencyKeyRepository
-                        .findByIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(key, actor, method, path)
+                        .findByOrganizationIdAndIdempotencyKeyAndActorEmailAndHttpMethodAndRequestPath(
+                                orgId, key, actor, method, path)
                         .orElse(null);
                 if (winner == null) {
                     throw new IdempotencyInFlightException(
@@ -248,6 +261,7 @@ public class IdempotencyService {
             IdempotencyKey record = idempotencyKeyRepository.findById(recordId).orElse(null);
             if (record == null) {
                 record = new IdempotencyKey();
+                record.setOrganizationId(TenantContext.resolveCurrentOrganizationId());
                 record.setIdempotencyKey(key);
                 record.setActorEmail(actor);
                 record.setHttpMethod(method);
@@ -322,6 +336,10 @@ public class IdempotencyService {
             String payload = canonicalMapper.writeValueAsString(record);
             redisTemplate.opsForValue().set(redisKey, payload, Duration.ofHours(TTL_HOURS));
         } catch (DataAccessException | JsonProcessingException ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("redis.degraded.total", "component", "idempotency_cache", "mode", "db_fallback")
+                        .increment();
+            }
             log.debug("Redis idempotency cache skipped: {}", ex.getMessage());
         }
     }
@@ -334,12 +352,17 @@ public class IdempotencyService {
             }
             return canonicalMapper.readValue(json, IdempotencyKey.class);
         } catch (DataAccessException | JsonProcessingException ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("redis.degraded.total", "component", "idempotency_cache", "mode", "db_fallback")
+                        .increment();
+            }
             return null;
         }
     }
 
     private String buildRedisKey(String actor, String method, String path, String key) {
-        return REDIS_PREFIX + sha256Hex(actor + "|" + method + "|" + path + "|" + key);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        return REDIS_PREFIX + sha256Hex(orgId + "|" + actor + "|" + method + "|" + path + "|" + key);
     }
 
     private String resolveActor() {

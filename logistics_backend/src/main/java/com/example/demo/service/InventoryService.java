@@ -12,6 +12,7 @@ import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.security.SortAllowListValidator;
+import com.example.demo.security.TenantContext;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -58,7 +59,8 @@ public class InventoryService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Sort sortObj = SortAllowListValidator.buildSort(sort, dir, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, cappedSize, sortObj);
-        Page<InventoryItem> items = inventoryRepository.findAll(pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<InventoryItem> items = inventoryRepository.findByOrganizationId(orgId, pageable);
         return mapPage(items);
     }
 
@@ -67,13 +69,15 @@ public class InventoryService {
         SortAllowListValidator.validatePageNumber(page);
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
-        Page<InventoryItem> items = inventoryRepository.searchByKeyword(keyword, pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<InventoryItem> items = inventoryRepository.searchByKeywordAndOrganizationId(keyword, orgId, pageable);
         return mapPage(items);
     }
 
     @Transactional(readOnly = true)
     public InventoryItemDto findById(Long id) {
-        InventoryItem item = inventoryRepository.findById(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        InventoryItem item = inventoryRepository.findByIdAndOrganizationId(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
         return toDto(item);
     }
@@ -84,7 +88,8 @@ public class InventoryService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Category c = Category.valueOf(category.toUpperCase());
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
-        Page<InventoryItem> items = inventoryRepository.findByCategory(c, pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<InventoryItem> items = inventoryRepository.findByOrganizationIdAndCategory(orgId, c, pageable);
         return mapPage(items);
     }
 
@@ -94,13 +99,15 @@ public class InventoryService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         StockStatus s = StockStatus.valueOf(stockStatus.toUpperCase());
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
-        Page<InventoryItem> items = inventoryRepository.findByStockStatus(s, pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<InventoryItem> items = inventoryRepository.findByOrganizationIdAndStockStatus(orgId, s, pageable);
         return mapPage(items);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public InventoryItemDto create(InventoryItemCreateRequest request) {
-        if (inventoryRepository.existsBySku(request.getSku())) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        if (inventoryRepository.existsBySkuAndOrganizationId(request.getSku(), orgId)) {
             throw new IllegalArgumentException("SKU already exists: " + request.getSku());
         }
         if (request.getStock() == null || request.getStock() < 0) {
@@ -109,6 +116,7 @@ public class InventoryService {
         InventoryItem item = new InventoryItem(request.getSku(), request.getName(),
                 Category.valueOf(request.getCategory().toUpperCase()), request.getStock(),
                 request.getPrice(), request.getWarehouse(), request.getLocation());
+        item.setOrganizationId(orgId);
         item.setVariant(request.getVariant());
         item.setBrand(request.getBrand());
         item = inventoryRepository.save(item);
@@ -138,7 +146,8 @@ public class InventoryService {
         if (stock == null || stock < 0) {
             throw new IllegalArgumentException("Stock cannot be negative");
         }
-        InventoryItem item = inventoryRepository.findByIdForUpdate(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        InventoryItem item = inventoryRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
         assertExpectedVersion(item, expectedVersion);
 
@@ -176,7 +185,8 @@ public class InventoryService {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Deduction quantity must be positive");
         }
-        InventoryItem item = inventoryRepository.findByIdForUpdate(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        InventoryItem item = inventoryRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
         assertExpectedVersion(item, expectedVersion);
 
@@ -352,7 +362,8 @@ public class InventoryService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Long id, Long expectedVersion) {
-        InventoryItem item = inventoryRepository.findByIdForUpdate(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        InventoryItem item = inventoryRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
         assertExpectedVersion(item, expectedVersion);
         if (safeInt(item.getReservedQuantity()) > 0) {
@@ -380,7 +391,8 @@ public class InventoryService {
     }
 
     private Map<Long, InventoryItem> lockSorted(List<Long> sortedIds) {
-        List<InventoryItem> items = inventoryRepository.findByIdsForUpdate(sortedIds);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        List<InventoryItem> items = inventoryRepository.findByIdsAndOrganizationIdForUpdate(sortedIds, orgId);
         Map<Long, InventoryItem> map = items.stream()
                 .sorted(Comparator.comparing(InventoryItem::getId))
                 .collect(Collectors.toMap(InventoryItem::getId, i -> i, (a, b) -> a, LinkedHashMap::new));

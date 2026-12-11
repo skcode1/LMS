@@ -19,7 +19,7 @@ import java.util.List;
 public class Order extends AuditableEntity {
 
     public enum Status {
-        PENDING, IN_TRANSIT, DELIVERED, CANCELLED
+        PENDING, CONFIRMED, IN_TRANSIT, DELIVERED, CANCELLED
     }
 
     public enum ReservationState {
@@ -29,6 +29,12 @@ public class Order extends AuditableEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
 
     @Column(nullable = false, unique = true, length = 50)
     private String orderReference;
@@ -75,6 +81,24 @@ public class Order extends AuditableEntity {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public Long getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(Long ownerUserId) {
+        this.ownerUserId = ownerUserId;
     }
 
     public String getOrderReference() {

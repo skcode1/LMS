@@ -47,4 +47,46 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
            + "OR LOWER(i.name) LIKE LOWER(CONCAT('%', :keyword, '%')) "
            + "OR LOWER(i.warehouse) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     Page<InventoryItem> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+
+    List<InventoryItem> findByOrganizationId(String organizationId);
+
+    Page<InventoryItem> findByOrganizationId(String organizationId, Pageable pageable);
+
+    Optional<InventoryItem> findByIdAndOrganizationId(Long id, String organizationId);
+
+    boolean existsBySkuAndOrganizationId(String sku, String organizationId);
+
+    Optional<InventoryItem> findBySkuIgnoreCaseAndWarehouseCodeIgnoreCaseAndOrganizationId(
+            String sku, String warehouseCode, String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM InventoryItem i WHERE i.id = :id AND i.organizationId = :organizationId")
+    Optional<InventoryItem> findByIdAndOrganizationIdForUpdate(
+            @Param("id") Long id, @Param("organizationId") String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM InventoryItem i WHERE i.id IN :ids AND i.organizationId = :organizationId ORDER BY i.id ASC")
+    List<InventoryItem> findByIdsAndOrganizationIdForUpdate(
+            @Param("ids") List<Long> ids, @Param("organizationId") String organizationId);
+
+    Page<InventoryItem> findByOrganizationIdAndCategory(
+            String organizationId, Category category, Pageable pageable);
+
+    Page<InventoryItem> findByOrganizationIdAndStockStatus(
+            String organizationId, StockStatus stockStatus, Pageable pageable);
+
+    List<InventoryItem> findByOrganizationIdAndStockStatus(String organizationId, StockStatus stockStatus);
+
+    long countByOrganizationIdAndStockStatus(String organizationId, StockStatus stockStatus);
+
+    long countByOrganizationId(String organizationId);
+
+    @Query("SELECT i FROM InventoryItem i WHERE i.organizationId = :organizationId AND ("
+           + "LOWER(i.sku) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(i.name) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(i.warehouse) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<InventoryItem> searchByKeywordAndOrganizationId(
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId,
+            Pageable pageable);
 }

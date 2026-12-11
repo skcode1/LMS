@@ -20,4 +20,15 @@ public interface TelemetryEventRepository extends JpaRepository<TelemetryEvent, 
     List<TelemetryEvent> findTop50ByOrderByTimestampDesc();
 
     List<TelemetryEvent> findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(String entityId);
+
+    List<TelemetryEvent> findByOrganizationIdAndType(String organizationId, Type type);
+
+    @Query("SELECT t FROM TelemetryEvent t WHERE t.organizationId = :organizationId AND t.timestamp >= :since ORDER BY t.timestamp DESC")
+    List<TelemetryEvent> findSinceByOrganizationId(
+            @Param("organizationId") String organizationId, @Param("since") Instant since);
+
+    List<TelemetryEvent> findTop50ByOrganizationIdOrderByTimestampDesc(String organizationId);
+
+    List<TelemetryEvent> findTop20ByOrganizationIdAndEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(
+            String organizationId, String entityId);
 }

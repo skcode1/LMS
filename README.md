@@ -7,8 +7,8 @@ Full-stack logistics operations platform for real-time telemetry monitoring, war
 - **`logistics_backend/`**: Spring Boot 3.2.5 (Java 21), Spring Security + JWT/`HttpOnly` refresh cookies + TOTP MFA, MySQL 8 (Flyway migrations), Redis 7 (Streams + WebSocket Pub/Sub), Resilience4j, OpenTelemetry/Prometheus.
 - **`logistics__frontend/`**: React + Vite, Tailwind CSS, Leaflet / React-Leaflet, STOMP over SockJS, Lucide icons.
 - **`observability/`**: Prometheus scrape/SLO/alert rules, Loki, Promtail, Tempo, and Grafana dashboards.
-- **`scripts/`**: Backup and restore scripts (`backup.sh`, `restore.sh`).
-- **`logistics_backend/logistics_microservices/`**: Legacy standalone modules not wired into `docker-compose.yml`.
+- **`scripts/`**: Encrypted backup, off-site replication, restore, and drill verification scripts (`backup.sh`, `restore.sh`, `backup-restore-drill.sh`, `generate-tls-certs.sh`).
+- Legacy standalone microservice prototypes previously under `logistics_backend/logistics_microservices/` have been removed; `logistics_backend/` is the single hardened deployment unit.
 
 ## Prerequisites
 

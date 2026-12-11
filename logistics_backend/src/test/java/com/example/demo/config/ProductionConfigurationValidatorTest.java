@@ -237,13 +237,46 @@ class ProductionConfigurationValidatorTest {
                 });
     }
 
+    @Test
+    void prodProfileRejectsInsecureTlsMysqlSslRedisTlsFailOpenRevocationAndWildcardProxy() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "server.ssl.enabled=false",
+                        "spring.datasource.url=jdbc:mysql://mysql.internal:3306/logistics?useSSL=false&allowPublicKeyRetrieval=true",
+                        "app.infra.redis.ssl-enabled=false",
+                        "app.security.revocation.fail-closed=false",
+                        "app.security.trusted-proxies=*"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("SERVER_SSL_ENABLED")
+                            .hasMessageContaining("MySQL SSL")
+                            .hasMessageContaining("allowPublicKeyRetrieval=true")
+                            .hasMessageContaining("REDIS_SSL_ENABLED")
+                            .hasMessageContaining("revocation.fail-closed")
+                            .hasMessageContaining("wildcard");
+                });
+    }
+
     private String[] validProdPropertiesWithoutJwt() {
         return new String[]{
                 "server.port=8080",
+                "server.ssl.enabled=true",
+                "server.ssl.key-store=classpath:keystore.p12",
+                "server.ssl.key-store-password=StrongKeystore#2026!",
                 "app.infra.server-port=8080",
                 "app.infra.redis.host=redis.internal",
                 "app.infra.redis.port=6379",
                 "app.infra.redis.password=Str0ngRedis!Pass#2026",
+                "app.infra.redis.ssl-enabled=true",
+                "app.infra.redis.verify-peer=true",
+                "app.security.revocation.fail-closed=true",
+                "app.security.trusted-proxies=172.28.0.10",
                 "app.security.mfa-encryption-key=" + VALID_MFA_KEY,
                 "spring.datasource.url=jdbc:mysql://mysql.internal:3306/logistics?useSSL=true",
                 "spring.datasource.username=logistics_app",

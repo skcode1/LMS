@@ -11,12 +11,17 @@ import com.example.demo.entity.Order;
 import com.example.demo.entity.Order.ReservationState;
 import com.example.demo.entity.Order.Status;
 import com.example.demo.entity.OrderItem;
+import com.example.demo.exception.InvalidStateTransitionException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
+import com.example.demo.security.TenantContext;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +43,18 @@ public class OrderService {
     public static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
             "id", "orderReference", "customer", "status", "dispatchDate", "createdAt", "updatedAt"
     );
+
+    private static final Map<Status, Set<Status>> ALLOWED_ORDER_TRANSITIONS;
+
+    static {
+        Map<Status, Set<Status>> map = new EnumMap<>(Status.class);
+        map.put(Status.PENDING, EnumSet.of(Status.PENDING, Status.CONFIRMED, Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
+        map.put(Status.CONFIRMED, EnumSet.of(Status.CONFIRMED, Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
+        map.put(Status.IN_TRANSIT, EnumSet.of(Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
+        map.put(Status.DELIVERED, EnumSet.of(Status.DELIVERED));
+        map.put(Status.CANCELLED, EnumSet.of(Status.CANCELLED));
+        ALLOWED_ORDER_TRANSITIONS = Map.copyOf(map);
+    }
 
     private final OrderRepository orderRepository;
     private final ModelMapper modelMapper;
@@ -66,7 +83,8 @@ public class OrderService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Sort sortObj = SortAllowListValidator.buildSort(sort, dir, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, cappedSize, sortObj);
-        Page<Order> orders = orderRepository.findAll(pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<Order> orders = orderRepository.findByOrganizationId(orgId, pageable);
         return mapPage(orders);
     }
 
@@ -75,13 +93,15 @@ public class OrderService {
         SortAllowListValidator.validatePageNumber(page);
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
-        Page<Order> orders = orderRepository.searchByKeyword(keyword, pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<Order> orders = orderRepository.searchByKeywordAndOrganizationId(keyword, orgId, pageable);
         return mapPage(orders);
     }
 
     @Transactional(readOnly = true)
     public OrderDto findById(Long id) {
-        Order order = orderRepository.findById(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order = orderRepository.findByIdAndOrganizationId(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
         return toDto(order);
     }
@@ -92,17 +112,24 @@ public class OrderService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Status s = Status.valueOf(status.toUpperCase());
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
-        Page<Order> orders = orderRepository.findByStatus(s, pageable);
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Page<Order> orders = orderRepository.findByOrganizationIdAndStatus(orgId, s, pageable);
         return mapPage(orders);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto create(OrderCreateRequest request) {
-        if (orderRepository.existsByOrderReference(request.getOrderReference())) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        if (orderRepository.existsByOrderReferenceAndOrganizationId(request.getOrderReference(), orgId)) {
             throw new IllegalArgumentException("Order reference already exists: " + request.getOrderReference());
         }
         Order order = new Order(request.getOrderReference(), request.getCustomer(),
                 request.getLocation(), request.getDispatchDate() != null ? request.getDispatchDate() : Instant.now());
+        order.setOrganizationId(orgId);
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser != null) {
+            order.setOwnerUserId(currentUser.getId());
+        }
         order.setStatus(Status.PENDING);
 
         List<OrderItemRequest> requestedItems = normalizeOrderItems(request);
@@ -150,7 +177,8 @@ public class OrderService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto updateStatus(Long id, OrderStatusUpdateRequest request) {
-        Order order = orderRepository.findByIdForUpdate(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order = orderRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
         if (request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
             throw new StaleStateConflictException(
@@ -163,6 +191,7 @@ public class OrderService {
         Map<String, Object> prevState = snapshot(order);
         Status previous = order.getStatus();
         Status next = Status.valueOf(request.getStatus().toUpperCase());
+        assertValidOrderTransition(previous, next);
 
         applyReservationTransitionOnOrderStatus(order, next);
         order.setStatus(next);
@@ -218,12 +247,19 @@ public class OrderService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Long id, Long expectedVersion) {
-        Order order = orderRepository.findByIdForUpdate(id)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order = orderRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
         if (expectedVersion != null && !expectedVersion.equals(order.getVersion())) {
             throw new StaleStateConflictException(
                     "Order " + order.getOrderReference() + " was modified concurrently",
                     order.getVersion());
+        }
+        if (order.getStatus() == Status.IN_TRANSIT || order.getStatus() == Status.DELIVERED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot delete order in status " + order.getStatus().name(),
+                    order.getStatus().name(),
+                    "DELETED");
         }
         releaseReservationForOrder(order, order.getOrderReference());
 
@@ -245,6 +281,16 @@ public class OrderService {
                 ref,
                 "Order deleted: " + ref
         );
+    }
+
+    private void assertValidOrderTransition(Status previous, Status next) {
+        Set<Status> allowed = ALLOWED_ORDER_TRANSITIONS.getOrDefault(previous, Set.of());
+        if (!allowed.contains(next)) {
+            throw new InvalidStateTransitionException(
+                    "Invalid order state transition from " + previous + " to " + next,
+                    previous.name(),
+                    next.name());
+        }
     }
 
     private void applyReservationTransitionOnOrderStatus(Order order, Status nextStatus) {

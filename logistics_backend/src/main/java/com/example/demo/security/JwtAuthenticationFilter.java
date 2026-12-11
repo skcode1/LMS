@@ -87,6 +87,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
             }
+        } catch (RevocationStoreUnavailableException ex) {
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            response.setContentType("application/json");
+            response.getWriter().write(
+                    "{\"error\":\"Authentication revocation service temporarily unavailable\",\"code\":\"REVOCATION_STORE_UNAVAILABLE\"}");
+            return;
         } catch (JwtException | IllegalArgumentException | UsernameNotFoundException ex) {
             rejectInvalidBearerIfProtected(request, response, filterChain);
             return;

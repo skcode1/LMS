@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.entity.OperationalAuditHistory;
 import com.example.demo.repository.OperationalAuditHistoryRepository;
+import com.example.demo.security.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +55,7 @@ public class OperationalAuditService {
                                 String referenceCode,
                                 String summary) {
         OperationalAuditHistory entry = new OperationalAuditHistory();
+        entry.setOrganizationId(TenantContext.resolveCurrentOrganizationId());
         entry.setEntityType(truncate(entityType, 64));
         entry.setEntityId(truncate(entityId, 64));
         entry.setAction(truncate(action, 64));

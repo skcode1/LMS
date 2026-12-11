@@ -1,18 +1,21 @@
 package com.example.demo.security;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Tracks revoked access JWT identifiers (jti) until their natural expiry
- * using Redis SETEX with an automatic in-memory fallback when Redis is offline.
+ * Tracks revoked access JWT identifiers (jti) in Redis until expiry and fails closed by default
+ * when the distributed revocation store is unreachable.
  */
 @Slf4j
 @Service
@@ -21,10 +24,49 @@ public class TokenRevocationService {
     private static final String REVOKED_JTI_PREFIX = "lms:auth:revoked:jti:";
 
     private final StringRedisTemplate redisTemplate;
+    private final AppSecurityProperties securityProperties;
+    private final MeterRegistry meterRegistry;
     private final ConcurrentMap<String, Instant> fallbackRevokedJtis = new ConcurrentHashMap<>();
 
     public TokenRevocationService(StringRedisTemplate redisTemplate) {
+        this(redisTemplate, true, null);
+    }
+
+    public TokenRevocationService(StringRedisTemplate redisTemplate, boolean failClosed) {
+        this(redisTemplate, failClosed, null);
+    }
+
+    @Autowired
+    public TokenRevocationService(StringRedisTemplate redisTemplate,
+                                  ObjectProvider<AppSecurityProperties> securityPropertiesProvider,
+                                  ObjectProvider<MeterRegistry> meterRegistryProvider) {
+        this(
+                redisTemplate,
+                securityPropertiesProvider != null && securityPropertiesProvider.getIfAvailable() != null
+                        ? securityPropertiesProvider.getIfAvailable()
+                        : defaultFailClosedProperties(),
+                meterRegistryProvider != null ? meterRegistryProvider.getIfAvailable() : null
+        );
+    }
+
+    private TokenRevocationService(StringRedisTemplate redisTemplate,
+                                   boolean failClosed,
+                                   MeterRegistry meterRegistry) {
+        this(redisTemplate, propertiesWithFailClosed(failClosed), meterRegistry);
+    }
+
+    private TokenRevocationService(StringRedisTemplate redisTemplate,
+                                   AppSecurityProperties securityProperties,
+                                   MeterRegistry meterRegistry) {
         this.redisTemplate = redisTemplate;
+        this.securityProperties = securityProperties;
+        this.meterRegistry = meterRegistry;
+    }
+
+    public boolean isFailClosed() {
+        return securityProperties == null
+                || securityProperties.getRevocation() == null
+                || securityProperties.getRevocation().isFailClosed();
     }
 
     public void revokeJti(String jti, Instant expiresAt) {
@@ -43,7 +85,14 @@ public class TokenRevocationService {
         try {
             redisTemplate.opsForValue().set(REVOKED_JTI_PREFIX + jti, "1", ttl);
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable storing revoked jti; recorded in fallback store: {}", ex.getMessage());
+            recordDegradedMetric();
+            if (isFailClosed()) {
+                log.error("Redis unavailable storing revoked jti while fail-closed is enabled: {}", ex.getMessage());
+                throw new RevocationStoreUnavailableException(
+                        "Unable to record token revocation in distributed revocation store", ex);
+            }
+            log.warn("Redis unavailable storing revoked jti; recorded in fallback store (fail-open test mode): {}",
+                    ex.getMessage());
         }
     }
 
@@ -59,9 +108,36 @@ public class TokenRevocationService {
         try {
             return Boolean.TRUE.equals(redisTemplate.hasKey(REVOKED_JTI_PREFIX + jti));
         } catch (DataAccessException ex) {
-            log.warn("Redis unavailable checking revoked jti; using fallback result only: {}", ex.getMessage());
+            recordDegradedMetric();
+            if (isFailClosed()) {
+                log.error("Redis unavailable checking token revocation; failing closed: {}", ex.getMessage());
+                throw new RevocationStoreUnavailableException(
+                        "Token revocation store unavailable; failing closed", ex);
+            }
+            log.warn("Redis unavailable checking revoked jti; using fallback result only (fail-open test mode): {}",
+                    ex.getMessage());
             return false;
         }
+    }
+
+    private void recordDegradedMetric() {
+        if (meterRegistry != null) {
+            meterRegistry.counter(
+                    "redis.degraded.total",
+                    "component", "token_revocation",
+                    "mode", isFailClosed() ? "fail_closed" : "fail_open"
+            ).increment();
+        }
+    }
+
+    private static AppSecurityProperties defaultFailClosedProperties() {
+        return propertiesWithFailClosed(true);
+    }
+
+    private static AppSecurityProperties propertiesWithFailClosed(boolean failClosed) {
+        AppSecurityProperties props = new AppSecurityProperties();
+        props.getRevocation().setFailClosed(failClosed);
+        return props;
     }
 
     private void pruneExpired() {

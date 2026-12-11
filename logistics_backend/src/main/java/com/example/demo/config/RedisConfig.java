@@ -1,5 +1,8 @@
 package com.example.demo.config;
 
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SslOptions;
+import java.io.File;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -43,7 +46,23 @@ public class RedisConfig {
                 LettuceClientConfiguration.builder()
                         .commandTimeout(redis.getTimeout());
         if (redis.isSslEnabled()) {
-            clientBuilder.useSsl();
+            SslOptions.Builder sslBuilder = SslOptions.builder();
+            if (redis.getTrustStorePath() != null && !redis.getTrustStorePath().isBlank()) {
+                File trustStoreFile = new File(redis.getTrustStorePath().trim());
+                if (redis.getTrustStorePassword() != null && !redis.getTrustStorePassword().isEmpty()) {
+                    sslBuilder.truststore(trustStoreFile, redis.getTrustStorePassword());
+                } else {
+                    sslBuilder.truststore(trustStoreFile);
+                }
+            }
+            ClientOptions clientOptions = ClientOptions.builder()
+                    .sslOptions(sslBuilder.build())
+                    .build();
+            clientBuilder.clientOptions(clientOptions);
+            LettuceClientConfiguration.LettuceSslClientConfigurationBuilder sslClientBuilder = clientBuilder.useSsl();
+            if (!redis.isVerifyPeer()) {
+                sslClientBuilder.disablePeerVerification();
+            }
         }
 
         return new LettuceConnectionFactory(standalone, clientBuilder.build());

@@ -67,6 +67,9 @@ public class IdempotencyKey {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
     public Long getId() {
         return id;
     }
@@ -153,5 +156,15 @@ public class IdempotencyKey {
 
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
     }
 }

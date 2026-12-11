@@ -1,12 +1,14 @@
 package com.example.demo.dto;
 
 import com.example.demo.entity.User;
+import com.example.demo.security.TenantContext;
 
 public class UserSessionDto {
 
     private Long id;
     private String email;
     private String role;
+    private String organizationId;
     private boolean mfaEnabled;
     private boolean mustChangePassword;
 
@@ -14,9 +16,15 @@ public class UserSessionDto {
     }
 
     public UserSessionDto(Long id, String email, String role, boolean mfaEnabled, boolean mustChangePassword) {
+        this(id, email, role, TenantContext.DEFAULT_ORGANIZATION_ID, mfaEnabled, mustChangePassword);
+    }
+
+    public UserSessionDto(Long id, String email, String role, String organizationId,
+                          boolean mfaEnabled, boolean mustChangePassword) {
         this.id = id;
         this.email = email;
         this.role = role;
+        this.organizationId = TenantContext.normalizeOrganizationId(organizationId);
         this.mfaEnabled = mfaEnabled;
         this.mustChangePassword = mustChangePassword;
     }
@@ -26,6 +34,7 @@ public class UserSessionDto {
                 user.getId(),
                 user.getEmail(),
                 user.getRole().name(),
+                TenantContext.normalizeOrganizationId(user.getOrganizationId()),
                 user.isMfaEnabled(),
                 passwordExpired || user.isMustChangePassword()
         );
@@ -53,6 +62,14 @@ public class UserSessionDto {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = organizationId;
     }
 
     public boolean isMfaEnabled() {

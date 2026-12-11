@@ -95,7 +95,7 @@ class MonteCarloEtaServiceTest {
         Shipment shipment = new Shipment("SHP-LIVE-9", "Chennai", "Bengaluru");
         shipment.setId(9L);
         shipment.setProgress(25);
-        when(shipmentRepo.findById(9L)).thenReturn(Optional.of(shipment));
+        when(shipmentRepo.findByIdAndOrganizationId(9L, "DEFAULT")).thenReturn(Optional.of(shipment));
 
         Location chennai = new Location();
         chennai.setCity("Chennai");
@@ -105,8 +105,8 @@ class MonteCarloEtaServiceTest {
         bengaluru.setCity("Bengaluru");
         bengaluru.setLatitude(12.9716);
         bengaluru.setLongitude(77.5946);
-        when(locationRepo.findByCityIgnoreCase("Chennai")).thenReturn(Optional.of(chennai));
-        when(locationRepo.findByCityIgnoreCase("Bengaluru")).thenReturn(Optional.of(bengaluru));
+        when(locationRepo.findByCityIgnoreCaseAndOrganizationId("Chennai", "DEFAULT")).thenReturn(Optional.of(chennai));
+        when(locationRepo.findByCityIgnoreCaseAndOrganizationId("Bengaluru", "DEFAULT")).thenReturn(Optional.of(bengaluru));
 
         // Route is 350 km in 300 min -> implied speed 70.0 km/h; remaining at 25% progress = 262.5 km
         when(osrmClient.getRoute(80.2707, 13.0827, 77.5946, 12.9716))

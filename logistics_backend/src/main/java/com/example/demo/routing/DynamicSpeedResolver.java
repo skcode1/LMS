@@ -3,6 +3,7 @@ package com.example.demo.routing;
 import com.example.demo.entity.Shipment;
 import com.example.demo.entity.TelemetryEvent;
 import com.example.demo.repository.TelemetryEventRepository;
+import com.example.demo.security.TenantContext;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -138,14 +139,17 @@ public class DynamicSpeedResolver {
         if (shipment == null || telemetryEventRepository == null) {
             return null;
         }
+        String orgId = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
         List<TelemetryEvent> recentDesc = new ArrayList<>();
         if (shipment.getShipmentCode() != null && !shipment.getShipmentCode().isBlank()) {
             recentDesc.addAll(telemetryEventRepository
-                    .findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(shipment.getShipmentCode()));
+                    .findTop20ByOrganizationIdAndEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(
+                            orgId, shipment.getShipmentCode()));
         }
         if (recentDesc.isEmpty() && shipment.getId() != null) {
             recentDesc.addAll(telemetryEventRepository
-                    .findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(String.valueOf(shipment.getId())));
+                    .findTop20ByOrganizationIdAndEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc(
+                            orgId, String.valueOf(shipment.getId())));
         }
         if (recentDesc.isEmpty()) {
             return null;

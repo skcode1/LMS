@@ -11,6 +11,7 @@ import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.routing.AppRoutingProperties;
 import com.example.demo.routing.DynamicSpeedResolver;
 import com.example.demo.routing.OsrmClient;
+import com.example.demo.security.TenantContext;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
@@ -221,7 +222,8 @@ public class MonteCarloEtaService {
             throw new IllegalStateException("ShipmentRepository is required for shipment-based simulation");
         }
 
-        Shipment shipment = shipmentRepository.findById(request.getShipmentId())
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Shipment shipment = shipmentRepository.findByIdAndOrganizationId(request.getShipmentId(), orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + request.getShipmentId()));
 
         Coordinates coords = resolveCoordinates(shipment);
@@ -267,15 +269,18 @@ public class MonteCarloEtaService {
         Double dstLat = shipment.getDestLat();
         Double dstLng = shipment.getDestLng();
 
+        String orgId = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
         if ((srcLat == null || srcLng == null) && locationRepository != null && shipment.getOrigin() != null) {
-            Location originLoc = locationRepository.findByCityIgnoreCase(shipment.getOrigin()).orElse(null);
+            Location originLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(shipment.getOrigin(), orgId)
+                    .orElse(null);
             if (originLoc != null) {
                 srcLat = originLoc.getLatitude();
                 srcLng = originLoc.getLongitude();
             }
         }
         if ((dstLat == null || dstLng == null) && locationRepository != null && shipment.getDestination() != null) {
-            Location destLoc = locationRepository.findByCityIgnoreCase(shipment.getDestination()).orElse(null);
+            Location destLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(shipment.getDestination(), orgId)
+                    .orElse(null);
             if (destLoc != null) {
                 dstLat = destLoc.getLatitude();
                 dstLng = destLoc.getLongitude();

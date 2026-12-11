@@ -14,6 +14,7 @@ import com.example.demo.repository.PasswordHistoryRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.AuthCookieService;
+import com.example.demo.security.ClientIpResolver;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
@@ -22,6 +23,7 @@ import com.example.demo.security.MfaService;
 import com.example.demo.security.PasswordPolicyValidator;
 import com.example.demo.security.RefreshTokenService;
 import com.example.demo.security.SecurityAuditService;
+import com.example.demo.security.TenantContext;
 import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import io.jsonwebtoken.JwtException;
@@ -80,6 +82,14 @@ public class AuthController {
     private final AppSecurityProperties appSecurityProperties;
     private final AuthCookieService authCookieService;
     private final CorsConfiguration allowedOriginValidator;
+    private ClientIpResolver clientIpResolver = ClientIpResolver.defaultUntrusted();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setClientIpResolver(ClientIpResolver clientIpResolver) {
+        if (clientIpResolver != null) {
+            this.clientIpResolver = clientIpResolver;
+        }
+    }
 
     public AuthController(AuthenticationManager authenticationManager,
                           UserDetailsServiceImpl userDetailsService,
@@ -273,6 +283,7 @@ public class AuthController {
                 passwordEncoder.encode(request.getPassword()),
                 User.Role.CUSTOMER
         );
+        user.setOrganizationId(TenantContext.DEFAULT_ORGANIZATION_ID);
         user.setPasswordChangedAt(Instant.now());
         User saved = userRepository.save(user);
         passwordPolicyValidator.recordPasswordHash(saved.getId(), saved.getPassword());
@@ -316,9 +327,8 @@ public class AuthController {
 
             User user = userDetails.getUser();
             boolean expiredPassword = isPasswordExpired(user);
-            String accessToken = expiredPassword
-                    ? jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion(), true)
-                    : jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
+            String orgId = TenantContext.normalizeOrganizationId(user.getOrganizationId());
+            String accessToken = buildAccessToken(user, orgId, expiredPassword);
             ResponseCookie nextCookie = authCookieService.buildRefreshCookie(rotated.nextToken().rawToken());
             UserSessionDto sessionUser = UserSessionDto.fromUser(user, expiredPassword);
 
@@ -535,8 +545,8 @@ public class AuthController {
     private ResponseEntity<AuthResponse> issuePasswordExpiredResponse(User user,
                                                                       String ipAddress,
                                                                       String userAgent) {
-        String restrictedToken = jwtUtil.generateToken(
-                user.getEmail(), user.getRole().name(), user.getTokenVersion(), true);
+        String orgId = TenantContext.normalizeOrganizationId(user.getOrganizationId());
+        String restrictedToken = buildAccessToken(user, orgId, true);
         auditService.record(
                 SecurityAuditEventType.PASSWORD_EXPIRED,
                 user.getEmail(),
@@ -559,7 +569,8 @@ public class AuthController {
                                                                  SecurityAuditEventType auditEvent,
                                                                  String auditDetails) {
         String role = user.getRole().name();
-        String accessToken = jwtUtil.generateToken(user.getEmail(), role, user.getTokenVersion());
+        String orgId = TenantContext.normalizeOrganizationId(user.getOrganizationId());
+        String accessToken = buildAccessToken(user, orgId, false);
         RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issueNewSession(
                 user.getId(), user.getEmail(), ipAddress, userAgent);
         ResponseCookie cookie = authCookieService.buildRefreshCookie(refresh.rawToken());
@@ -600,6 +611,16 @@ public class AuthController {
         } catch (JwtException | IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    private String buildAccessToken(User user, String orgId, boolean expiredPassword) {
+        if (!TenantContext.DEFAULT_ORGANIZATION_ID.equals(orgId)) {
+            return jwtUtil.generateToken(
+                    user.getEmail(), user.getRole().name(), user.getTokenVersion(), expiredPassword, orgId);
+        }
+        return expiredPassword
+                ? jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion(), true)
+                : jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getTokenVersion());
     }
 
     private AuthResponse buildAuthResponse(String accessToken, UserSessionDto user, boolean passwordExpired) {
@@ -660,11 +681,7 @@ public class AuthController {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return clientIpResolver.resolveClientIp(request);
     }
 
     private String resolveUserAgent(HttpServletRequest request) {

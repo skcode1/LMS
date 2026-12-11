@@ -12,6 +12,7 @@ import com.example.demo.exception.MasterDataValidationException.RowError;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.VehicleRepository;
+import com.example.demo.security.TenantContext;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -138,9 +139,10 @@ public class MasterDataImportService {
         int updated = 0;
         List<String> keys = new ArrayList<>();
 
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         for (ValidatedLocation entry : validated) {
-            Optional<Location> existingOpt = locationRepository.findByCodeIgnoreCase(entry.code())
-                    .or(() -> locationRepository.findByCityIgnoreCase(entry.city()));
+            Optional<Location> existingOpt = locationRepository.findByCodeIgnoreCaseAndOrganizationId(entry.code(), orgId)
+                    .or(() -> locationRepository.findByCityIgnoreCaseAndOrganizationId(entry.city(), orgId));
             Location entity;
             boolean isUpdate = existingOpt.isPresent();
             if (isUpdate) {
@@ -158,6 +160,7 @@ public class MasterDataImportService {
                 entity = new Location(
                         entry.code(), entry.name(), entry.hubType(),
                         entry.city(), entry.region(), entry.latitude(), entry.longitude(), entry.country());
+                entity.setOrganizationId(orgId);
                 created++;
             }
             locationRepository.saveAndFlush(entity);
@@ -239,7 +242,8 @@ public class MasterDataImportService {
                         "capacityKg must be greater than 0"));
             }
 
-            if (homeHubCode == null || !locationRepository.existsByCodeIgnoreCase(homeHubCode)) {
+            String orgId = TenantContext.resolveCurrentOrganizationId();
+            if (homeHubCode == null || !locationRepository.existsByCodeIgnoreCaseAndOrganizationId(homeHubCode, orgId)) {
                 errors.add(new RowError(rowNum, "homeHubCode", row.getHomeHubCode(),
                         "homeHubCode must reference an existing Location hub code"));
             }
@@ -267,9 +271,12 @@ public class MasterDataImportService {
         int updated = 0;
         List<String> keys = new ArrayList<>();
 
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         for (ValidatedVehicle entry : validated) {
-            Optional<Vehicle> existingOpt = vehicleRepository.findByVehicleCodeIgnoreCase(entry.vehicleCode())
-                    .or(() -> vehicleRepository.findByRegistrationNumberIgnoreCase(entry.registrationNumber()));
+            Optional<Vehicle> existingOpt = vehicleRepository.findByVehicleCodeIgnoreCaseAndOrganizationId(
+                            entry.vehicleCode(), orgId)
+                    .or(() -> vehicleRepository.findByRegistrationNumberIgnoreCaseAndOrganizationId(
+                            entry.registrationNumber(), orgId));
             Vehicle entity;
             if (existingOpt.isPresent()) {
                 entity = existingOpt.get();
@@ -284,6 +291,7 @@ public class MasterDataImportService {
                 updated++;
             } else {
                 entity = new Vehicle(entry.vehicleCode(), entry.driverName(), entry.phone());
+                entity.setOrganizationId(orgId);
                 entity.setRegistrationNumber(entry.registrationNumber());
                 entity.setVehicleClass(entry.vehicleClass());
                 entity.setCapacityKg(entry.capacityKg());
@@ -348,11 +356,12 @@ public class MasterDataImportService {
             Integer qty = row.getInitialAvailableQty();
             Integer threshold = row.getReorderThreshold() != null ? row.getReorderThreshold() : 20;
 
+            String orgId = TenantContext.resolveCurrentOrganizationId();
             if (sku == null || sku.length() > 50 || !SKU_PATTERN.matcher(sku).matches()) {
                 errors.add(new RowError(rowNum, "sku", row.getSku(),
                         "SKU is required and must match ^[A-Z0-9-]+$"));
             } else {
-                if (!batchSkus.add(sku) || inventoryItemRepository.existsBySku(sku)) {
+                if (!batchSkus.add(sku) || inventoryItemRepository.existsBySkuAndOrganizationId(sku, orgId)) {
                     errors.add(new RowError(rowNum, "sku", sku, "SKU already exists or is duplicated in batch"));
                 }
             }
@@ -368,7 +377,7 @@ public class MasterDataImportService {
                 errors.add(new RowError(rowNum, "warehouseCode", row.getWarehouseCode(), "warehouseCode is required"));
             } else {
                 hub = resolvedHubs.computeIfAbsent(warehouseCode,
-                        code -> locationRepository.findByCodeIgnoreCase(code).orElse(null));
+                        code -> locationRepository.findByCodeIgnoreCaseAndOrganizationId(code, orgId).orElse(null));
                 if (hub == null) {
                     errors.add(new RowError(rowNum, "warehouseCode", warehouseCode,
                             "warehouseCode does not match an existing Location hub"));
@@ -413,6 +422,7 @@ public class MasterDataImportService {
             throw new MasterDataValidationException("Inventory import validation failed", errors);
         }
 
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         List<String> keys = new ArrayList<>();
         for (ValidatedInventory entry : validated) {
             InventoryItem item = new InventoryItem(
@@ -423,6 +433,7 @@ public class MasterDataImportService {
                     entry.unitPrice(),
                     entry.warehouseName(),
                     entry.binLocation());
+            item.setOrganizationId(orgId);
             item.setVariant(entry.variant());
             item.setBrand(entry.brand());
             item.setWarehouseCode(entry.warehouseCode());

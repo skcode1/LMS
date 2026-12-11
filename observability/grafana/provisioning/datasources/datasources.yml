@@ -5,35 +5,45 @@ datasources:
     uid: prometheus
     type: prometheus
     access: proxy
-    url: http://prometheus:9090
+    url: https://prometheus:9090
     isDefault: true
     editable: false
     jsonData:
       httpMethod: POST
+      tlsAuthWithCACert: true
+      serverName: prometheus
       exemplarTraceIdDestinations:
         - name: trace_id
           datasourceUid: tempo
+    secureJsonData:
+      tlsCACert: $__file{/etc/grafana/certs/ca.crt}
 
   - name: Loki
     uid: loki
     type: loki
     access: proxy
-    url: http://loki:3100
+    url: https://loki:3100
     editable: false
     jsonData:
+      tlsAuthWithCACert: true
+      serverName: loki
       derivedFields:
         - datasourceUid: tempo
           matcherRegex: '"traceId":"([a-f0-9]+)"'
           name: TraceID
           url: '$${__value.raw}'
+    secureJsonData:
+      tlsCACert: $__file{/etc/grafana/certs/ca.crt}
 
   - name: Tempo
     uid: tempo
     type: tempo
     access: proxy
-    url: http://tempo:3200
+    url: https://tempo:3200
     editable: false
     jsonData:
+      tlsAuthWithCACert: true
+      serverName: tempo
       tracesToLogsV2:
         datasourceUid: loki
         spanStartTimeShift: '-1m'
@@ -46,3 +56,5 @@ datasources:
         datasourceUid: prometheus
       nodeGraph:
         enabled: true
+    secureJsonData:
+      tlsCACert: $__file{/etc/grafana/certs/ca.crt}

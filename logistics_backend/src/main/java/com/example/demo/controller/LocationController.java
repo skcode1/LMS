@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.LocationDto;
 import com.example.demo.entity.Location;
 import com.example.demo.repository.LocationRepository;
+import com.example.demo.security.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +31,8 @@ public class LocationController {
     @Operation(summary = "Look up a location by city (geocoding)")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<LocationDto> findByCity(@RequestParam String city) {
-        Location loc = locationRepository.findByCityIgnoreCase(city)
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Location loc = locationRepository.findByCityIgnoreCaseAndOrganizationId(city, orgId)
                 .orElseThrow(() -> new IllegalArgumentException("Location not found: " + city));
         return ResponseEntity.ok(toDto(loc));
     }
@@ -39,7 +41,8 @@ public class LocationController {
     @Operation(summary = "List all known locations")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<LocationDto>> listAll() {
-        List<LocationDto> dtos = locationRepository.findAll().stream()
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        List<LocationDto> dtos = locationRepository.findByOrganizationId(orgId).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(dtos);

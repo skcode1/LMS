@@ -118,6 +118,9 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             }
 
             log.debug("Authenticated STOMP session for user={} role={}", email, userDetails.getRole());
+        } catch (RevocationStoreUnavailableException ex) {
+            log.error("Rejected STOMP CONNECT because token revocation store is unavailable: {}", ex.getMessage());
+            throw new AccessDeniedException("Authentication revocation service temporarily unavailable", ex);
         } catch (JwtException | IllegalArgumentException | UsernameNotFoundException ex) {
             log.warn("Rejected STOMP CONNECT due to invalid token: {}", ex.getMessage());
             throw new AccessDeniedException("Invalid or expired JWT token", ex);

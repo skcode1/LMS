@@ -122,14 +122,21 @@ public class JwtUtil {
     }
 
     public String generateToken(String email, String role, int tokenVersion, boolean passwordExpired) {
+        return generateToken(email, role, tokenVersion, passwordExpired, TenantContext.DEFAULT_ORGANIZATION_ID);
+    }
+
+    public String generateToken(String email, String role, int tokenVersion, boolean passwordExpired,
+                                String organizationId) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessExpirationMs);
         String tokenUse = passwordExpired ? TOKEN_USE_PASSWORD_CHANGE_ONLY : TOKEN_USE_ACCESS;
+        String resolvedOrg = TenantContext.normalizeOrganizationId(organizationId);
         return Jwts.builder()
                 .header().keyId(activeKeyId).and()
                 .id(UUID.randomUUID().toString())
                 .subject(email)
                 .claim("role", role)
+                .claim("org", resolvedOrg)
                 .claim("tokenVersion", tokenVersion)
                 .claim("token_use", tokenUse)
                 .issuedAt(now)
@@ -159,6 +166,13 @@ public class JwtUtil {
     public String extractRole(String token) {
         Claims claims = extractAllClaims(token);
         return String.valueOf(claims.get("role"));
+    }
+
+    public String extractOrganizationId(String token) {
+        Claims claims = extractAllClaims(token);
+        Object org = claims.get("org");
+        return org != null ? TenantContext.normalizeOrganizationId(String.valueOf(org))
+                : TenantContext.DEFAULT_ORGANIZATION_ID;
     }
 
     public String extractJti(String token) {
@@ -226,9 +240,11 @@ public class JwtUtil {
         final String email = extractEmail(token);
         final String tokenUse = extractTokenUse(token);
         final int tokenVersion = extractTokenVersion(token);
+        final String tokenOrg = extractOrganizationId(token);
         return !TOKEN_USE_MFA_CHALLENGE.equals(tokenUse)
                 && email.equals(userDetails.getUsername())
                 && tokenVersion == userDetails.getTokenVersion()
+                && tokenOrg.equals(userDetails.getOrganizationId())
                 && !isTokenExpired(token);
     }
 

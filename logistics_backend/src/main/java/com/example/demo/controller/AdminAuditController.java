@@ -4,6 +4,7 @@ import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.SecurityAuditLog;
 import com.example.demo.repository.SecurityAuditLogRepository;
+import com.example.demo.security.TenantContext;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -56,9 +57,11 @@ public class AdminAuditController {
             }
         }
 
+        final String orgId = TenantContext.resolveCurrentOrganizationId();
         final SecurityAuditEventType filterEventType = parsedEventType;
         Specification<SecurityAuditLog> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("organizationId"), orgId));
             if (filterEventType != null) {
                 predicates.add(cb.equal(root.get("eventType"), filterEventType));
             }

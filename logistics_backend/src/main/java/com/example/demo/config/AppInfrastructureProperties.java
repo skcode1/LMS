@@ -48,6 +48,10 @@ public class AppInfrastructureProperties {
 
         private String password = "";
         private boolean sslEnabled = false;
+        private boolean verifyPeer = true;
+        private String trustStorePath = "";
+        private String trustStorePassword = "";
+        private String trustStoreType = "PKCS12";
         private Duration timeout = Duration.ofSeconds(3);
         private int maxActive = 16;
         private int maxIdle = 8;
@@ -84,6 +88,38 @@ public class AppInfrastructureProperties {
 
         public void setSslEnabled(boolean sslEnabled) {
             this.sslEnabled = sslEnabled;
+        }
+
+        public boolean isVerifyPeer() {
+            return verifyPeer;
+        }
+
+        public void setVerifyPeer(boolean verifyPeer) {
+            this.verifyPeer = verifyPeer;
+        }
+
+        public String getTrustStorePath() {
+            return trustStorePath;
+        }
+
+        public void setTrustStorePath(String trustStorePath) {
+            this.trustStorePath = trustStorePath;
+        }
+
+        public String getTrustStorePassword() {
+            return trustStorePassword;
+        }
+
+        public void setTrustStorePassword(String trustStorePassword) {
+            this.trustStorePassword = trustStorePassword;
+        }
+
+        public String getTrustStoreType() {
+            return trustStoreType;
+        }
+
+        public void setTrustStoreType(String trustStoreType) {
+            this.trustStoreType = trustStoreType;
         }
 
         public Duration getTimeout() {

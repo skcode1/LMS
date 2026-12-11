@@ -3,6 +3,7 @@ package com.example.demo.config;
 import com.example.demo.routing.AppRoutingProperties;
 import com.example.demo.routing.OsrmProperties;
 import com.example.demo.security.AppSecurityProperties;
+import com.example.demo.security.ClientIpResolver;
 import com.example.demo.security.JwtProperties;
 import com.example.demo.security.PasswordPolicyValidator;
 import java.net.InetAddress;
@@ -131,6 +132,9 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateManagementPortIsolation(violations, isProd);
         validateActuatorHealthDetails(violations);
         validateActuatorExposure(violations);
+        validateRevocationFailClosed(violations, isProd);
+        validateTrustedProxies(violations, isProd);
+        validateServerTls(violations, isProd);
 
         if (!violations.isEmpty()) {
             String summary = formatViolationSummary(violations);
@@ -208,10 +212,25 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
 
         if (url.isBlank()) {
             violations.add("DB_URL (spring.datasource.url) must not be blank");
-        } else if (isProd
-                && (appSecurityProperties == null || !appSecurityProperties.isAllowEmbeddedDb())
-                && url.toLowerCase(Locale.ROOT).startsWith("jdbc:h2:")) {
-            violations.add("DB_URL (spring.datasource.url) must not use embedded H2 in production");
+        } else if (isProd) {
+            String lowerUrl = url.toLowerCase(Locale.ROOT);
+            if ((appSecurityProperties == null || !appSecurityProperties.isAllowEmbeddedDb())
+                    && lowerUrl.startsWith("jdbc:h2:")) {
+                violations.add("DB_URL (spring.datasource.url) must not use embedded H2 in production");
+            }
+            if (lowerUrl.startsWith("jdbc:mysql:")) {
+                if (lowerUrl.contains("usessl=false") || lowerUrl.contains("sslmode=disabled")) {
+                    violations.add("DB_URL must not disable MySQL SSL (useSSL=false / sslMode=DISABLED forbidden in production)");
+                } else if (!lowerUrl.contains("sslmode=verify_ca")
+                        && !lowerUrl.contains("sslmode=verify_identity")
+                        && !lowerUrl.contains("sslmode=required")
+                        && !lowerUrl.contains("usessl=true")) {
+                    violations.add("DB_URL must enforce MySQL SSL (sslMode=VERIFY_CA, sslMode=VERIFY_IDENTITY, sslMode=REQUIRED, or useSSL=true) in production");
+                }
+                if (lowerUrl.contains("allowpublickeyretrieval=true")) {
+                    violations.add("DB_URL must not enable allowPublicKeyRetrieval=true in production");
+                }
+            }
         }
         if (username.isBlank()) {
             violations.add("DB_USERNAME (spring.datasource.username) must not be blank");
@@ -259,6 +278,15 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
                 violations.add("REDIS_PASSWORD (app.infra.redis.password) must not be blank in production");
             } else if (containsPlaceholder(password.trim().toLowerCase(Locale.ROOT))) {
                 violations.add("REDIS_PASSWORD (app.infra.redis.password) contains a placeholder or insecure keyword");
+            }
+            boolean sslEnabled = appInfrastructureProperties != null
+                    ? appInfrastructureProperties.getRedis().isSslEnabled()
+                    : Boolean.TRUE.equals(environment.getProperty("spring.data.redis.ssl.enabled", Boolean.class));
+            if (!sslEnabled) {
+                violations.add("REDIS_SSL_ENABLED (app.infra.redis.ssl-enabled) must be true in production");
+            }
+            if (appInfrastructureProperties != null && !appInfrastructureProperties.getRedis().isVerifyPeer()) {
+                violations.add("REDIS_SSL_VERIFY_PEER (app.infra.redis.verify-peer) must be true in production");
             }
         }
     }
@@ -484,6 +512,55 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         if (showDetails != null && "always".equalsIgnoreCase(showDetails.trim())) {
             violations.add("management.endpoint.health.show-details must not be 'always' in production "
                     + "(use 'when-authorized' or 'never')");
+        }
+    }
+
+    private void validateRevocationFailClosed(List<String> violations, boolean isProd) {
+        if (!isProd || appSecurityProperties == null) {
+            return;
+        }
+        if (!appSecurityProperties.getRevocation().isFailClosed()) {
+            violations.add("app.security.revocation.fail-closed must be true in production");
+        }
+    }
+
+    private void validateTrustedProxies(List<String> violations, boolean isProd) {
+        List<String> proxies = appSecurityProperties != null
+                ? appSecurityProperties.getTrustedProxies()
+                : List.of();
+        for (String proxy : proxies) {
+            if (proxy == null || proxy.isBlank()) {
+                continue;
+            }
+            String trimmed = proxy.trim();
+            if ("*".equals(trimmed) || "0.0.0.0/0".equals(trimmed) || "::/0".equals(trimmed)) {
+                violations.add("app.security.trusted-proxies (TRUSTED_PROXY_IPS) must not contain wildcard entries: " + trimmed);
+            } else {
+                try {
+                    new ClientIpResolver(List.of(trimmed));
+                } catch (IllegalArgumentException ex) {
+                    violations.add("app.security.trusted-proxies has invalid IP/CIDR: " + ex.getMessage());
+                }
+            }
+        }
+        if (isProd && proxies.stream().allMatch(p -> p == null || p.isBlank())) {
+            violations.add("TRUSTED_PROXY_IPS (app.security.trusted-proxies) must explicitly specify ingress proxy IPs/CIDRs in production");
+        }
+    }
+
+    private void validateServerTls(List<String> violations, boolean isProd) {
+        if (!isProd) {
+            return;
+        }
+        boolean sslEnabled = Boolean.TRUE.equals(environment.getProperty("server.ssl.enabled", Boolean.class));
+        if (!sslEnabled) {
+            violations.add("SERVER_SSL_ENABLED (server.ssl.enabled) must be true in production");
+            return;
+        }
+        String keyStore = environment.getProperty("server.ssl.key-store", "");
+        String keyStorePass = environment.getProperty("server.ssl.key-store-password", "");
+        if (keyStore.isBlank() || keyStorePass.isBlank()) {
+            violations.add("SERVER_SSL_KEY_STORE and SERVER_SSL_KEY_STORE_PASSWORD must be configured when TLS is enabled in production");
         }
     }
 

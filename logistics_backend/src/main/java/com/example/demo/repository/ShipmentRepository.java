@@ -34,4 +34,36 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
            + "OR LOWER(s.destination) LIKE LOWER(CONCAT('%', :keyword, '%')) "
            + "OR LOWER(s.shipmentCode) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     Page<Shipment> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+
+    boolean existsByShipmentCodeAndOrganizationId(String shipmentCode, String organizationId);
+
+    Optional<Shipment> findByIdAndOrganizationId(Long id, String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Shipment s WHERE s.id = :id AND s.organizationId = :organizationId")
+    Optional<Shipment> findByIdAndOrganizationIdForUpdate(
+            @Param("id") Long id, @Param("organizationId") String organizationId);
+
+    List<Shipment> findByOrganizationId(String organizationId);
+
+    Page<Shipment> findByOrganizationId(String organizationId, Pageable pageable);
+
+    Page<Shipment> findByOrganizationIdAndStatus(String organizationId, Status status, Pageable pageable);
+
+    List<Shipment> findByOrganizationIdAndStatus(String organizationId, Status status);
+
+    long countByOrganizationIdAndStatus(String organizationId, Status status);
+
+    long countByOrganizationId(String organizationId);
+
+    long countByOrganizationIdAndStatusIn(String organizationId, List<Status> statuses);
+
+    @Query("SELECT s FROM Shipment s WHERE s.organizationId = :organizationId AND ("
+           + "LOWER(s.origin) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(s.destination) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+           + "OR LOWER(s.shipmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<Shipment> searchByKeywordAndOrganizationId(
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId,
+            Pageable pageable);
 }

@@ -7,7 +7,7 @@ import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.TelemetryEventRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.entity.TelemetryEvent;
-import com.example.demo.entity.TelemetryEvent.Type;
+import com.example.demo.security.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
@@ -71,18 +71,23 @@ public class DashboardController {
     }
 
     private Map<String, Object> buildSummaryMetrics() {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         Map<String, Object> summary = new HashMap<>();
-        long activeShipments = shipmentRepository.countByStatusIn(List.of(
+        long activeShipments = shipmentRepository.countByOrganizationIdAndStatusIn(orgId, List.of(
                 com.example.demo.entity.Shipment.Status.PENDING,
                 com.example.demo.entity.Shipment.Status.IN_TRANSIT));
-        long deliveredShipments = shipmentRepository.countByStatus(com.example.demo.entity.Shipment.Status.DELIVERED);
-        long totalOrders = orderRepository.count();
-        long deliveredOrders = orderRepository.countByStatus(com.example.demo.entity.Order.Status.DELIVERED);
-        long totalInventory = inventoryRepository.count();
-        long lowStock = inventoryRepository.countByStockStatus(com.example.demo.entity.InventoryItem.StockStatus.LOW_STOCK);
-        long outOfStock = inventoryRepository.countByStockStatus(com.example.demo.entity.InventoryItem.StockStatus.OUT_OF_STOCK);
-        long totalLocations = locationRepository != null ? locationRepository.count() : 0L;
-        long totalVehicles = vehicleRepository != null ? vehicleRepository.count() : 0L;
+        long deliveredShipments = shipmentRepository.countByOrganizationIdAndStatus(
+                orgId, com.example.demo.entity.Shipment.Status.DELIVERED);
+        long totalOrders = orderRepository.countByOrganizationId(orgId);
+        long deliveredOrders = orderRepository.countByOrganizationIdAndStatus(
+                orgId, com.example.demo.entity.Order.Status.DELIVERED);
+        long totalInventory = inventoryRepository.countByOrganizationId(orgId);
+        long lowStock = inventoryRepository.countByOrganizationIdAndStockStatus(
+                orgId, com.example.demo.entity.InventoryItem.StockStatus.LOW_STOCK);
+        long outOfStock = inventoryRepository.countByOrganizationIdAndStockStatus(
+                orgId, com.example.demo.entity.InventoryItem.StockStatus.OUT_OF_STOCK);
+        long totalLocations = locationRepository != null ? locationRepository.countByOrganizationId(orgId) : 0L;
+        long totalVehicles = vehicleRepository != null ? vehicleRepository.countByOrganizationId(orgId) : 0L;
 
         summary.put("activeShipments", activeShipments);
         summary.put("deliveredShipments", deliveredShipments);
@@ -102,9 +107,8 @@ public class DashboardController {
     @Operation(summary = "Get recent telemetry event stream")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<Map<String, Object>>> getEvents() {
-        Instant since = Instant.now().minus(24, ChronoUnit.HOURS);
-        List<TelemetryEvent.Type> types = List.of(Type.values());
-        List<Map<String, Object>> events = telemetryRepository.findTop50ByOrderByTimestampDesc().stream()
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        List<Map<String, Object>> events = telemetryRepository.findTop50ByOrganizationIdOrderByTimestampDesc(orgId).stream()
                 .map(e -> {
                     Map<String, Object> map = new HashMap<>();
                     map.put("id", e.getId());

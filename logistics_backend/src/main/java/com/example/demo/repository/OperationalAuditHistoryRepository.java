@@ -20,13 +20,15 @@ public interface OperationalAuditHistoryRepository extends JpaRepository<Operati
     Page<OperationalAuditHistory> findByEntityId(String entityId, Pageable pageable);
 
     @Query("SELECT o FROM OperationalAuditHistory o "
-            + "WHERE (:entityType IS NULL OR o.entityType = :entityType) "
+            + "WHERE (:organizationId IS NULL OR o.organizationId = :organizationId) "
+            + "AND (:entityType IS NULL OR o.entityType = :entityType) "
             + "AND (:entityId IS NULL OR o.entityId = :entityId) "
             + "AND (:action IS NULL OR o.action = :action) "
             + "AND (:actorEmail IS NULL OR LOWER(o.actorEmail) = LOWER(:actorEmail)) "
             + "AND (:fromTs IS NULL OR o.createdAt >= :fromTs) "
             + "AND (:toTs IS NULL OR o.createdAt <= :toTs)")
     Page<OperationalAuditHistory> findFiltered(
+            @Param("organizationId") String organizationId,
             @Param("entityType") String entityType,
             @Param("entityId") String entityId,
             @Param("action") String action,
@@ -34,4 +36,15 @@ public interface OperationalAuditHistoryRepository extends JpaRepository<Operati
             @Param("fromTs") Instant fromTs,
             @Param("toTs") Instant toTs,
             Pageable pageable);
+
+    default Page<OperationalAuditHistory> findFiltered(
+            String entityType,
+            String entityId,
+            String action,
+            String actorEmail,
+            Instant fromTs,
+            Instant toTs,
+            Pageable pageable) {
+        return findFiltered(null, entityType, entityId, action, actorEmail, fromTs, toTs, pageable);
+    }
 }

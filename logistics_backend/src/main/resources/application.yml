@@ -44,6 +44,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:}
+  forward-headers-strategy: none
   tomcat:
     max-http-form-post-size: 1MB
     max-swallow-size: 1MB
@@ -191,6 +192,9 @@ app:
   security:
     strict-validation: ${APP_SECURITY_STRICT_VALIDATION:false}
     allow-embedded-db: ${APP_SECURITY_ALLOW_EMBEDDED_DB:false}
+    trusted-proxies: ${TRUSTED_PROXY_IPS:}
+    revocation:
+      fail-closed: ${APP_SECURITY_REVOCATION_FAIL_CLOSED:true}
     password-max-age-days: ${APP_SECURITY_PASSWORD_MAX_AGE_DAYS:90}
     customer-password-max-age-days: ${APP_SECURITY_CUSTOMER_PASSWORD_MAX_AGE_DAYS:90}
     password-blocklist-resource: ${APP_SECURITY_PASSWORD_BLOCKLIST_RESOURCE:classpath:password-blocklist.txt}

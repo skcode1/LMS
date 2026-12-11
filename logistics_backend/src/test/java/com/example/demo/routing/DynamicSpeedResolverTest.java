@@ -33,7 +33,8 @@ class DynamicSpeedResolverTest {
 
         Shipment shipment = new Shipment();
         shipment.setShipmentCode("SHP-100");
-        when(telemetryEventRepository.findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc("SHP-100"))
+        when(telemetryEventRepository
+                .findTop20ByOrganizationIdAndEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc("DEFAULT", "SHP-100"))
                 .thenReturn(List.of());
 
         // 150 km in 120 minutes -> 75.0 km/h
@@ -62,7 +63,8 @@ class DynamicSpeedResolverTest {
         newer.setSpeedKmh(50.0);
         TelemetryEvent older = new TelemetryEvent();
         older.setSpeedKmh(40.0);
-        when(telemetryEventRepository.findTop20ByEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc("SHP-LIVE"))
+        when(telemetryEventRepository
+                .findTop20ByOrganizationIdAndEntityIdAndSpeedKmhIsNotNullOrderByTimestampDesc("DEFAULT", "SHP-LIVE"))
                 .thenReturn(List.of(newer, older));
 
         // Chronological EWMA: start=40.0, next=0.5*50 + 0.5*40 = 45.0

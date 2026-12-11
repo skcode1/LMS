@@ -3,6 +3,7 @@ package com.example.demo.security;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -12,6 +13,7 @@ import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class LoginProtectionService {
     private final UserRepository userRepository;
     private final SecurityAuditService auditService;
     private final ConcurrentMap<String, Deque<Instant>> fallbackWindows = new ConcurrentHashMap<>();
+    private MeterRegistry meterRegistry;
 
     public LoginProtectionService(AuthSecurityProperties properties,
                                   StringRedisTemplate redisTemplate,
@@ -41,6 +44,11 @@ public class LoginProtectionService {
         this.redisTemplate = redisTemplate;
         this.userRepository = userRepository;
         this.auditService = auditService;
+    }
+
+    @Autowired(required = false)
+    public void setMeterRegistry(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
     }
 
     public void checkRateLimit(String action, String ipAddress, String actorEmail, String userAgent) {
@@ -213,6 +221,10 @@ public class LoginProtectionService {
             }
             return 0L;
         } catch (DataAccessException ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("redis.degraded.total", "component", "login_rate_limit", "mode", "in_memory_fallback")
+                        .increment();
+            }
             log.warn("Redis unavailable for auth rate limit; using in-memory sliding window fallback: {}",
                     ex.getMessage());
             return checkFallbackRateLimit(key, maxAttempts, windowSeconds);

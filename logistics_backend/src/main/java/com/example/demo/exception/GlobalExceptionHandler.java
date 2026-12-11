@@ -3,6 +3,7 @@ package com.example.demo.exception;
 import com.example.demo.routing.RoutingServiceUnavailableException;
 import com.example.demo.security.LoginProtectionService;
 import com.example.demo.security.PasswordPolicyValidator;
+import com.example.demo.security.RevocationStoreUnavailableException;
 import com.example.demo.service.IdempotencyService;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.OptimisticLockException;
@@ -10,6 +11,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -91,6 +93,22 @@ public class GlobalExceptionHandler {
                 ex.getMessage(),
                 null,
                 request.getDescription(false)
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(apiError);
+    }
+
+    @ExceptionHandler(RevocationStoreUnavailableException.class)
+    public ResponseEntity<ApiError> handleRevocationStoreUnavailable(RevocationStoreUnavailableException ex,
+                                                                     WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "Authentication revocation service temporarily unavailable",
+                null,
+                request.getDescription(false),
+                "REVOCATION_STORE_UNAVAILABLE",
+                "Authentication revocation service temporarily unavailable",
+                null
         );
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(apiError);
     }
@@ -211,6 +229,39 @@ public class GlobalExceptionHandler {
                 request.getDescription(false),
                 "INSUFFICIENT_STOCK",
                 ex.getMessage(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+    }
+
+    @ExceptionHandler(InvalidStateTransitionException.class)
+    public ResponseEntity<ApiError> handleInvalidStateTransition(InvalidStateTransitionException ex,
+                                                                 WebRequest request) {
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage(),
+                null,
+                request.getDescription(false),
+                "INVALID_STATE_TRANSITION",
+                ex.getMessage(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrityViolation(DataIntegrityViolationException ex,
+                                                                 WebRequest request) {
+        String msg = "Operation rejected by database integrity or uniqueness constraints.";
+        ApiError apiError = new ApiError(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                msg,
+                null,
+                request.getDescription(false),
+                "DATA_INTEGRITY_VIOLATION",
+                msg,
                 null
         );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(apiError);

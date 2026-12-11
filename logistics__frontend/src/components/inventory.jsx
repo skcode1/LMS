@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from "react-dom";
 import {
   Package, PlusCircle, Search, Edit3, Trash2, X,
   HardDrive, MapPin, CheckCircle2, Clock, Upload
@@ -305,77 +306,83 @@ export default function Inventory() {
           ))}
         </div>
 
-        {isAddModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0C2A3A]/50 backdrop-blur-xs p-4">
-            <div className="bg-[#F7FAF7] w-full max-w-xl rounded-3xl shadow-2xl border border-[#C8D4C8] overflow-hidden">
-              <div className="px-6 py-4 border-b border-[#164258] flex justify-between items-center bg-[#0C2A3A] text-[#F7FAF7]">
-                <div>
-                  <h2 className="text-base font-semibold">Add New Asset</h2>
-                  <p className="text-xs text-[#B8C7C0]">Register product specifications and warehouse allocation.</p>
+        {isAddModalOpen &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#0C2A3A]/70 backdrop-blur-md overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="w-full max-w-2xl rounded-3xl bg-[#F7FAF7] border border-[#C8D4C8] shadow-[0_24px_60px_rgba(6,22,32,0.55)] overflow-hidden my-auto max-h-[90vh] flex flex-col">
+                <div className="px-6 py-4 border-b border-[#164258] flex justify-between items-center bg-[#0C2A3A] text-[#F7FAF7]">
+                  <div>
+                    <h2 className="text-base font-semibold">Add New Asset</h2>
+                    <p className="text-xs text-[#B8C7C0]">Register product specifications and warehouse allocation.</p>
+                  </div>
+                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-full transition-colors"><X size={18} /></button>
                 </div>
-                <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-full transition-colors"><X size={18} /></button>
+                <form onSubmit={handleSaveItem} className="p-6 space-y-4 flex-1 overflow-y-auto">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Product Name</label>
+                      <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. MacBook Pro" onChange={(e) => setNewItem({...newItem, name: e.target.value})} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Brand</label>
+                      <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. Apple" onChange={(e) => setNewItem({...newItem, brand: e.target.value})} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Variant / Model</label>
+                      <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. 16GB / 512GB" onChange={(e) => setNewItem({...newItem, variant: e.target.value})} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Category</label>
+                      <select className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, category: e.target.value})}>
+                        <option value="ELECTRONICS">Electronics</option>
+                        <option value="APPAREL">Apparel</option>
+                        <option value="HOME_KITCHEN">Home & Kitchen</option>
+                        <option value="BEAUTY">Beauty</option>
+                        <option value="GROCERY">Grocery</option>
+                        <option value="FURNITURE">Furniture</option>
+                        <option value="SPORTS">Sports</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">SKU Code</label>
+                      <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="AP-MBP-16" onChange={(e) => setNewItem({...newItem, sku: e.target.value})} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Stock Count</label>
+                      <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: parseInt(e.target.value) || 0})} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Price</label>
+                      <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: parseFloat(e.target.value) || 0})} />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-[#0C2A3A]">Warehouse</label>
+                      <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Main DC" onChange={(e) => setNewItem({...newItem, warehouse: e.target.value})} />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[#0C2A3A]">Zone / Location</label>
+                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Zone B-12" onChange={(e) => setNewItem({...newItem, location: e.target.value})} />
+                  </div>
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#C8D4C8]">
+                    <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
+                    <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-full transition-colors">Confirm & Save</button>
+                  </div>
+                </form>
               </div>
-              <form onSubmit={handleSaveItem} className="p-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Product Name</label>
-                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. MacBook Pro" onChange={(e) => setNewItem({...newItem, name: e.target.value})} />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Brand</label>
-                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. Apple" onChange={(e) => setNewItem({...newItem, brand: e.target.value})} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Variant / Model</label>
-                    <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="e.g. 16GB / 512GB" onChange={(e) => setNewItem({...newItem, variant: e.target.value})} />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Category</label>
-                    <select className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, category: e.target.value})}>
-                      <option value="ELECTRONICS">Electronics</option>
-                      <option value="APPAREL">Apparel</option>
-                      <option value="HOME_KITCHEN">Home & Kitchen</option>
-                      <option value="BEAUTY">Beauty</option>
-                      <option value="GROCERY">Grocery</option>
-                      <option value="FURNITURE">Furniture</option>
-                      <option value="SPORTS">Sports</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">SKU Code</label>
-                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="AP-MBP-16" onChange={(e) => setNewItem({...newItem, sku: e.target.value})} />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Stock Count</label>
-                    <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: parseInt(e.target.value) || 0})} />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Price</label>
-                    <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: parseFloat(e.target.value) || 0})} />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-[#0C2A3A]">Warehouse</label>
-                    <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Main DC" onChange={(e) => setNewItem({...newItem, warehouse: e.target.value})} />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-[#0C2A3A]">Zone / Location</label>
-                  <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Zone B-12" onChange={(e) => setNewItem({...newItem, location: e.target.value})} />
-                </div>
-                <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#C8D4C8]">
-                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                  <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-full transition-colors">Confirm & Save</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body
+          )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left">

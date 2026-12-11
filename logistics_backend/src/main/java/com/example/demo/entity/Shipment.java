@@ -24,6 +24,9 @@ public class Shipment extends AuditableEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "organization_id", nullable = false, length = 64)
+    private String organizationId = "DEFAULT";
+
     @Column(nullable = false, unique = true, length = 50)
     private String shipmentCode;
 
@@ -75,6 +78,16 @@ public class Shipment extends AuditableEntity {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public String getOrganizationId() {
+        return organizationId;
+    }
+
+    public void setOrganizationId(String organizationId) {
+        this.organizationId = (organizationId == null || organizationId.isBlank())
+                ? "DEFAULT"
+                : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public String getShipmentCode() {
