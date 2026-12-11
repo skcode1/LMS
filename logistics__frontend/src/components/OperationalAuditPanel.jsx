@@ -57,7 +57,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
     <div
       role="dialog"
       aria-label="Operational Audit History"
-      className="fixed inset-0 z-[120] flex items-center justify-end bg-[#0C2A3A]/50 backdrop-blur-sm"
+      className="fixed inset-0 z-[120] flex items-center justify-end bg-[#0C2A3A]/10 backdrop-blur-md"
     >
       <div className="bg-[#F7FAF7] w-full h-full shadow-2xl flex flex-col border-l border-[#C8D4C8]">
         <div className="px-5 py-4 border-b border-[#164258] flex items-center justify-between bg-[#0C2A3A] text-[#F7FAF7]">

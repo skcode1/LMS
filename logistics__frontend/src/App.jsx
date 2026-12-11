@@ -8,14 +8,13 @@ import Inventory from './components/inventory';
 import Shipments from './components/shipment';
 import Orders from './components/orders';
 import SecuritySettings from './components/SecuritySettings';
-import LogisticsCanopyBackground from './components/LogisticsCanopyBackground';
+import LandingHome from './components/LandingHome';
 import { PORTAL_ROLES, getPortalDashboardPath } from './utils/portalRoutes';
 
 function PortalHomeRedirect() {
   const { user } = useAuth();
   if (!user) return <Login />;
-  if (user.passwordExpired) return <Navigate to="/security" replace />;
-  return <Navigate to={getPortalDashboardPath(user.role)} replace />;
+  return <Navigate to="/" replace />;
 }
 
 function RequireAuth({ children }) {
@@ -39,19 +38,17 @@ function AppShell() {
   const { user } = useAuth();
 
   return (
-    <div className="relative min-h-screen bg-transparent text-harbour font-sans">
-      <LogisticsCanopyBackground />
-      <div className="relative z-10 min-h-screen flex flex-col">
-        <Navbar />
-        <main
-          className={`w-full px-3 sm:px-6 pt-3 pb-20 lg:pb-8 ${
-            user ? "lg:pl-24 lg:pr-8" : ""
-          }`}
-        >
-          <div className="max-w-[1320px] mx-auto w-full">
-            <Routes>
-            <Route path="/" element={<RequireAuth />} />
-            <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
+    <div className="relative min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans">
+      <Navbar />
+      <main
+        className={`w-full px-3 sm:px-6 pt-3 pb-20 lg:pb-8 ${
+          user ? "lg:pl-24 lg:pr-8" : ""
+        }`}
+      >
+        <div className="max-w-[1320px] mx-auto w-full">
+          <Routes>
+          <Route path="/" element={<LandingHome />} />
+          <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
 
             <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
               <Route
@@ -86,9 +83,8 @@ function AppShell() {
               <Route path="*" element={<PortalHomeRedirect />} />
             </Route>
           </Routes>
-          </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
