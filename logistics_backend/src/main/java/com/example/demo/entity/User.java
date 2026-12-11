@@ -34,6 +34,18 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role = Role.CUSTOMER;
 
+    @Column(length = 255, unique = true)
+    private String googleId;
+
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
+    @Column(length = 255)
+    private String fullName;
+
+    @Column(length = 500)
+    private String picture;
+
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
@@ -96,6 +108,38 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getGoogleId() {
+        return googleId;
+    }
+
+    public void setGoogleId(String googleId) {
+        this.googleId = googleId;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public String getPicture() {
+        return picture;
+    }
+
+    public void setPicture(String picture) {
+        this.picture = picture;
     }
 
     public String getPassword() {

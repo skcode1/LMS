@@ -4,8 +4,11 @@ import com.example.demo.security.ApiRateLimitFilter;
 import com.example.demo.security.ApiRateLimitService;
 import com.example.demo.security.AppSecurityProperties;
 import com.example.demo.security.ClientIpResolver;
+import com.example.demo.security.CustomOidcUserService;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.OAuth2SuccessHandler;
+import com.example.demo.security.RedisOAuth2AuthorizationRequestRepository;
 import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,6 +21,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -35,8 +39,15 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
@@ -57,6 +68,9 @@ public class SecurityConfig {
     private final ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider;
     private final ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider;
     private final ObjectProvider<ClientIpResolver> clientIpResolverProvider;
+    private final CustomOidcUserService customOidcUserService;
+    private final ClientRegistrationRepository clientRegistrationRepository;
+    private final RedisOAuth2AuthorizationRequestRepository authRequestRepository;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
@@ -65,7 +79,10 @@ public class SecurityConfig {
                           ObjectProvider<ProductionConfigurationValidator> productionValidatorProvider,
                           ObjectProvider<AppSecurityProperties> appSecurityPropertiesProvider,
                           ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider,
-                          ObjectProvider<ClientIpResolver> clientIpResolverProvider) {
+                          ObjectProvider<ClientIpResolver> clientIpResolverProvider,
+                          CustomOidcUserService customOidcUserService,
+                          ClientRegistrationRepository clientRegistrationRepository,
+                          RedisOAuth2AuthorizationRequestRepository authRequestRepository) {
         if (productionValidatorProvider != null) {
             productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
         }
@@ -76,6 +93,9 @@ public class SecurityConfig {
         this.apiRateLimitServiceProvider = apiRateLimitServiceProvider;
         this.infraPropertiesProvider = infraPropertiesProvider;
         this.clientIpResolverProvider = clientIpResolverProvider;
+        this.customOidcUserService = customOidcUserService;
+        this.clientRegistrationRepository = clientRegistrationRepository;
+        this.authRequestRepository = authRequestRepository;
         this.allowedOrigins = resolveConfiguredOrigins(appSecurityPropertiesProvider, environment);
     }
 
@@ -171,6 +191,13 @@ public class SecurityConfig {
                 })
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .oauth2Login(oauth2 -> oauth2
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestRepository(authRequestRepository))
+                        .userInfoEndpoint(endpoint -> endpoint
+                                .userService(customOidcUserService))
+                        .successHandler(oAuth2SuccessHandler())
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/auth/me",
@@ -182,6 +209,7 @@ public class SecurityConfig {
                                 "/api/auth/mfa/status"
                         ).authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                         .requestMatchers("/ws/**", "/telemetry/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/v3/api-docs", "/swagger-ui/**", "/swagger-ui.html", "/swagger-resources/**")
                                 .hasRole("ADMIN")
@@ -372,5 +400,10 @@ public class SecurityConfig {
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
         return new ProviderManager(authProvider);
+    }
+
+    @Bean
+    public OAuth2SuccessHandler oAuth2SuccessHandler() {
+        return new OAuth2SuccessHandler(jwtUtil);
     }
 }
