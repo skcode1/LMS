@@ -76,7 +76,7 @@ function AppShell() {
             </Route>
 
             <Route element={<ProtectedRoute />}>
-              <Route path="dashboard" element={<PortalHomeRedirect />} />
+              <Route path="dashboard" element={<PortalDashboard />} />
               <Route path="inventory" element={<Inventory />} />
               <Route path="shipments" element={<Shipments />} />
               <Route path="orders" element={<Orders />} />
