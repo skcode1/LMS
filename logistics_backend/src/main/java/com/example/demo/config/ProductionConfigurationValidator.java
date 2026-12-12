@@ -114,6 +114,7 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
 
         if (!strict) {
             warnOnDevPublicOsrmDemo();
+            warnOnUnconfiguredGoogleOAuth();
             return;
         }
 
@@ -135,6 +136,7 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateRevocationFailClosed(violations, isProd);
         validateTrustedProxies(violations, isProd);
         validateServerTls(violations, isProd);
+        validateGoogleOAuthConfig(violations);
 
         if (!violations.isEmpty()) {
             String summary = formatViolationSummary(violations);
@@ -152,6 +154,58 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
             log.warn("OSRM base URL points to public demo server (router.project-osrm.org); "
                     + "strictly for local development only — configure a self-hosted OSRM instance before production.");
         }
+    }
+
+    private void warnOnUnconfiguredGoogleOAuth() {
+        String clientId = safeGetProperty("spring.security.oauth2.client.registration.google.client-id");
+        String clientSecret = safeGetProperty("spring.security.oauth2.client.registration.google.client-secret");
+        if (isUnconfiguredOAuthValue(clientId)) {
+            log.warn("Google OAuth2 login is not ready: GOOGLE_CLIENT_ID is blank, unresolved, or still a placeholder. "
+                    + "Set a real Google Cloud OAuth 2.0 Client ID (*.apps.googleusercontent.com) in logistics_backend/.env "
+                    + "or environment variables before using /oauth2/authorization/google.");
+        }
+        if (isUnconfiguredOAuthValue(clientSecret)) {
+            log.warn("Google OAuth2 callback token exchange is not ready: GOOGLE_CLIENT_SECRET is blank, unresolved, or still a placeholder. "
+                    + "Paste your Google Client Secret into logistics_backend/.env before signing in with Google.");
+        }
+    }
+
+    private void validateGoogleOAuthConfig(List<String> violations) {
+        String clientId = safeGetProperty("spring.security.oauth2.client.registration.google.client-id");
+        String clientSecret = safeGetProperty("spring.security.oauth2.client.registration.google.client-secret");
+        if (isUnconfiguredOAuthValue(clientId)) {
+            violations.add("GOOGLE_CLIENT_ID (spring.security.oauth2.client.registration.google.client-id) "
+                    + "must not be blank, unresolved, or a placeholder in production");
+        }
+        if (isUnconfiguredOAuthValue(clientSecret)) {
+            violations.add("GOOGLE_CLIENT_SECRET (spring.security.oauth2.client.registration.google.client-secret) "
+                    + "must not be blank, unresolved, or a placeholder in production");
+        }
+    }
+
+    private String safeGetProperty(String key) {
+        try {
+            return environment.getProperty(key);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    public static boolean isUnconfiguredOAuthValue(String value) {
+        if (value == null || value.isBlank()) {
+            return true;
+        }
+        String trimmed = value.trim();
+        if (trimmed.startsWith("${") && trimmed.endsWith("}")) {
+            return true;
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        return lower.contains("placeholder")
+                || lower.contains("<paste")
+                || lower.contains("<your-")
+                || lower.contains("change-me")
+                || lower.contains("replace-with")
+                || lower.equals("dummy");
     }
 
     private void validateJwtSecret(List<String> violations) {

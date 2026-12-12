@@ -273,6 +273,25 @@ class ProductionConfigurationValidatorTest {
                 });
     }
 
+    @Test
+    void prodProfileRejectsBlankOrPlaceholderGoogleOAuthCredentials() {
+        baseRunner
+                .withPropertyValues(validProdPropertiesWithoutJwt())
+                .withPropertyValues(
+                        "spring.profiles.active=prod",
+                        "jwt.secret=" + VALID_JWT_SECRET,
+                        "GOOGLE_CLIENT_ID=placeholder-google-client-id",
+                        "GOOGLE_CLIENT_SECRET=<PASTE_YOUR_GOOGLE_CLIENT_SECRET_HERE>"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessageContaining("GOOGLE_CLIENT_ID")
+                            .hasMessageContaining("GOOGLE_CLIENT_SECRET");
+                });
+    }
+
     private String[] validProdPropertiesWithoutJwt() {
         return new String[]{
                 "server.port=8080",

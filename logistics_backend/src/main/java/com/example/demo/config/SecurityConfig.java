@@ -13,8 +13,11 @@ import com.example.demo.security.RedisOAuth2AuthorizationRequestRepository;
 import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -45,9 +48,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
@@ -60,6 +65,7 @@ import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatche
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 @Slf4j
 @Configuration
@@ -258,6 +264,8 @@ public class SecurityConfig {
                     oauth2.failureHandler(failureHandler);
                 }
             });
+            http.addFilterBefore(buildGoogleOAuthClientGuardFilter(clientRegs),
+                    OAuth2AuthorizationRequestRedirectFilter.class);
         }
 
         http.authorizeHttpRequests(auth -> auth
@@ -415,6 +423,41 @@ public class SecurityConfig {
             }
         }
         return null;
+    }
+
+    private OncePerRequestFilter buildGoogleOAuthClientGuardFilter(ClientRegistrationRepository clientRegs) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(
+                    HttpServletRequest request,
+                    HttpServletResponse response,
+                    FilterChain filterChain
+            ) throws ServletException, IOException {
+                String path = request.getRequestURI();
+                String contextPath = request.getContextPath();
+                if (contextPath != null && !contextPath.isEmpty() && path != null && path.startsWith(contextPath)) {
+                    path = path.substring(contextPath.length());
+                }
+                if ("/oauth2/authorization/google".equals(path)) {
+                    ClientRegistration googleReg = clientRegs.findByRegistrationId("google");
+                    String clientId = googleReg != null ? googleReg.getClientId() : null;
+                    if (ProductionConfigurationValidator.isUnconfiguredOAuthValue(clientId)) {
+                        log.error("GOOGLE_OAUTH_CLIENT_MISCONFIGURED: /oauth2/authorization/google triggered while "
+                                + "GOOGLE_CLIENT_ID is blank, unresolved, or still a placeholder. "
+                                + "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in logistics_backend/.env and restart.");
+                        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                        response.setContentType("application/json");
+                        response.getWriter().write(
+                                "{\"status\":503,\"error\":\"Google OAuth2 client is not configured\","
+                                        + "\"message\":\"GOOGLE_CLIENT_ID is missing or still a placeholder. "
+                                        + "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in logistics_backend/.env "
+                                        + "and restart the backend.\"}");
+                        return;
+                    }
+                }
+                filterChain.doFilter(request, response);
+            }
+        };
     }
 
     private Integer parsePort(String rawPort) {
