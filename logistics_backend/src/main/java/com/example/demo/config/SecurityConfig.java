@@ -12,12 +12,15 @@ import com.example.demo.security.OAuth2SuccessHandler;
 import com.example.demo.security.RedisOAuth2AuthorizationRequestRepository;
 import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
@@ -58,6 +61,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+@Slf4j
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -71,10 +75,11 @@ public class SecurityConfig {
     private final ObjectProvider<ApiRateLimitService> apiRateLimitServiceProvider;
     private final ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider;
     private final ObjectProvider<ClientIpResolver> clientIpResolverProvider;
-    private final CustomOidcUserService customOidcUserService;
-    private final ClientRegistrationRepository clientRegistrationRepository;
-    private final RedisOAuth2AuthorizationRequestRepository authRequestRepository;
-    private final OAuth2FailureHandler oAuth2FailureHandler;
+    private final ObjectProvider<CustomOidcUserService> customOidcUserServiceProvider;
+    private final ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider;
+    private final ObjectProvider<RedisOAuth2AuthorizationRequestRepository> authRequestRepositoryProvider;
+    private final ObjectProvider<OAuth2SuccessHandler> oAuth2SuccessHandlerProvider;
+    private final ObjectProvider<OAuth2FailureHandler> oAuth2FailureHandlerProvider;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
@@ -84,10 +89,11 @@ public class SecurityConfig {
                           ObjectProvider<AppSecurityProperties> appSecurityPropertiesProvider,
                           ObjectProvider<AppInfrastructureProperties> infraPropertiesProvider,
                           ObjectProvider<ClientIpResolver> clientIpResolverProvider,
-                          CustomOidcUserService customOidcUserService,
-                          ClientRegistrationRepository clientRegistrationRepository,
-                          RedisOAuth2AuthorizationRequestRepository authRequestRepository,
-                          OAuth2FailureHandler oAuth2FailureHandler) {
+                          ObjectProvider<CustomOidcUserService> customOidcUserServiceProvider,
+                          ObjectProvider<ClientRegistrationRepository> clientRegistrationRepositoryProvider,
+                          ObjectProvider<RedisOAuth2AuthorizationRequestRepository> authRequestRepositoryProvider,
+                          ObjectProvider<OAuth2SuccessHandler> oAuth2SuccessHandlerProvider,
+                          ObjectProvider<OAuth2FailureHandler> oAuth2FailureHandlerProvider) {
         if (productionValidatorProvider != null) {
             productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
         }
@@ -98,9 +104,11 @@ public class SecurityConfig {
         this.apiRateLimitServiceProvider = apiRateLimitServiceProvider;
         this.infraPropertiesProvider = infraPropertiesProvider;
         this.clientIpResolverProvider = clientIpResolverProvider;
-        this.customOidcUserService = customOidcUserService;
-        this.clientRegistrationRepository = clientRegistrationRepository;
-        this.authRequestRepository = authRequestRepository;
+        this.customOidcUserServiceProvider = customOidcUserServiceProvider;
+        this.clientRegistrationRepositoryProvider = clientRegistrationRepositoryProvider;
+        this.authRequestRepositoryProvider = authRequestRepositoryProvider;
+        this.oAuth2SuccessHandlerProvider = oAuth2SuccessHandlerProvider;
+        this.oAuth2FailureHandlerProvider = oAuth2FailureHandlerProvider;
         this.allowedOrigins = resolveConfiguredOrigins(appSecurityPropertiesProvider, environment);
     }
 
@@ -196,20 +204,75 @@ public class SecurityConfig {
                 })
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .oauth2Login(oauth2 -> oauth2
-                        .authorizationEndpoint(endpoint -> endpoint
-                                .authorizationRequestRepository(authRequestRepository))
-                        .userInfoEndpoint(endpoint -> endpoint
-                                .userService(customOidcUserService))
-                        .successHandler(oAuth2SuccessHandler())
-                        .failureHandler(oAuth2FailureHandler)
-                )
-                .authorizeHttpRequests(auth -> auth
+                .exceptionHandling(ex -> ex
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            log.warn("SECURITY_ACCESS_DENIED_403 method={} uri={} exception={} message={}",
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    accessDeniedException.getClass().getSimpleName(),
+                                    accessDeniedException.getMessage());
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"status\":403,\"error\":\"Access denied\"}");
+                        })
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            log.warn("SECURITY_AUTH_ENTRYPOINT_403 method={} uri={} exception={} message={}",
+                                    request.getMethod(),
+                                    request.getRequestURI(),
+                                    authException.getClass().getSimpleName(),
+                                    authException.getMessage());
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"status\":403,\"error\":\"Authentication required\"}");
+                        })
+                );
+
+        ClientRegistrationRepository clientRegs = clientRegistrationRepositoryProvider != null
+                ? clientRegistrationRepositoryProvider.getIfAvailable()
+                : null;
+        if (clientRegs != null) {
+            RedisOAuth2AuthorizationRequestRepository authReqRepo = authRequestRepositoryProvider != null
+                    ? authRequestRepositoryProvider.getIfAvailable()
+                    : null;
+            CustomOidcUserService oidcUserService = customOidcUserServiceProvider != null
+                    ? customOidcUserServiceProvider.getIfAvailable()
+                    : null;
+            OAuth2SuccessHandler successHandler = oAuth2SuccessHandlerProvider != null
+                    ? oAuth2SuccessHandlerProvider.getIfAvailable()
+                    : null;
+            OAuth2FailureHandler failureHandler = oAuth2FailureHandlerProvider != null
+                    ? oAuth2FailureHandlerProvider.getIfAvailable()
+                    : null;
+
+            http.oauth2Login(oauth2 -> {
+                if (authReqRepo != null) {
+                    oauth2.authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(authReqRepo));
+                }
+                if (oidcUserService != null) {
+                    oauth2.userInfoEndpoint(endpoint -> endpoint.oidcUserService(oidcUserService));
+                }
+                if (successHandler != null) {
+                    oauth2.successHandler(successHandler);
+                }
+                if (failureHandler != null) {
+                    oauth2.failureHandler(failureHandler);
+                }
+            });
+        }
+
+        http.authorizeHttpRequests(auth -> auth
                         // Dispatcher-type matchers: permit ERROR and FORWARD dispatches so
                         // error pages and forwarded requests are never blocked by auth rules.
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         // OAuth2 endpoints must be permitAll BEFORE any authenticated() matcher.
                         .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
+                        .requestMatchers(
+                                "/api/auth/login",
+                                "/api/auth/register",
+                                "/api/auth/refresh",
+                                "/api/auth/logout",
+                                "/api/auth/mfa/verify"
+                        ).permitAll()
                         .requestMatchers(
                                 "/api/auth/me",
                                 "/api/auth/logout-all",
@@ -409,10 +472,5 @@ public class SecurityConfig {
         authProvider.setUserDetailsService(userDetailsService);
         authProvider.setPasswordEncoder(passwordEncoder());
         return new ProviderManager(authProvider);
-    }
-
-    @Bean
-    public OAuth2SuccessHandler oAuth2SuccessHandler() {
-        return new OAuth2SuccessHandler(jwtUtil);
     }
 }

@@ -1,62 +1,68 @@
 package com.example.demo.security;
 
-import com.example.demo.security.JwtUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
-
-import java.util.Locale;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Handles OAuth2 authentication failures by redirecting to the frontend
- * login page with a structured error code.
+ * Handles OAuth2 authentication failures by logging the exact reason and
+ * redirecting to the frontend login page with a normalized error code.
  */
+@Slf4j
 @Component
 public class OAuth2FailureHandler implements AuthenticationFailureHandler {
 
-    private final String frontendLoginUrl;
+    private final String frontendUrl;
 
     public OAuth2FailureHandler(@Value("${app.frontend.url:http://localhost:5173}") String frontendUrl) {
-        this.frontendLoginUrl = frontendUrl + "/login";
+        this.frontendUrl = (frontendUrl == null || frontendUrl.isBlank())
+                ? "http://localhost:5173"
+                : frontendUrl.trim().replaceAll("/+$", "");
     }
 
     @Override
     public void onAuthenticationFailure(
             HttpServletRequest request,
             HttpServletResponse response,
-            OAuth2AuthenticationException exception
+            AuthenticationException exception
     ) throws IOException, ServletException {
-        String errorCode = exception.getError().getErrorCode();
-        String errorDescription = exception.getError().getDescription();
-
-        // Normalize common error codes for the frontend
-        String frontendError;
-        switch (errorCode) {
-            case "oauth_email_unverified":
-                frontendError = "oauth_unverified_email";
-                break;
-            case "oauth_email_missing":
-                frontendError = "oauth_email_missing";
-                break;
-            case "invalid_request":
-            case "invalid_grant":
-                frontendError = "invalid_state";
-                break;
-            default:
-                frontendError = "oauth_failed";
-                break;
+        String errorCode = "oauth_failed";
+        String errorDescription = exception != null ? exception.getMessage() : "";
+        if (exception instanceof OAuth2AuthenticationException oauthEx && oauthEx.getError() != null) {
+            errorCode = oauthEx.getError().getErrorCode();
+            errorDescription = oauthEx.getError().getDescription();
         }
 
-        String redirectUrl = frontendLoginUrl + "?"
-                + "error=" + URLEncoder.encode(frontendError, StandardCharsets.UTF_8)
-                + "&description=" + URLEncoder.encode(errorDescription != null ? errorDescription : "", StandardCharsets.UTF_8);
+        log.warn("Google OAuth2 authentication failed: exception={} code={} description={}",
+                exception != null ? exception.getClass().getSimpleName() : "unknown",
+                errorCode,
+                errorDescription);
+
+        String normalizedCode = errorCode != null ? errorCode.toLowerCase(Locale.ROOT) : "oauth_failed";
+        String frontendError = switch (normalizedCode) {
+            case "oauth_email_unverified" -> "oauth_unverified_email";
+            case "oauth_email_missing" -> "oauth_email_missing";
+            case "account_disabled" -> "account_disabled";
+            case "invalid_request", "invalid_grant" -> "invalid_state";
+            default -> "oauth_failed";
+        };
+
+        String redirectUrl = UriComponentsBuilder.fromUriString(frontendUrl)
+                .path("/login")
+                .queryParam("error", frontendError)
+                .queryParam("description", errorDescription != null ? errorDescription : "")
+                .build()
+                .encode()
+                .toUriString();
 
         response.sendRedirect(redirectUrl);
     }

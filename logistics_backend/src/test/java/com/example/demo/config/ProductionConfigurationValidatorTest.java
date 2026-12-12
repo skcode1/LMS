@@ -21,6 +21,16 @@ class ProductionConfigurationValidatorTest {
 
     private final ApplicationContextRunner baseRunner = new ApplicationContextRunner()
             .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withInitializer(context -> {
+                var sources = context.getEnvironment().getPropertySources();
+                java.util.List<String> envSources = new java.util.ArrayList<>();
+                sources.forEach(ps -> {
+                    if (ps.getName().contains(".env")) {
+                        envSources.add(ps.getName());
+                    }
+                });
+                envSources.forEach(sources::remove);
+            })
             .withUserConfiguration(ValidatorTestConfig.class)
             .withBean(ProductionConfigurationValidator.class);
 
@@ -275,6 +285,8 @@ class ProductionConfigurationValidatorTest {
                 "app.infra.redis.password=Str0ngRedis!Pass#2026",
                 "app.infra.redis.ssl-enabled=true",
                 "app.infra.redis.verify-peer=true",
+                "GOOGLE_CLIENT_ID=prod-google-client-id",
+                "GOOGLE_CLIENT_SECRET=prod-google-client-secret",
                 "app.security.revocation.fail-closed=true",
                 "app.security.trusted-proxies=172.28.0.10",
                 "app.security.mfa-encryption-key=" + VALID_MFA_KEY,

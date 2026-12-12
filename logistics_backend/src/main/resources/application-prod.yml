@@ -24,6 +24,18 @@ spring:
       password: ${REDIS_PASSWORD:}
       ssl:
         enabled: ${REDIS_SSL_ENABLED:true}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope:
+              - openid
+              - profile
+              - email
   servlet:
     multipart:
       max-file-size: 2MB
@@ -153,18 +165,6 @@ app:
       fail-fast-on-startup: ${REDIS_FAIL_FAST_ON_STARTUP:true}
   frontend:
     url: ${FRONTEND_URL:}
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID:}
-            client-secret: ${GOOGLE_CLIENT_SECRET:}
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-            scope:
-              - openid
-              - profile
-              - email
   routing:
     osrm:
       base-url: ${OSRM_BASE_URL:}

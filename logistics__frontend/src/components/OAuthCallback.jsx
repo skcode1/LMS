@@ -53,7 +53,7 @@ export default function OAuthCallback() {
           role: params.get('role') || 'CUSTOMER',
           provider: 'google',
         };
-        login(params.get('token'), userInfo.role, token, expiresInMs, userInfo);
+        login(userInfo.email, userInfo.role, token, expiresInMs, userInfo);
 
         // Try to fetch full profile from /api/auth/me
         try {
@@ -81,10 +81,6 @@ export default function OAuthCallback() {
         setProcessing(false);
       }
     })();
-
-    return () => {
-      mountedRef.current = false;
-    };
   }, []);
 
   if (error) {

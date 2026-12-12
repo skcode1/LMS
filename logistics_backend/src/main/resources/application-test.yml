@@ -15,6 +15,18 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
+            scope:
+              - openid
+              - profile
+              - email
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
   data:
     redis:
       host: localhost
@@ -59,7 +71,7 @@ cors:
 
 management:
   server:
-    port: 0
+    port:
   endpoint:
     health:
       show-details: never

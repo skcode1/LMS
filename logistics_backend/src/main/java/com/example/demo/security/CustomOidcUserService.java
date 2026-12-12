@@ -3,48 +3,23 @@ package com.example.demo.security;
 import com.example.demo.entity.User;
 import com.example.demo.entity.User.Role;
 import com.example.demo.repository.UserRepository;
+import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserServiceDelegate;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserServiceDelegate.OidcUserRequestDelegate;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import org.springframework.security.oauth2.core.user.OAuth2User;
-import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
-import org.springframework.security.oauth2.oidc.user.DefaultOidcUser;
-import org.springframework.security.oauth2.oidc.user.OidcUser;
-import org.springframework.security.oauth2.oidc.user.OidcUserAuthority;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
- * Custom OIDC user service for Google OAuth2 account linking.
- *
- * Behavior:
- * 1. Rejects accounts where Google's email_verified claim is not explicitly true.
- * 2. Looks up existing user by google_id (sub claim). If found, returns that user,
- *    preserving their role, MFA state, session_version, and all historical records.
- * 3. If no google_id match, locks and looks up by normalized email.
- * 4. If an existing manual account matches by email, links google_id onto that
- *    existing entity, sets email_verified=true, backfills name/avatar if empty,
- *    and preserves id/role/password/mfa/sessionVersion/audit history.
- * 5. If no user exists, creates a new verified User with ROLE_OPERATOR.
- * 6. All operations run inside @Transactional with SELECT ... FOR UPDATE to prevent
- *    race-condition account splitting.
+ * Custom OIDC user service for Google OAuth2 account verification and linking.
  */
 @Service
 public class CustomOidcUserService extends OidcUserService {
@@ -60,8 +35,7 @@ public class CustomOidcUserService extends OidcUserService {
     public OidcUser loadUser(OidcUserRequest userRequest) throws OAuth2AuthenticationException {
         OidcUser oidcUser = super.loadUser(userRequest);
 
-        // Extract claims
-        String email = oidcUser.getEmail();
+        String rawEmail = oidcUser.getEmail();
         String googleId = oidcUser.getSubject();
         String givenName = oidcUser.getGivenName();
         String familyName = oidcUser.getFamilyName();
@@ -71,47 +45,44 @@ public class CustomOidcUserService extends OidcUserService {
         String picture = oidcUser.getAttribute("picture");
         Boolean emailVerified = oidcUser.getEmailVerified();
 
-        // Reject unverified Google emails immediately
         if (!Boolean.TRUE.equals(emailVerified)) {
             throw new OAuth2AuthenticationException(
-                    new OAuth2Error("oauth_email_unverified",
+                    new OAuth2Error("OAUTH_EMAIL_UNVERIFIED",
                             "Google email address is not verified. Please verify your email with Google first.",
                             null));
         }
 
-        if (email == null || email.isBlank()) {
+        if (rawEmail == null || rawEmail.isBlank()) {
             throw new OAuth2AuthenticationException(
-                    new OAuth2Error("oauth_email_missing",
+                    new OAuth2Error("OAUTH_EMAIL_MISSING",
                             "Google account does not provide an email address.",
                             null));
         }
 
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
-
+        String normalizedEmail = rawEmail.trim().toLowerCase(Locale.ROOT);
         return createOrLinkOAuthAccount(oidcUser, googleId, normalizedEmail, fullName, picture);
     }
 
     @Transactional
-    private OidcUser createOrLinkOAuthAccount(OidcUser oidcUser,
-                                              String googleId,
-                                              String normalizedEmail,
-                                              String fullName,
-                                              String picture) {
-        // 1. Look up by google_id
+    protected OidcUser createOrLinkOAuthAccount(OidcUser oidcUser,
+                                                String googleId,
+                                                String normalizedEmail,
+                                                String fullName,
+                                                String picture) {
         Optional<User> existingByGoogleId = userRepository.findByGoogleId(googleId);
         if (existingByGoogleId.isPresent()) {
             User user = existingByGoogleId.get();
-            // Backfill profile fields if empty, preserve everything else
+            assertAccountActive(user);
             boolean changed = false;
-            if (user.getEmailVerified() == false) {
+            if (!user.isEmailVerified()) {
                 user.setEmailVerified(true);
                 changed = true;
             }
-            if (fullName != null && fullName.isBlank() == false && (user.getFullName() == null || user.getFullName().isBlank())) {
+            if (fullName != null && !fullName.isBlank() && (user.getFullName() == null || user.getFullName().isBlank())) {
                 user.setFullName(fullName);
                 changed = true;
             }
-            if (picture != null && picture.isBlank() == false && (user.getPicture() == null || user.getPicture().isBlank())) {
+            if (picture != null && !picture.isBlank() && (user.getPicture() == null || user.getPicture().isBlank())) {
                 user.setPicture(picture);
                 changed = true;
             }
@@ -121,60 +92,58 @@ public class CustomOidcUserService extends OidcUserService {
             return buildOidcUser(user, oidcUser);
         }
 
-        // 2. Lock and look up by email (SELECT ... FOR UPDATE via repository)
         Optional<User> existingByEmail = userRepository.findByEmailIgnoreCaseForUpdate(normalizedEmail);
         if (existingByEmail.isPresent()) {
             User user = existingByEmail.get();
-            // Link Google ID to existing manual account
+            assertAccountActive(user);
             user.setGoogleId(googleId);
             user.setEmailVerified(true);
-            if (fullName != null && fullName.isBlank() == false && (user.getFullName() == null || user.getFullName().isBlank())) {
+            if (fullName != null && !fullName.isBlank() && (user.getFullName() == null || user.getFullName().isBlank())) {
                 user.setFullName(fullName);
             }
-            if (picture != null && picture.isBlank() == false && (user.getPicture() == null || user.getPicture().isBlank())) {
+            if (picture != null && !picture.isBlank() && (user.getPicture() == null || user.getPicture().isBlank())) {
                 user.setPicture(picture);
             }
             userRepository.save(user);
             return buildOidcUser(user, oidcUser);
         }
 
-        // 3. Create new verified user with ROLE_OPERATOR
         User newUser = new User();
         newUser.setEmail(normalizedEmail);
-        newUser.setPassword(null); // OAuth-only account, no password
-        newUser.setRole(Role.OPERATOR);
-        userRepository.save(newUser);
-        userRepository.flush();
-
-        // Link google_id after insert (id now assigned)
+        newUser.setPassword(null);
+        newUser.setRole(Role.CUSTOMER);
+        newUser.setOrganizationId(TenantContext.DEFAULT_ORGANIZATION_ID);
         newUser.setGoogleId(googleId);
         newUser.setEmailVerified(true);
-        if (fullName != null && fullName.isBlank() == false) {
+        if (fullName != null && !fullName.isBlank()) {
             newUser.setFullName(fullName);
         }
-        if (picture != null && picture.isBlank() == false) {
+        if (picture != null && !picture.isBlank()) {
             newUser.setPicture(picture);
         }
-        userRepository.save(newUser);
+        userRepository.saveAndFlush(newUser);
         return buildOidcUser(newUser, oidcUser);
     }
 
+    private void assertAccountActive(User user) {
+        if (!user.isEnabled()) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("ACCOUNT_DISABLED",
+                            "User account is disabled. Contact an administrator.",
+                            null));
+        }
+    }
+
     private OidcUser buildOidcUser(User user, OidcUser oidcUser) {
-        // Build authorities from user role plus OAuth2UserAuthority
         Set<GrantedAuthority> authorities = new HashSet<>();
         authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
-        // Copy existing authorities from OIDC user
-        for (GrantedAuthority auth : oidcUser.getAuthorities()) {
-            authorities.add(auth);
-        }
+        authorities.addAll(oidcUser.getAuthorities());
 
         return new DefaultOidcUser(
                 authorities,
                 oidcUser.getIdToken(),
                 oidcUser.getUserInfo(),
-                "sub",
-                "email",
-                "name"
+                "sub"
         );
     }
 }

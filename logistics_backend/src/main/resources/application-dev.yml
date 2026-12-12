@@ -24,6 +24,18 @@ spring:
       password: ${REDIS_PASSWORD:}
       ssl:
         enabled: ${REDIS_SSL_ENABLED:false}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope:
+              - openid
+              - profile
+              - email
 
 server:
   port: ${SERVER_PORT:8080}
@@ -32,6 +44,7 @@ logging:
   level:
     root: INFO
     com.example.demo: DEBUG
+    org.springframework.security: INFO
 
 jwt:
   secret: ${JWT_SECRET:dev-local-jwt-signing-key-only-for-development-minimum-32-chars}
@@ -52,18 +65,6 @@ app:
       fail-fast-on-startup: false
   frontend:
     url: ${FRONTEND_URL:http://localhost:5173}
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID:}
-            client-secret: ${GOOGLE_CLIENT_SECRET:}
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-            scope:
-              - openid
-              - profile
-              - email
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:5173}
   security:

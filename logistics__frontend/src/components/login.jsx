@@ -23,6 +23,24 @@ export default function Login() {
   const isMfaStep = Boolean(mfaChallengeToken);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error');
+    if (!oauthError) {
+      return;
+    }
+    const description = params.get('description');
+    const errorMap = {
+      oauth_unverified_email: 'Google account email must be verified before signing in.',
+      oauth_email_missing: 'Google did not provide an email address for this account.',
+      account_disabled: 'This account is disabled. Contact an administrator.',
+      invalid_state: 'Google sign-in session expired or was cancelled. Please try again.',
+      oauth_failed: 'Google sign-in failed. Please try again.',
+    };
+    setError(description || errorMap[oauthError] || errorMap.oauth_failed);
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }, []);
+
+  useEffect(() => {
     if (retryCountdown <= 0) return undefined;
     const timer = setInterval(() => {
       setRetryCountdown((prev) => (prev > 1 ? prev - 1 : 0));
@@ -265,9 +283,9 @@ export default function Login() {
               type="button"
               disabled={loading || retryCountdown > 0}
               onClick={() => {
-                const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+                const apiBase = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8080');
                 const googleAuthUrl = `${apiBase}/oauth2/authorization/google`;
-                window.location.href = googleAuthUrl;
+                window.location.assign(googleAuthUrl);
               }}
               className="w-full h-10 flex items-center justify-center gap-2 rounded-full bg-[#FFFFFF] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-semibold hover:bg-[#F7FAF7] transition-colors disabled:opacity-60 shadow-sm"
             >
