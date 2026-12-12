@@ -151,6 +151,8 @@ app:
       max-idle: ${REDIS_POOL_MAX_IDLE:16}
       min-idle: ${REDIS_POOL_MIN_IDLE:4}
       fail-fast-on-startup: ${REDIS_FAIL_FAST_ON_STARTUP:true}
+  frontend:
+    url: ${FRONTEND_URL:}
   routing:
     osrm:
       base-url: ${OSRM_BASE_URL:}

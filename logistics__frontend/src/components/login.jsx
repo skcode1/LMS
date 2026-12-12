@@ -265,7 +265,8 @@ export default function Login() {
               type="button"
               disabled={loading || retryCountdown > 0}
               onClick={() => {
-                const googleAuthUrl = `${window.location.origin}/oauth2/authorization/google`;
+                const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+                const googleAuthUrl = `${apiBase}/oauth2/authorization/google`;
                 window.location.href = googleAuthUrl;
               }}
               className="w-full h-10 flex items-center justify-center gap-2 rounded-full bg-[#FFFFFF] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-semibold hover:bg-[#F7FAF7] transition-colors disabled:opacity-60 shadow-sm"

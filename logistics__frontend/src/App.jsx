@@ -7,6 +7,7 @@ import Navbar from './components/navbar';
 import Inventory from './components/inventory';
 import Shipments from './components/shipment';
 import Orders from './components/orders';
+import OAuthCallback from './components/OAuthCallback';
 import SecuritySettings from './components/SecuritySettings';
 import LandingHome from './components/LandingHome';
 import { PORTAL_ROLES, getPortalDashboardPath } from './utils/portalRoutes';
@@ -49,6 +50,7 @@ function AppShell() {
           <Routes>
           <Route path="/" element={<LandingHome />} />
           <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
+          <Route path="oauth/callback" element={<OAuthCallback />} />
 
             <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
               <Route

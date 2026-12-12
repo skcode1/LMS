@@ -9,11 +9,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
@@ -21,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Handles successful OAuth2 authentication by issuing a JWT access token
@@ -35,10 +33,14 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String frontendRedirectBase;
 
-    public OAuth2SuccessHandler(JwtUtil jwtUtil, UserRepository userRepository) {
+    public OAuth2SuccessHandler(
+            JwtUtil jwtUtil,
+            UserRepository userRepository,
+            @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl
+    ) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
-        this.frontendRedirectBase = System.getProperty("frontend.redirect.base", "http://localhost:5173/login/oauth2/callback");
+        this.frontendRedirectBase = frontendUrl + "/oauth/callback";
     }
 
     @Override

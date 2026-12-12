@@ -7,6 +7,7 @@ import com.example.demo.security.ClientIpResolver;
 import com.example.demo.security.CustomOidcUserService;
 import com.example.demo.security.JwtAuthenticationFilter;
 import com.example.demo.security.JwtUtil;
+import com.example.demo.security.OAuth2FailureHandler;
 import com.example.demo.security.OAuth2SuccessHandler;
 import com.example.demo.security.RedisOAuth2AuthorizationRequestRepository;
 import com.example.demo.security.TokenRevocationService;
@@ -71,6 +72,7 @@ public class SecurityConfig {
     private final CustomOidcUserService customOidcUserService;
     private final ClientRegistrationRepository clientRegistrationRepository;
     private final RedisOAuth2AuthorizationRequestRepository authRequestRepository;
+    private final OAuth2FailureHandler oAuth2FailureHandler;
 
     public SecurityConfig(JwtUtil jwtUtil, UserDetailsServiceImpl userDetailsService,
                           Environment environment,
@@ -82,7 +84,8 @@ public class SecurityConfig {
                           ObjectProvider<ClientIpResolver> clientIpResolverProvider,
                           CustomOidcUserService customOidcUserService,
                           ClientRegistrationRepository clientRegistrationRepository,
-                          RedisOAuth2AuthorizationRequestRepository authRequestRepository) {
+                          RedisOAuth2AuthorizationRequestRepository authRequestRepository,
+                          OAuth2FailureHandler oAuth2FailureHandler) {
         if (productionValidatorProvider != null) {
             productionValidatorProvider.ifAvailable(ProductionConfigurationValidator::validateNow);
         }
@@ -197,6 +200,7 @@ public class SecurityConfig {
                         .userInfoEndpoint(endpoint -> endpoint
                                 .userService(customOidcUserService))
                         .successHandler(oAuth2SuccessHandler())
+                        .failureHandler(oAuth2FailureHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(

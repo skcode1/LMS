@@ -1,5 +1,6 @@
 package com.example.demo.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisHttpSession;
@@ -17,11 +18,13 @@ import org.springframework.session.web.http.DefaultCookieSerializer;
 public class SessionConfig {
 
     @Bean
-    public DefaultCookieSerializer defaultCookieSerializer() {
+    public DefaultCookieSerializer defaultCookieSerializer(
+            @Value("${app.security.cookie.secure:false}") boolean secure
+    ) {
         DefaultCookieSerializer cookieSerializer = new DefaultCookieSerializer();
         cookieSerializer.setCookieName("VIREX_SID");
         cookieSerializer.setUseHttpOnly(true);
-        cookieSerializer.setUseSecureCookie(false); // set true in production via config
+        cookieSerializer.setUseSecureCookie(secure);
         cookieSerializer.setSameSite("Lax");
         cookieSerializer.setCookiePath("/");
         cookieSerializer.setDomainName(null); // no domain restriction by default
