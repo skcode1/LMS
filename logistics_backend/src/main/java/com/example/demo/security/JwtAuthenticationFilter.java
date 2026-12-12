@@ -39,6 +39,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain filterChain)
             throws ServletException, IOException {
+        String path = request.getRequestURI();
+
+        // OAuth2 authorization and callback endpoints must never be blocked by JWT validation.
+        // They are handled by Spring Security's OAuth2 filters and the redirect endpoints.
+        if (path != null && (path.startsWith("/oauth2/") || path.startsWith("/login/oauth2/"))) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         final String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {

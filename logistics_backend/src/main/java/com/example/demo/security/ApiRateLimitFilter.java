@@ -40,6 +40,10 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         if (uri == null || !uri.startsWith("/api/")) {
             return true;
         }
+        // OAuth2 endpoints are never rate-limited by this filter.
+        if (uri.startsWith("/oauth2/") || uri.startsWith("/login/oauth2/")) {
+            return true;
+        }
         // Auth login/register/mfa endpoints are protected by LoginProtectionService's stricter checks.
         return uri.equals("/api/auth/login")
                 || uri.equals("/api/auth/register")

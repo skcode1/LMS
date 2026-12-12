@@ -63,7 +63,7 @@ app:
             scope:
               - openid
               - profile
-                - email
+              - email
   websocket:
     allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:5173}
   security:
