@@ -11,11 +11,14 @@ public class CustomerCatalogItemDto {
     private String brand;
     private String category;
     private BigDecimal price;
+    private BigDecimal unitPrice;
     private String currency;
     private String warehouse;
+    private String warehouseLocation;
     private String warehouseCode;
     private String location;
     private Integer availableQuantity;
+    private Boolean inStock;
     private String stockStatus;
 
     public CustomerCatalogItemDto() {
@@ -35,16 +38,22 @@ public class CustomerCatalogItemDto {
     public void setCategory(String category) { this.category = category; }
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
+    public BigDecimal getUnitPrice() { return unitPrice; }
+    public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
     public String getCurrency() { return currency; }
     public void setCurrency(String currency) { this.currency = currency; }
     public String getWarehouse() { return warehouse; }
     public void setWarehouse(String warehouse) { this.warehouse = warehouse; }
+    public String getWarehouseLocation() { return warehouseLocation; }
+    public void setWarehouseLocation(String warehouseLocation) { this.warehouseLocation = warehouseLocation; }
     public String getWarehouseCode() { return warehouseCode; }
     public void setWarehouseCode(String warehouseCode) { this.warehouseCode = warehouseCode; }
     public String getLocation() { return location; }
     public void setLocation(String location) { this.location = location; }
     public Integer getAvailableQuantity() { return availableQuantity; }
     public void setAvailableQuantity(Integer availableQuantity) { this.availableQuantity = availableQuantity; }
+    public Boolean getInStock() { return inStock; }
+    public void setInStock(Boolean inStock) { this.inStock = inStock; }
     public String getStockStatus() { return stockStatus; }
     public void setStockStatus(String stockStatus) { this.stockStatus = stockStatus; }
 }

@@ -79,6 +79,11 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
     Optional<Shipment> findByIdAndOrganizationIdAndOwnerUserId(
             Long id, String organizationId, Long ownerUserId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Shipment s WHERE s.id = :id AND s.organizationId = :organizationId AND s.ownerUserId = :ownerUserId")
+    Optional<Shipment> findByIdAndOrganizationIdAndOwnerUserIdForUpdate(
+            @Param("id") Long id, @Param("organizationId") String organizationId, @Param("ownerUserId") Long ownerUserId);
+
     Page<Shipment> findByOrganizationIdAndOwnerUserId(
             String organizationId, Long ownerUserId, Pageable pageable);
 

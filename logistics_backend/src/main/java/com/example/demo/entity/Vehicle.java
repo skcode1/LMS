@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 public class Vehicle extends AuditableEntity {
 
     public enum Status {
-        AVAILABLE, IN_TRANSIT, MAINTENANCE, OFFLINE
+        AVAILABLE, IN_TRANSIT, ON_ROUTE, MAINTENANCE, OFFLINE
     }
 
     @Id

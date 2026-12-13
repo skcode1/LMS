@@ -21,7 +21,11 @@ CREATE INDEX idx_delivery_partner_org_active ON delivery_partners (organization_
 
 ALTER TABLE orders ADD COLUMN item_sku VARCHAR(64) NULL;
 ALTER TABLE orders ADD COLUMN item_name VARCHAR(160) NULL;
+ALTER TABLE orders ADD COLUMN origin_hub VARCHAR(120) NULL;
 ALTER TABLE orders ADD COLUMN destination_city VARCHAR(120) NULL;
+ALTER TABLE orders ADD COLUMN recipient_name VARCHAR(160) NULL;
+ALTER TABLE orders ADD COLUMN recipient_phone VARCHAR(30) NULL;
+ALTER TABLE orders ADD COLUMN notes VARCHAR(500) NULL;
 ALTER TABLE orders ADD COLUMN cancellation_reason VARCHAR(500) NULL;
 ALTER TABLE orders ADD COLUMN cancelled_by_role VARCHAR(30) NULL;
 ALTER TABLE orders ADD COLUMN cancelled_at TIMESTAMP NULL;

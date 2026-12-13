@@ -157,16 +157,22 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             return;
         }
         if (destination.startsWith("/topic/org/")) {
-            requireAnyRole(auth, destination, Set.of("ROLE_ADMIN", "ROLE_OPERATOR"));
             String callerOrg = resolveOrganizationId(auth);
             String prefix = "/topic/org/" + callerOrg + "/";
             if (!destination.startsWith(prefix)) {
                 throw new AccessDeniedException("Cross-organization STOMP subscription denied: " + destination);
             }
             String subPath = destination.substring(prefix.length());
+            if ("catalog".equals(subPath)) {
+                requireAnyRole(auth, destination, Set.of("ROLE_ADMIN", "ROLE_OPERATOR", "ROLE_CUSTOMER"));
+                return;
+            }
+            requireAnyRole(auth, destination, Set.of("ROLE_ADMIN", "ROLE_OPERATOR"));
             if ("telemetry".equals(subPath)
                     || "shipments".equals(subPath)
+                    || "orders".equals(subPath)
                     || PATH_MATCHER.match("shipments/*", subPath)
+                    || PATH_MATCHER.match("orders/*", subPath)
                     || PATH_MATCHER.match("operations/**", subPath)) {
                 return;
             }

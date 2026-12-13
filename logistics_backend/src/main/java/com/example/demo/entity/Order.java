@@ -68,8 +68,20 @@ public class Order extends AuditableEntity {
     @Column(name = "item_name", length = 160)
     private String itemName;
 
+    @Column(name = "origin_hub", length = 120)
+    private String originHub;
+
     @Column(name = "destination_city", length = 120)
     private String destinationCity;
+
+    @Column(name = "recipient_name", length = 160)
+    private String recipientName;
+
+    @Column(name = "recipient_phone", length = 30)
+    private String recipientPhone;
+
+    @Column(name = "notes", length = 500)
+    private String notes;
 
     @Column(name = "cancellation_reason", length = 500)
     private String cancellationReason;
@@ -224,6 +236,38 @@ public class Order extends AuditableEntity {
 
     public void setDestinationCity(String destinationCity) {
         this.destinationCity = destinationCity;
+    }
+
+    public String getOriginHub() {
+        return originHub;
+    }
+
+    public void setOriginHub(String originHub) {
+        this.originHub = originHub;
+    }
+
+    public String getRecipientName() {
+        return recipientName;
+    }
+
+    public void setRecipientName(String recipientName) {
+        this.recipientName = recipientName;
+    }
+
+    public String getRecipientPhone() {
+        return recipientPhone;
+    }
+
+    public void setRecipientPhone(String recipientPhone) {
+        this.recipientPhone = recipientPhone;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public String getCancellationReason() {

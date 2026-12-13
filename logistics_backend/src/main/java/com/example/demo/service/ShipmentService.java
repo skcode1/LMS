@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.CustomerShipmentStatusRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.dto.PublicTrackingDto;
 import com.example.demo.dto.ShipmentCreateRequest;
@@ -19,19 +20,24 @@ import com.example.demo.repository.DeliveryPartnerRepository;
 import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ShipmentRepository;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.AuditHmacService;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
+import com.example.demo.websocket.RedisWebSocketBridge;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.security.access.AccessDeniedException;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -68,6 +74,8 @@ public class ShipmentService {
     private OperationalAuditService operationalAuditService;
     private DeliveryPartnerRepository deliveryPartnerRepository;
     private LocationRepository locationRepository;
+    private UserRepository userRepository;
+    private RedisWebSocketBridge webSocketBridge;
 
     @Autowired
     public ShipmentService(ShipmentRepository shipmentRepository,
@@ -101,6 +109,16 @@ public class ShipmentService {
     @Autowired(required = false)
     public void setLocationRepository(LocationRepository locationRepository) {
         this.locationRepository = locationRepository;
+    }
+
+    @Autowired(required = false)
+    public void setUserRepository(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    @Autowired(required = false)
+    public void setWebSocketBridge(RedisWebSocketBridge webSocketBridge) {
+        this.webSocketBridge = webSocketBridge;
     }
 
     @Transactional(readOnly = true)
@@ -227,6 +245,12 @@ public class ShipmentService {
             }
             shipment.setOrder(linkedOrder);
             shipment.setOwnerUserId(linkedOrder.getOwnerUserId());
+            shipment.setStatus(Status.IN_TRANSIT);
+            shipment.setProgress(15);
+            if (vehicle != null && vehicleRepository != null) {
+                vehicle.setStatus(Vehicle.Status.ON_ROUTE);
+                vehicleRepository.saveAndFlush(vehicle);
+            }
         } else {
             CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
             if (currentUser != null) {
@@ -236,7 +260,11 @@ public class ShipmentService {
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
         if (linkedOrder != null && orderRepository != null) {
+            if (orderService != null) {
+                orderService.commitReservationForOrder(linkedOrder, shipment.getShipmentCode());
+            }
             linkedOrder.setShipmentId(shipment.getId());
+            linkedOrder.setStatus(Order.Status.IN_TRANSIT);
             orderRepository.save(linkedOrder);
             orderRepository.flush();
         }
@@ -248,12 +276,14 @@ public class ShipmentService {
                 shipment.getVersion(),
                 null,
                 snapshot(shipment),
-                "status: NONE -> " + shipment.getStatus().name() + ", progress: 0 -> 0",
+                "status: NONE -> " + shipment.getStatus().name() + ", progress: " + shipment.getProgress() + "%",
                 shipment.getShipmentCode(),
                 "Shipment created: " + shipment.getShipmentCode()
                         + (vehicle != null ? " assigned to " + vehicle.getVehicleCode() : " (unassigned)")
         );
-        return toDto(shipment);
+        ShipmentDto dto = toDto(shipment);
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_CREATED");
+        return dto;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -344,7 +374,7 @@ public class ShipmentService {
         shipment.setProgress(targetProgress);
         shipment.setStatus(targetStatus);
 
-        handleLinkedOrderStockLifecycle(shipment);
+        Order linkedOrder = handleLinkedOrderStockLifecycle(shipment);
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
 
@@ -361,6 +391,7 @@ public class ShipmentService {
                 "Shipment " + shipment.getShipmentCode() + " updated (status=" + shipment.getStatus()
                         + ", progress=" + shipment.getProgress() + "%)"
         );
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_UPDATED");
         return toDto(shipment);
     }
 
@@ -400,7 +431,7 @@ public class ShipmentService {
         shipment.setProgress(progress);
         shipment.setStatus(nextStatus);
 
-        handleLinkedOrderStockLifecycle(shipment);
+        Order linkedOrder = handleLinkedOrderStockLifecycle(shipment);
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
 
@@ -416,6 +447,7 @@ public class ShipmentService {
                 shipment.getShipmentCode(),
                 "Shipment " + shipment.getShipmentCode() + " progress updated to " + progress + "%"
         );
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_PROGRESS_UPDATED");
         return toDto(shipment);
     }
 
@@ -443,7 +475,7 @@ public class ShipmentService {
             shipment.setProgress(0);
         }
 
-        handleLinkedOrderStockLifecycle(shipment);
+        Order linkedOrder = handleLinkedOrderStockLifecycle(shipment);
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
 
@@ -458,6 +490,7 @@ public class ShipmentService {
                 shipment.getShipmentCode(),
                 "Shipment " + shipment.getShipmentCode() + " status changed from " + prevStatus + " to " + nextStatus
         );
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_STATUS_UPDATED");
         return toDto(shipment);
     }
 
@@ -517,28 +550,204 @@ public class ShipmentService {
         }
     }
 
-    private void handleLinkedOrderStockLifecycle(Shipment shipment) {
-        if (shipment.getOrder() == null || orderService == null || orderRepository == null) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ShipmentDto updateCustomerShipmentStatus(Long id, CustomerShipmentStatusRequest request) {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        Long ownerId = currentUser != null ? currentUser.getId() : null;
+        if (ownerId == null) {
+            throw new AccessDeniedException("Authenticated customer required");
+        }
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Shipment shipment = shipmentRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(id, orgId, ownerId)
+                .or(() -> !TenantContext.DEFAULT_ORGANIZATION_ID.equals(orgId)
+                        ? shipmentRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(
+                                id, TenantContext.DEFAULT_ORGANIZATION_ID, ownerId)
+                        : java.util.Optional.empty())
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + id));
+        assertExpectedVersion(shipment, request.getVersion());
+
+        String requestedRaw = request.getStatus() != null ? request.getStatus().trim().toUpperCase(Locale.ROOT) : "";
+        if (!"CANCELLED".equals(requestedRaw) && !"DELIVERED".equals(requestedRaw)) {
+            throw new AccessDeniedException(
+                    "Customers are only permitted to set shipment status to CANCELLED or DELIVERED (rejected: "
+                            + requestedRaw + ")");
+        }
+
+        Status prevStatus = shipment.getStatus();
+        Integer prevProgress = shipment.getProgress();
+        Long prevVersion = shipment.getVersion();
+        Map<String, Object> prevState = snapshot(shipment);
+
+        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot transition shipment from terminal status " + prevStatus.name(),
+                    prevStatus.name(),
+                    requestedRaw);
+        }
+
+        Order linkedOrder = null;
+        String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
+        if (shipment.getOrder() != null && orderRepository != null) {
+            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(shipment.getOrder().getId(), shipOrg)
+                    .orElse(null);
+        }
+
+        if ("CANCELLED".equals(requestedRaw)) {
+            String reason = request.getReason() != null ? request.getReason().trim() : "";
+            if (reason.length() < 10 || reason.length() > 500) {
+                throw new IllegalArgumentException(
+                        "Cancellation reason must be between 10 and 500 characters");
+            }
+            if (!isItemConfirmed(request.getItemConfirmation())) {
+                throw new IllegalArgumentException(
+                        "Item confirmation is required to cancel a shipment");
+            }
+
+            shipment.setStatus(Status.CANCELLED);
+            shipment = shipmentRepository.saveAndFlush(shipment);
+            releaseVehicleIfAssigned(shipment);
+
+            if (linkedOrder != null) {
+                if (orderService != null) {
+                    orderService.restoreOrReleaseStockForOrder(linkedOrder, shipment.getShipmentCode());
+                }
+                linkedOrder.setStatus(Order.Status.CANCELLED);
+                linkedOrder.setCancellationReason(reason);
+                linkedOrder.setCancelledByRole("CUSTOMER");
+                linkedOrder.setCancelledAt(Instant.now());
+                orderRepository.saveAndFlush(linkedOrder);
+            }
+
+            recordOperation(
+                    String.valueOf(shipment.getId()),
+                    "CUSTOMER_SHIPMENT_CANCELLED",
+                    prevVersion,
+                    shipment.getVersion(),
+                    prevState,
+                    snapshot(shipment),
+                    "status: " + prevStatus.name() + " -> CANCELLED (CUSTOMER)",
+                    shipment.getShipmentCode(),
+                    "Customer cancelled shipment " + shipment.getShipmentCode() + ": " + reason
+            );
+            publishShipmentBroadcast(shipment, linkedOrder, "ORDER_CANCELLED");
+            return toDto(shipment);
+        }
+
+        shipment.setStatus(Status.DELIVERED);
+        shipment.setProgress(100);
+        shipment = shipmentRepository.saveAndFlush(shipment);
+        releaseVehicleIfAssigned(shipment);
+
+        if (linkedOrder != null) {
+            if (orderService != null) {
+                orderService.commitReservationForOrder(linkedOrder, shipment.getShipmentCode());
+            }
+            linkedOrder.setStatus(Order.Status.DELIVERED);
+            orderRepository.saveAndFlush(linkedOrder);
+        }
+
+        recordOperation(
+                String.valueOf(shipment.getId()),
+                "CUSTOMER_DELIVERY_CONFIRMED",
+                prevVersion,
+                shipment.getVersion(),
+                prevState,
+                snapshot(shipment),
+                "progress: " + prevProgress + "% -> 100%, status: " + prevStatus.name() + " -> DELIVERED",
+                shipment.getShipmentCode(),
+                "Customer confirmed delivery for shipment " + shipment.getShipmentCode()
+        );
+        publishShipmentBroadcast(shipment, linkedOrder, "ORDER_DELIVERY_CONFIRMED");
+        return toDto(shipment);
+    }
+
+    private boolean isItemConfirmed(Object confirmation) {
+        if (confirmation instanceof Boolean b) {
+            return b;
+        }
+        if (confirmation instanceof String s) {
+            String trimmed = s.trim();
+            return !trimmed.isEmpty() && !"false".equalsIgnoreCase(trimmed);
+        }
+        return false;
+    }
+
+    private void releaseVehicleIfAssigned(Shipment shipment) {
+        if (shipment != null && shipment.getVehicle() != null && vehicleRepository != null) {
+            Vehicle vehicle = shipment.getVehicle();
+            vehicle.setStatus(Vehicle.Status.AVAILABLE);
+            vehicleRepository.saveAndFlush(vehicle);
+        }
+    }
+
+    private void publishShipmentBroadcast(Shipment shipment, Order linkedOrder, String eventType) {
+        if (webSocketBridge == null || shipment == null) {
             return;
+        }
+        String orgId = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", eventType);
+        payload.put("shipmentId", shipment.getId());
+        payload.put("shipmentCode", shipment.getShipmentCode());
+        payload.put("status", shipment.getStatus() != null ? shipment.getStatus().name() : null);
+        payload.put("progress", shipment.getProgress());
+        payload.put("orderId", linkedOrder != null ? linkedOrder.getId()
+                : (shipment.getOrder() != null ? shipment.getOrder().getId() : null));
+        payload.put("publicTrackingToken", shipment.getPublicTrackingToken());
+        payload.put("organizationId", orgId);
+        payload.put("timestamp", Instant.now().toString());
+        webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", payload);
+
+        if (linkedOrder != null) {
+            Map<String, Object> orderPayload = new LinkedHashMap<>(payload);
+            orderPayload.put("orderReference", linkedOrder.getOrderReference());
+            orderPayload.put("orderStatus", linkedOrder.getStatus() != null ? linkedOrder.getStatus().name() : null);
+            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/orders", orderPayload);
+        }
+
+        Long targetUserId = shipment.getOwnerUserId() != null
+                ? shipment.getOwnerUserId()
+                : (linkedOrder != null ? linkedOrder.getOwnerUserId() : null);
+        if (targetUserId != null && userRepository != null) {
+            userRepository.findById(targetUserId).ifPresent(owner -> {
+                if (owner.getEmail() != null && !owner.getEmail().isBlank()) {
+                    webSocketBridge.sendToUser(owner.getEmail(), "/queue/orders", payload);
+                }
+            });
+        }
+    }
+
+    private Order handleLinkedOrderStockLifecycle(Shipment shipment) {
+        if (shipment.getStatus() == Status.DELIVERED || shipment.getStatus() == Status.CANCELLED) {
+            releaseVehicleIfAssigned(shipment);
+        } else if (shipment.getStatus() == Status.IN_TRANSIT && shipment.getVehicle() != null && vehicleRepository != null) {
+            Vehicle vehicle = shipment.getVehicle();
+            if (vehicle.getStatus() == Vehicle.Status.AVAILABLE) {
+                vehicle.setStatus(Vehicle.Status.ON_ROUTE);
+                vehicleRepository.saveAndFlush(vehicle);
+            }
+        }
+        if (shipment.getOrder() == null || orderService == null || orderRepository == null) {
+            return null;
         }
         String orgId = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
         Order lockedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(
                 shipment.getOrder().getId(), orgId).orElse(null);
         if (lockedOrder == null) {
-            return;
+            return null;
         }
         Status status = shipment.getStatus();
         if (status == Status.IN_TRANSIT || status == Status.DELIVERED) {
             orderService.commitReservationForOrder(lockedOrder, shipment.getShipmentCode());
             if (lockedOrder.getStatus() == Order.Status.PENDING || lockedOrder.getStatus() == Order.Status.CONFIRMED) {
                 lockedOrder.setStatus(status == Status.DELIVERED ? Order.Status.DELIVERED : Order.Status.IN_TRANSIT);
-                orderRepository.save(lockedOrder);
+                lockedOrder = orderRepository.save(lockedOrder);
             } else if (status == Status.DELIVERED && lockedOrder.getStatus() == Order.Status.IN_TRANSIT) {
                 lockedOrder.setStatus(Order.Status.DELIVERED);
-                orderRepository.save(lockedOrder);
+                lockedOrder = orderRepository.save(lockedOrder);
             }
         } else if (status == Status.CANCELLED) {
-            orderService.releaseReservationForOrder(lockedOrder, shipment.getShipmentCode());
+            orderService.restoreOrReleaseStockForOrder(lockedOrder, shipment.getShipmentCode());
             if (lockedOrder.getStatus() != Order.Status.DELIVERED
                     && lockedOrder.getStatus() != Order.Status.CANCELLED) {
                 lockedOrder.setStatus(Order.Status.CANCELLED);
@@ -547,9 +756,10 @@ public class ShipmentService {
                 }
                 lockedOrder.setCancelledAt(java.time.Instant.now());
                 lockedOrder.setCancelledByRole("OPERATOR");
-                orderRepository.save(lockedOrder);
+                lockedOrder = orderRepository.save(lockedOrder);
             }
         }
+        return lockedOrder;
     }
 
     private void assertExpectedVersion(Shipment shipment, Long expectedVersion) {

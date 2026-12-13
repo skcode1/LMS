@@ -14,6 +14,8 @@ import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.security.AuditHmacService;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
+import com.example.demo.websocket.RedisWebSocketBridge;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -42,6 +44,7 @@ public class InventoryService {
     private final InventoryItemRepository inventoryRepository;
     private final ModelMapper modelMapper;
     private OperationalAuditService operationalAuditService;
+    private RedisWebSocketBridge webSocketBridge;
 
     @Autowired
     public InventoryService(InventoryItemRepository inventoryRepository, ModelMapper modelMapper) {
@@ -52,6 +55,11 @@ public class InventoryService {
     @Autowired(required = false)
     public void setOperationalAuditService(OperationalAuditService operationalAuditService) {
         this.operationalAuditService = operationalAuditService;
+    }
+
+    @Autowired(required = false)
+    public void setWebSocketBridge(RedisWebSocketBridge webSocketBridge) {
+        this.webSocketBridge = webSocketBridge;
     }
 
     @Transactional(readOnly = true)
@@ -135,6 +143,7 @@ public class InventoryService {
                 item.getSku(),
                 "Inventory item created: " + item.getSku() + " (available=" + item.getAvailableQuantity() + ")"
         );
+        publishCatalogEvent(item, "CATALOG_ITEM_CREATED");
         return toDto(item);
     }
 
@@ -174,6 +183,7 @@ public class InventoryService {
                 item.getSku(),
                 "Available stock for " + item.getSku() + " set from " + prevAvail + " to " + item.getAvailableQuantity()
         );
+        publishCatalogEvent(item, "CATALOG_STOCK_UPDATED");
         return toDto(item);
     }
 
@@ -217,6 +227,7 @@ public class InventoryService {
                 "Deducted " + quantity + " units from " + item.getSku()
                         + " (available=" + item.getAvailableQuantity() + ")"
         );
+        publishCatalogEvent(item, "CATALOG_STOCK_UPDATED");
         return toDto(item);
     }
 
@@ -283,6 +294,7 @@ public class InventoryService {
                     "Reserved " + aggregated.get(itemId) + " unit(s) of " + saved.getSku()
                             + " for " + referenceCode
             );
+            publishCatalogEvent(saved, "CATALOG_STOCK_RESERVED");
         }
         return locked;
     }
@@ -374,6 +386,45 @@ public class InventoryService {
                     "Released " + qty + " reserved unit(s) of " + saved.getSku()
                             + " back to available stock for " + referenceCode
             );
+            publishCatalogEvent(saved, "CATALOG_STOCK_RELEASED");
+        }
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void restoreCommittedBatch(Map<Long, Integer> itemQuantities, String referenceCode, String organizationId) {
+        if (itemQuantities == null || itemQuantities.isEmpty()) {
+            return;
+        }
+        String orgId = TenantContext.normalizeOrganizationId(organizationId);
+        List<Long> sortedIds = itemQuantities.keySet().stream().sorted().toList();
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds, orgId);
+
+        for (Long itemId : sortedIds) {
+            InventoryItem item = locked.get(itemId);
+            int qty = itemQuantities.get(itemId);
+            Long prevVersion = item.getVersion();
+            Map<String, Object> prevState = snapshot(item);
+            int prevAvail = safeInt(item.getAvailableQuantity());
+            int prevReserved = safeInt(item.getReservedQuantity());
+
+            item.restoreCommitted(qty);
+            InventoryItem saved = inventoryRepository.save(item);
+            inventoryRepository.flush();
+
+            recordOperation(
+                    String.valueOf(saved.getId()),
+                    "STOCK_RESTORED",
+                    prevVersion,
+                    saved.getVersion(),
+                    prevState,
+                    snapshot(saved),
+                    "available: " + prevAvail + " -> " + saved.getAvailableQuantity()
+                            + ", reserved: " + prevReserved + " -> " + saved.getReservedQuantity(),
+                    referenceCode,
+                    "Restored " + qty + " committed unit(s) of " + saved.getSku()
+                            + " back to available stock for cancelled " + referenceCode
+            );
+            publishCatalogEvent(saved, "CATALOG_STOCK_RESTORED");
         }
     }
 
@@ -410,6 +461,40 @@ public class InventoryService {
                 sku,
                 "Inventory item deleted: " + sku
         );
+        publishCatalogDeleted(item);
+    }
+
+    private void publishCatalogEvent(InventoryItem item, String eventType) {
+        if (webSocketBridge == null || item == null) {
+            return;
+        }
+        String orgId = TenantContext.normalizeOrganizationId(item.getOrganizationId());
+        int avail = safeInt(item.getAvailableQuantity());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", eventType);
+        payload.put("itemId", item.getId());
+        payload.put("sku", item.getSku());
+        payload.put("name", item.getName());
+        payload.put("availableQuantity", avail);
+        payload.put("inStock", avail > 0);
+        payload.put("stockStatus", item.getStockStatus() != null ? item.getStockStatus().name() : null);
+        payload.put("organizationId", orgId);
+        payload.put("timestamp", Instant.now().toString());
+        webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/catalog", payload);
+    }
+
+    private void publishCatalogDeleted(InventoryItem item) {
+        if (webSocketBridge == null || item == null) {
+            return;
+        }
+        String orgId = TenantContext.normalizeOrganizationId(item.getOrganizationId());
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "CATALOG_ITEM_DELETED");
+        payload.put("itemId", item.getId());
+        payload.put("sku", item.getSku());
+        payload.put("organizationId", orgId);
+        payload.put("timestamp", Instant.now().toString());
+        webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/catalog", payload);
     }
 
     private Map<Long, InventoryItem> lockSorted(List<Long> sortedIds, String orgId) {

@@ -1,7 +1,7 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.CustomerOrderRequest;
 import com.example.demo.dto.OrderCancelRequest;
-import com.example.demo.dto.OrderCreateRequest;
 import com.example.demo.dto.OrderDto;
 import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.OrderService;
@@ -35,10 +35,10 @@ public class CustomerOrderController {
     }
 
     @PostMapping
-    @Operation(summary = "Place a new customer order scoped to caller ownership in DEFAULT organization")
+    @Operation(summary = "Place a new customer order scoped to caller ownership and organization")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<OrderDto> createCustomerOrder(
-            @Valid @RequestBody OrderCreateRequest request,
+            @Valid @RequestBody CustomerOrderRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
         if (idempotencyService != null) {

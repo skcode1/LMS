@@ -25,14 +25,14 @@ public class CustomerCatalogController {
 
     @GetMapping("/catalog")
     @Operation(summary = "List available inventory catalog items for customer ordering")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'OPERATOR')")
     public ResponseEntity<List<CustomerCatalogItemDto>> getCatalog() {
         return ResponseEntity.ok(orderService.getCustomerCatalog());
     }
 
     @GetMapping("/hubs")
     @Operation(summary = "List sanitized destination hub cities for customer ordering")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'OPERATOR')")
     public ResponseEntity<List<LocationDto>> getHubs() {
         return ResponseEntity.ok(orderService.getCustomerHubs());
     }

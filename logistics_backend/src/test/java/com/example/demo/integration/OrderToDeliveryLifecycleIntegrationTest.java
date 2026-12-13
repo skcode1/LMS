@@ -5,6 +5,7 @@ import com.example.demo.entity.InventoryItem;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Shipment;
 import com.example.demo.entity.User;
+import com.example.demo.entity.Vehicle;
 import com.example.demo.repository.DeliveryPartnerRepository;
 import com.example.demo.repository.IdempotencyKeyRepository;
 import com.example.demo.repository.InventoryItemRepository;
@@ -36,7 +37,9 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -361,5 +364,282 @@ class OrderToDeliveryLifecycleIntegrationTest {
         assertTrue(inventoryRepository.existsBySkuAndOrganizationId("SKU-IND-101", "DEFAULT"));
         assertTrue(inventoryRepository.existsBySkuAndOrganizationId("SKU-CLD-204", "DEFAULT"));
         assertTrue(inventoryRepository.existsBySkuAndOrganizationId("SKU-PWR-309", "DEFAULT"));
+    }
+
+    @Test
+    void phase2CatalogOrderMasterDataDispatchAndStrictCustomerShipmentStateMachine() throws Exception {
+        // 1. Direct POST & DELETE endpoints on Locations, Vehicles, and Delivery Partners
+        String hubJson = """
+                {
+                  "code": "BLR-HUB-01",
+                  "name": "Bangalore Tech Hub",
+                  "city": "Bangalore",
+                  "region": "Karnataka",
+                  "country": "IN",
+                  "latitude": 12.9716,
+                  "longitude": 77.5946,
+                  "hubType": "WAREHOUSE"
+                }
+                """;
+        MvcResult hubRes = mockMvc.perform(post("/api/locations")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(hubJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("BLR-HUB-01"))
+                .andReturn();
+        long hubId = objectMapper.readTree(hubRes.getResponse().getContentAsString()).get("id").asLong();
+
+        String destHubJson = """
+                {
+                  "code": "MAA-HUB-01",
+                  "name": "Chennai Port Terminal",
+                  "city": "Chennai",
+                  "region": "Tamil Nadu",
+                  "country": "IN",
+                  "latitude": 13.0827,
+                  "longitude": 80.2707,
+                  "hubType": "PORT"
+                }
+                """;
+        mockMvc.perform(post("/api/locations")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(destHubJson))
+                .andExpect(status().isCreated());
+
+        // OPERATOR cannot create locations (ADMIN-only RBAC), but can create vehicles and partners
+        mockMvc.perform(post("/api/locations")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(hubJson))
+                .andExpect(status().isForbidden());
+
+        String vehicleJson = """
+                {
+                  "vehicleCode": "TRUCK-P2-01",
+                  "registrationNumber": "KA01AB9988",
+                  "driverName": "Kiran Patel",
+                  "vehicleClass": "HEAVY_TRUCK",
+                  "capacityKg": 15000,
+                  "homeHubCode": "BLR-HUB-01",
+                  "phone": "+919845099881"
+                }
+                """;
+        MvcResult vehRes = mockMvc.perform(post("/api/vehicles")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(vehicleJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vehicleCode").value("TRUCK-P2-01"))
+                .andReturn();
+        long vehId = objectMapper.readTree(vehRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/delivery-partners")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "partnerCode": "PARTNER-BLUE",
+                                  "name": "BlueDart Express",
+                                  "serviceTier": "EXPRESS"
+                                }
+                                """))
+                .andExpect(status().isCreated());
+
+        // Add catalog inventory item
+        mockMvc.perform(post("/api/inventory")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .header("Idempotency-Key", "p2-inv-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sku": "SKU-PWR-309",
+                                  "name": "Modular Lithium Micro-Grid Pack",
+                                  "category": "ELECTRONICS",
+                                  "stock": 18,
+                                  "price": 42000.00,
+                                  "warehouse": "Bangalore Tech Hub",
+                                  "location": "Bangalore"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        // Customer & Operator can read /api/customer/catalog with warehouseLocation, unitPrice, inStock
+        mockMvc.perform(get("/api/customer/catalog").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sku").value("SKU-PWR-309"))
+                .andExpect(jsonPath("$[0].inStock").value(true))
+                .andExpect(jsonPath("$[0].unitPrice").value(42000.0))
+                .andExpect(jsonPath("$[0].warehouseLocation").value("Bangalore Tech Hub (Bangalore)"));
+        mockMvc.perform(get("/api/customer/catalog").header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk());
+
+        // 2. CustomerOrderRequest rejects insufficient stock with 409 Conflict
+        mockMvc.perform(post("/api/customer/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "itemSku": "SKU-PWR-309",
+                                  "quantity": 99,
+                                  "originHub": "BLR-HUB-01",
+                                  "destinationCity": "Chennai",
+                                  "recipientName": "Priya Nair",
+                                  "recipientPhone": "+919840012345",
+                                  "notes": "Gate 2 delivery"
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INSUFFICIENT_STOCK"));
+
+        // Valid CustomerOrderRequest auto-generates ORD-... and atomically reserves stock
+        MvcResult p2OrderRes = mockMvc.perform(post("/api/customer/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .header("Idempotency-Key", "p2-ord-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "itemSku": "SKU-PWR-309",
+                                  "quantity": 4,
+                                  "originHub": "BLR-HUB-01",
+                                  "destinationCity": "Chennai",
+                                  "recipientName": "Priya Nair",
+                                  "recipientPhone": "+919840012345",
+                                  "notes": "Gate 2 delivery"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.originHub").value("BLR-HUB-01"))
+                .andExpect(jsonPath("$.recipientName").value("Priya Nair"))
+                .andExpect(jsonPath("$.reservationState").value("RESERVED"))
+                .andReturn();
+        long p2OrderId = objectMapper.readTree(p2OrderRes.getResponse().getContentAsString()).get("id").asLong();
+        assertEquals(14, inventoryRepository.findFirstBySkuIgnoreCaseAndOrganizationId("SKU-PWR-309", "DEFAULT")
+                .orElseThrow().getAvailableQuantity());
+
+        // 3. Operator calls POST /api/shipments with orderId, vehicleCode, deliveryPartnerCode -> IN_TRANSIT + ON_ROUTE
+        MvcResult p2ShpRes = mockMvc.perform(post("/api/shipments")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .header("Idempotency-Key", "p2-shp-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shipmentCode": "SHP-P2-001",
+                                  "origin": "Bangalore",
+                                  "destination": "Chennai",
+                                  "vehicleCode": "TRUCK-P2-01",
+                                  "deliveryPartnerCode": "PARTNER-BLUE",
+                                  "orderId": %d
+                                }
+                                """.formatted(p2OrderId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_TRANSIT"))
+                .andExpect(jsonPath("$.deliveryPartnerCode").value("PARTNER-BLUE"))
+                .andExpect(jsonPath("$.publicTrackingToken").isNotEmpty())
+                .andReturn();
+        long p2ShpId = objectMapper.readTree(p2ShpRes.getResponse().getContentAsString()).get("id").asLong();
+
+        assertEquals(Vehicle.Status.ON_ROUTE, vehicleRepository.findById(vehId).orElseThrow().getStatus());
+        assertEquals(Order.Status.IN_TRANSIT, orderRepository.findById(p2OrderId).orElseThrow().getStatus());
+
+        // 4. Strict Customer Shipment Status State Machine (PATCH /api/customer/shipments/{id}/status)
+        // Customer CANNOT set operational transit states (IN_TRANSIT / DISPATCHED / AT_HUB -> 403 Forbidden)
+        mockMvc.perform(patch("/api/customer/shipments/" + p2ShpId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DISPATCHED\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/customer/shipments/" + p2ShpId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"AT_HUB\"}"))
+                .andExpect(status().isForbidden());
+
+        // Cancellation without 10+ char reason or itemConfirmation rejected with 400 Bad Request
+        mockMvc.perform(patch("/api/customer/shipments/" + p2ShpId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CANCELLED\",\"reason\":\"short\",\"itemConfirmation\":true}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/customer/shipments/" + p2ShpId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CANCELLED\",\"reason\":\"Need to reschedule this dispatch\",\"itemConfirmation\":false}"))
+                .andExpect(status().isBadRequest());
+
+        // Valid cancellation -> CANCELLED on shipment & order, vehicle freed to AVAILABLE, committed stock restored!
+        mockMvc.perform(patch("/api/customer/shipments/" + p2ShpId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .header("Idempotency-Key", "p2-cust-cancel-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CANCELLED\",\"reason\":\"Facility maintenance window scheduled\",\"itemConfirmation\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertEquals(Vehicle.Status.AVAILABLE, vehicleRepository.findById(vehId).orElseThrow().getStatus());
+        Order cancelledOrder = orderRepository.findById(p2OrderId).orElseThrow();
+        assertEquals(Order.Status.CANCELLED, cancelledOrder.getStatus());
+        assertEquals("Facility maintenance window scheduled", cancelledOrder.getCancellationReason());
+        assertNotNull(cancelledOrder.getCancelledAt());
+        assertEquals(18, inventoryRepository.findFirstBySkuIgnoreCaseAndOrganizationId("SKU-PWR-309", "DEFAULT")
+                .orElseThrow().getAvailableQuantity());
+
+        // Place another order -> dispatch -> Customer confirms delivery via PATCH /api/customer/shipments/{id}/status
+        MvcResult p2Order2Res = mockMvc.perform(post("/api/customer/orders")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .header("Idempotency-Key", "p2-ord-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "itemSku": "SKU-PWR-309",
+                                  "quantity": 2,
+                                  "originHub": "BLR-HUB-01",
+                                  "destinationCity": "Chennai",
+                                  "recipientName": "Priya Nair"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long p2Order2Id = objectMapper.readTree(p2Order2Res.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult p2Shp2Res = mockMvc.perform(post("/api/shipments")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .header("Idempotency-Key", "p2-shp-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "shipmentCode": "SHP-P2-002",
+                                  "origin": "Bangalore",
+                                  "destination": "Chennai",
+                                  "vehicleCode": "TRUCK-P2-01",
+                                  "orderId": %d
+                                }
+                                """.formatted(p2Order2Id)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long p2Shp2Id = objectMapper.readTree(p2Shp2Res.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(patch("/api/customer/shipments/" + p2Shp2Id + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .header("Idempotency-Key", "p2-cust-deliver-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"))
+                .andExpect(jsonPath("$.progress").value(100));
+
+        assertEquals(Vehicle.Status.AVAILABLE, vehicleRepository.findById(vehId).orElseThrow().getStatus());
+        assertEquals(Order.Status.DELIVERED, orderRepository.findById(p2Order2Id).orElseThrow().getStatus());
+
+        // Cleanup via DELETE endpoints works cleanly
+        shipmentRepository.deleteAll();
+        mockMvc.perform(delete("/api/vehicles/" + vehId).header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/locations/" + hubId).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
     }
 }

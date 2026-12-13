@@ -180,6 +180,17 @@ public class InventoryItem extends AuditableEntity {
         this.stockStatus = computeStockStatus(this.availableQuantity);
     }
 
+    public void restoreCommitted(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Restore quantity must be positive");
+        }
+        int avail = this.availableQuantity != null ? this.availableQuantity : 0;
+        int reserved = this.reservedQuantity != null ? this.reservedQuantity : 0;
+        this.availableQuantity = avail + quantity;
+        this.stock = this.availableQuantity + reserved;
+        this.stockStatus = computeStockStatus(this.availableQuantity);
+    }
+
     public Long getId() {
         return id;
     }

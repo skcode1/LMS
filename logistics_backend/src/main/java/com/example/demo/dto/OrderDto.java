@@ -29,7 +29,15 @@ public class OrderDto {
 
     private String itemName;
 
+    private String originHub;
+
     private String destinationCity;
+
+    private String recipientName;
+
+    private String recipientPhone;
+
+    private String notes;
 
     private Integer quantity;
 
@@ -80,6 +88,14 @@ public class OrderDto {
     public void setItemName(String itemName) { this.itemName = itemName; }
     public String getDestinationCity() { return destinationCity; }
     public void setDestinationCity(String destinationCity) { this.destinationCity = destinationCity; }
+    public String getOriginHub() { return originHub; }
+    public void setOriginHub(String originHub) { this.originHub = originHub; }
+    public String getRecipientName() { return recipientName; }
+    public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
+    public String getRecipientPhone() { return recipientPhone; }
+    public void setRecipientPhone(String recipientPhone) { this.recipientPhone = recipientPhone; }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public String getCancellationReason() { return cancellationReason; }
