@@ -207,6 +207,7 @@ app:
   security:
     strict-validation: true
     allow-embedded-db: ${APP_SECURITY_ALLOW_EMBEDDED_DB:false}
+    prometheus-scrape-token: ${APP_SECURITY_PROMETHEUS_SCRAPE_TOKEN:}
     trusted-proxies: ${TRUSTED_PROXY_IPS:}
     revocation:
       fail-closed: ${APP_SECURITY_REVOCATION_FAIL_CLOSED:true}

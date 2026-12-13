@@ -1,5 +1,6 @@
 package com.example.demo.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,6 +28,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = true, length = 255)
     private String password;
 
@@ -34,6 +36,7 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role = Role.CUSTOMER;
 
+    @JsonIgnore
     @Column(length = 255, unique = true)
     private String googleId;
 
@@ -52,9 +55,11 @@ public class User {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @JsonIgnore
     @Column(name = "failed_login_attempts", nullable = false)
     private int failedLoginAttempts = 0;
 
+    @JsonIgnore
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
@@ -70,9 +75,11 @@ public class User {
     @Column(name = "mfa_enabled", nullable = false)
     private boolean mfaEnabled = false;
 
+    @JsonIgnore
     @Column(name = "mfa_secret", length = 255)
     private String mfaSecret;
 
+    @JsonIgnore
     @Column(name = "mfa_recovery_codes", columnDefinition = "TEXT")
     private String mfaRecoveryCodes;
 

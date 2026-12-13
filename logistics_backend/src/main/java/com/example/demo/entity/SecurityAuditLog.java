@@ -63,6 +63,9 @@ public class SecurityAuditLog {
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
+    @Column(name = "entry_hmac", length = 64)
+    private String entryHmac;
+
     public Long getId() {
         return id;
     }
@@ -180,5 +183,13 @@ public class SecurityAuditLog {
         this.organizationId = (organizationId == null || organizationId.isBlank())
                 ? "DEFAULT"
                 : organizationId.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    public String getEntryHmac() {
+        return entryHmac;
+    }
+
+    public void setEntryHmac(String entryHmac) {
+        this.entryHmac = entryHmac;
     }
 }

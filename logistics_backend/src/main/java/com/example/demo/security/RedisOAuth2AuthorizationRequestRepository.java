@@ -1,24 +1,29 @@
 package com.example.demo.security;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.stereotype.Component;
-import org.springframework.util.SerializationUtils;
 
 /**
- * Redis-backed OAuth2 AuthorizationRequest repository using Spring SerializationUtils
- * encoded as Base64 strings, with an automatic in-memory fallback when Redis is unavailable.
+ * Redis-backed OAuth2 AuthorizationRequest repository using strict JSON DTO serialization
+ * (avoiding unsafe Java native deserialization) with a bounded in-memory fallback.
  */
 @Slf4j
 @Component
@@ -27,12 +32,21 @@ public class RedisOAuth2AuthorizationRequestRepository
 
     private static final String PREFIX = "rl:oauth:authreq:";
     private static final Duration TTL = Duration.ofMinutes(10);
+    private static final int MAX_FALLBACK_ENTRIES = 10_000;
 
     private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
     private final ConcurrentMap<String, CachedRequest> fallbackStore = new ConcurrentHashMap<>();
 
     public RedisOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate) {
+        this(redisTemplate, new ObjectMapper());
+    }
+
+    @Autowired
+    public RedisOAuth2AuthorizationRequestRepository(StringRedisTemplate redisTemplate,
+                                                     ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
     @Override
@@ -116,29 +130,68 @@ public class RedisOAuth2AuthorizationRequestRepository
     }
 
     private String serialize(OAuth2AuthorizationRequest request) {
-        byte[] bytes = SerializationUtils.serialize(request);
-        if (bytes == null) {
-            throw new IllegalStateException("Failed to serialize OAuth2AuthorizationRequest");
+        SerializedAuthorizationRequest dto = new SerializedAuthorizationRequest(
+                request.getAuthorizationUri(),
+                request.getClientId(),
+                request.getRedirectUri(),
+                request.getScopes() != null ? List.copyOf(request.getScopes()) : List.of(),
+                request.getState(),
+                sanitizeStringMap(request.getAdditionalParameters()),
+                sanitizeStringMap(request.getAttributes()),
+                request.getAuthorizationRequestUri()
+        );
+        try {
+            return objectMapper.writeValueAsString(dto);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Failed to serialize OAuth2AuthorizationRequest", ex);
         }
-        return Base64.getEncoder().encodeToString(bytes);
     }
 
-    private OAuth2AuthorizationRequest deserialize(String encoded) {
+    private OAuth2AuthorizationRequest deserialize(String json) {
         try {
-            byte[] bytes = Base64.getDecoder().decode(encoded);
-            Object obj = SerializationUtils.deserialize(bytes);
-            if (obj instanceof OAuth2AuthorizationRequest authReq) {
-                return authReq;
+            SerializedAuthorizationRequest dto = objectMapper.readValue(json, SerializedAuthorizationRequest.class);
+            if (dto == null || dto.authorizationUri() == null || dto.clientId() == null) {
+                return null;
             }
-            return null;
-        } catch (RuntimeException ex) {
-            log.warn("Failed to deserialize OAuth2AuthorizationRequest from store: {}", ex.getMessage());
+            Set<String> scopes = dto.scopes() != null ? new LinkedHashSet<>(dto.scopes()) : Set.of();
+            Map<String, Object> additionalParams = dto.additionalParameters() != null
+                    ? new LinkedHashMap<>(dto.additionalParameters()) : Map.of();
+            Map<String, Object> attributes = dto.attributes() != null
+                    ? new LinkedHashMap<>(dto.attributes()) : Map.of();
+
+            OAuth2AuthorizationRequest.Builder builder = OAuth2AuthorizationRequest.authorizationCode()
+                    .authorizationUri(dto.authorizationUri())
+                    .clientId(dto.clientId())
+                    .redirectUri(dto.redirectUri())
+                    .scopes(scopes)
+                    .state(dto.state())
+                    .additionalParameters(additionalParams)
+                    .attributes(attributes);
+            if (dto.authorizationRequestUri() != null && !dto.authorizationRequestUri().isBlank()) {
+                builder.authorizationRequestUri(dto.authorizationRequestUri());
+            }
+            return builder.build();
+        } catch (JsonProcessingException | RuntimeException ex) {
+            log.warn("Failed to deserialize OAuth2AuthorizationRequest JSON from store: {}", ex.getMessage());
             return null;
         }
+    }
+
+    private Map<String, String> sanitizeStringMap(Map<String, Object> source) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (source == null) {
+            return result;
+        }
+        for (Map.Entry<String, Object> entry : source.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                result.put(entry.getKey(), String.valueOf(entry.getValue()));
+            }
+        }
+        return result;
     }
 
     private void pruneExpiredFallback() {
-        if (fallbackStore.size() < 1000) {
+        if (fallbackStore.size() < MAX_FALLBACK_ENTRIES) {
             return;
         }
         Instant now = Instant.now();
@@ -147,6 +200,21 @@ public class RedisOAuth2AuthorizationRequestRepository
                 fallbackStore.remove(entry.getKey());
             }
         }
+        if (fallbackStore.size() >= MAX_FALLBACK_ENTRIES) {
+            fallbackStore.clear();
+        }
+    }
+
+    private record SerializedAuthorizationRequest(
+            String authorizationUri,
+            String clientId,
+            String redirectUri,
+            List<String> scopes,
+            String state,
+            Map<String, String> additionalParameters,
+            Map<String, String> attributes,
+            String authorizationRequestUri
+    ) {
     }
 
     private record CachedRequest(OAuth2AuthorizationRequest request, Instant expiresAt) {

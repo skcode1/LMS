@@ -25,10 +25,10 @@ public class Vehicle extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String vehicleCode;
 
-    @Column(name = "registration_number", unique = true, length = 64)
+    @Column(name = "registration_number", length = 64)
     private String registrationNumber;
 
     @Column(nullable = false, length = 100)

@@ -221,7 +221,9 @@ public class RefreshTokenService {
     }
 
     private RefreshToken loadToken(String tokenHash) {
-        RefreshToken dbToken = refreshTokenRepository.findByTokenHash(tokenHash).orElse(null);
+        RefreshToken dbToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+                .or(() -> refreshTokenRepository.findByTokenHash(tokenHash))
+                .orElse(null);
         if (dbToken != null) {
             return dbToken;
         }

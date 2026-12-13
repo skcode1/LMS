@@ -32,7 +32,7 @@ public class InventoryItem extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String sku;
 
     @Column(nullable = false, length = 200)

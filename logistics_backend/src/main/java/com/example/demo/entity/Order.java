@@ -36,7 +36,7 @@ public class Order extends AuditableEntity {
     @Column(name = "owner_user_id")
     private Long ownerUserId;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String orderReference;
 
     @Column(nullable = false, length = 200)

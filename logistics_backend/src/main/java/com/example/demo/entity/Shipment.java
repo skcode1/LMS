@@ -10,7 +10,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.util.UUID;
 
 @Entity
 @Table(name = "shipments")
@@ -27,7 +29,13 @@ public class Shipment extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
+
+    @Column(name = "public_tracking_token", nullable = false, length = 36)
+    private String publicTrackingToken;
+
+    @Column(nullable = false, length = 50)
     private String shipmentCode;
 
     @Column(nullable = false, length = 100)
@@ -176,5 +184,28 @@ public class Shipment extends AuditableEntity {
 
     public void setOrder(Order order) {
         this.order = order;
+    }
+
+    public Long getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(Long ownerUserId) {
+        this.ownerUserId = ownerUserId;
+    }
+
+    public String getPublicTrackingToken() {
+        return publicTrackingToken;
+    }
+
+    public void setPublicTrackingToken(String publicTrackingToken) {
+        this.publicTrackingToken = publicTrackingToken;
+    }
+
+    @PrePersist
+    void ensurePublicTrackingToken() {
+        if (this.publicTrackingToken == null || this.publicTrackingToken.isBlank()) {
+            this.publicTrackingToken = UUID.randomUUID().toString();
+        }
     }
 }

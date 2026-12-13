@@ -1,6 +1,4 @@
 spring:
-  config:
-    import: optional:file:.env[.properties],optional:file:logistics_backend/.env[.properties]
   application:
     name: logistics_backend
 
@@ -40,8 +38,8 @@ spring:
       client:
         registration:
           google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
+            client-id: ${GOOGLE_CLIENT_ID:}
+            client-secret: ${GOOGLE_CLIENT_SECRET:}
             scope:
               - openid
               - profile

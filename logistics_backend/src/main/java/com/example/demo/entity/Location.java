@@ -24,7 +24,7 @@ public class Location extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, length = 64)
     private String organizationId = "DEFAULT";
 
-    @Column(name = "code", unique = true, length = 64)
+    @Column(name = "code", length = 64)
     private String code;
 
     @Column(name = "name", length = 150)
@@ -34,7 +34,7 @@ public class Location extends AuditableEntity {
     @Column(name = "hub_type", nullable = false, length = 32)
     private HubType hubType = HubType.WAREHOUSE;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, length = 100)
     private String city;
 
     @Column(nullable = false, length = 100)

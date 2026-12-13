@@ -82,6 +82,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         && customUser.isAccountNonLocked()
                         && jwtUtil.validateToken(jwt, customUser)) {
                     boolean passwordChangeOnly = jwtUtil.isPasswordChangeOnlyToken(jwt);
+                    boolean mfaSetupOnly = jwtUtil.isMfaSetupOnlyToken(jwt);
                     if (passwordChangeOnly && !isPasswordRotationPath(request.getRequestURI())) {
                         SecurityContextHolder.clearContext();
                         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -90,8 +91,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                 "{\"error\":\"Password change required before accessing this resource\",\"code\":\"PASSWORD_EXPIRED\"}");
                         return;
                     }
-                    var authorities = passwordChangeOnly
-                            ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_PASSWORD_CHANGE_ONLY"))
+                    if (mfaSetupOnly && !isMfaSetupPath(request.getRequestURI())) {
+                        SecurityContextHolder.clearContext();
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json");
+                        response.getWriter().write(
+                                "{\"error\":\"MFA enrollment required for privileged roles\",\"code\":\"MFA_ENROLLMENT_REQUIRED\"}");
+                        return;
+                    }
+                    var authorities = (passwordChangeOnly || mfaSetupOnly)
+                            ? Collections.singletonList(new SimpleGrantedAuthority(
+                                    passwordChangeOnly ? "ROLE_PASSWORD_CHANGE_ONLY" : "ROLE_MFA_SETUP_ONLY"))
                             : customUser.getAuthorities();
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             customUser, null, authorities);
