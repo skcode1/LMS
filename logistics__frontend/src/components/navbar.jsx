@@ -43,7 +43,7 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-[#C8D4C8] bg-[#F7FAF7]/95 backdrop-blur-md">
-        <nav className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <nav className="max-w-[1200px] mx-auto px-[clamp(1rem,4vw,3rem)] h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <NavLink to="/" className="flex items-center gap-2 select-none">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0C2A3A] text-[#E2E9E2] text-xs font-bold tracking-tight shadow-sm">
@@ -56,7 +56,7 @@ export default function Navbar() {
           </div>
 
           {user && (
-            <div className="hidden md:flex items-center gap-2.5">
+            <div className="hidden min-[960px]:flex items-center gap-2.5">
               {navLinks.map((link) => (
                 <NavLink
                   key={link.path}
@@ -110,7 +110,7 @@ export default function Navbar() {
 
           <button
             type="button"
-            className="md:hidden p-2.5 rounded-lg text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors"
+            className="hidden min-[960px]:block p-2.5 rounded-lg text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
             {isMobileMenuOpen ? <LogOut size={18} /> : <Menu size={18} />}

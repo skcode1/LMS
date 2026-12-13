@@ -89,21 +89,21 @@ export default function LandingHome() {
     <div className="min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans scroll-smooth">
 
       {/* Section 1 — Split Hero & Live Telemetry Registry */}
-      <section className="px-4 sm:px-6 lg:px-8 min-h-[calc(100svh-4rem)] flex items-center">
-        <div className="max-w-[1320px] mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+      <section className="px-[clamp(1rem,4vw,3rem)] min-h-[calc(100svh-64px)] flex items-center">
+        <div className="max-w-[1200px] mx-auto">
+          <div className="grid grid-cols-1 min-[960px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-[clamp(1.5rem,4vw,4rem)] items-center">
             {/* Left Column — Editorial Headline */}
             <div className="space-y-6">
               <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#0C2A3A]/65">
                 FREIGHT & INVENTORY CONTROL PLANE
               </p>
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-[#0C2A3A]">
+              <h1 className="text-[clamp(2rem,3.6vw,3.5rem)] font-bold tracking-tight leading-tight text-[#0C2A3A]">
                 Precision Freight Dispatch &amp; Warehouse Ledger.
               </h1>
-              <p className="text-lg text-[#43606E] leading-relaxed max-w-lg">
+              <p className="text-[clamp(0.95rem,1.1vw,1.075rem)] leading-relaxed text-[#43606E] max-w-52ch">
                 Coordinate hub inventory, fleet dispatch, and corridor ETA tracking across your logistics network from one role-scoped workspace.
               </p>
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-2">
                 {user ? (
                   <button
                     type="button"
@@ -132,7 +132,7 @@ export default function LandingHome() {
             </div>
 
             {/* Right Column — Real-Time Supply Registry Card */}
-            <div className="bento-panel p-6 lg:p-8 shadow-sm">
+            <div className="bento-panel p-6 lg:p-8 shadow-sm lg:justify-self-end">
               <div className="flex items-center justify-between mb-6 border-b border-[#C8D4C8] pb-3">
                 <span className="text-xs font-bold text-[#0C2A3A] uppercase tracking-wider">Supply &amp; Corridor Metrics</span>
               </div>
@@ -146,7 +146,7 @@ export default function LandingHome() {
                         <span className="text-[#43606E]">{item.tag}</span>
                       </div>
                     </div>
-                    <span className={`font-mono text-[10px] font-semibold ${item.deltaColor}`}>
+                    <span className={`font-mono text-[10px] font-semibold shrink-0 ${item.deltaColor}`}>
                       {item.delta}
                     </span>
                   </div>
