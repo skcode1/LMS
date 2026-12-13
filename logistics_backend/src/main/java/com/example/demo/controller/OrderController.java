@@ -1,10 +1,15 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.OrderCancelRequest;
 import com.example.demo.dto.OrderCreateRequest;
+import com.example.demo.dto.OrderDispatchRequest;
 import com.example.demo.dto.OrderDto;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.entity.User;
+import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
+import com.example.demo.security.TenantContext;
 import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -111,6 +116,79 @@ public class OrderController {
                     () -> orderService.updateStatus(id, request));
         }
         return ResponseEntity.ok(orderService.updateStatus(id, request));
+    }
+
+    @PostMapping("/{id}/dispatch")
+    @Operation(summary = "Dispatch an order by creating and linking a shipment with vehicle/delivery partner")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<OrderDto> dispatch(
+            @PathVariable Long id,
+            @RequestBody(required = false) OrderDispatchRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        OrderDispatchRequest safeRequest = request != null ? request : new OrderDispatchRequest();
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "POST",
+                    "/api/orders/" + id + "/dispatch",
+                    safeRequest,
+                    OrderDto.class,
+                    () -> orderService.dispatchOrder(id, safeRequest));
+        }
+        return ResponseEntity.ok(orderService.dispatchOrder(id, safeRequest));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @Operation(summary = "Cancel an order, release reserved inventory, and cancel any linked non-delivered shipment")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR', 'CUSTOMER')")
+    public ResponseEntity<OrderDto> cancel(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) OrderCancelRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        OrderCancelRequest safeRequest = request != null ? request : new OrderCancelRequest();
+        boolean isCustomer = isCurrentUserCustomer();
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "POST",
+                    "/api/orders/" + id + "/cancel",
+                    safeRequest,
+                    OrderDto.class,
+                    () -> orderService.cancelOrder(id, safeRequest, isCustomer));
+        }
+        return ResponseEntity.ok(orderService.cancelOrder(id, safeRequest, isCustomer));
+    }
+
+    @PostMapping("/{id}/confirm-delivery")
+    @Operation(summary = "Confirm delivery of an order and mark its linked shipment as delivered")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR', 'CUSTOMER')")
+    public ResponseEntity<OrderDto> confirmDelivery(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        boolean isCustomer = isCurrentUserCustomer();
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("version", version);
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "POST",
+                    "/api/orders/" + id + "/confirm-delivery",
+                    payload,
+                    OrderDto.class,
+                    () -> orderService.confirmDelivery(id, version, isCustomer));
+        }
+        return ResponseEntity.ok(orderService.confirmDelivery(id, version, isCustomer));
+    }
+
+    private boolean isCurrentUserCustomer() {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        return currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == User.Role.CUSTOMER;
     }
 
     @DeleteMapping("/{id}")

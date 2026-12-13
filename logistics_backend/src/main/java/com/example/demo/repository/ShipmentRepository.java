@@ -69,6 +69,13 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 
     Optional<Shipment> findByPublicTrackingToken(String publicTrackingToken);
 
+    Optional<Shipment> findByOrderIdAndOrganizationId(Long orderId, String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Shipment s WHERE s.order.id = :orderId AND s.organizationId = :organizationId")
+    Optional<Shipment> findByOrderIdAndOrganizationIdForUpdate(
+            @Param("orderId") Long orderId, @Param("organizationId") String organizationId);
+
     Optional<Shipment> findByIdAndOrganizationIdAndOwnerUserId(
             Long id, String organizationId, Long ownerUserId);
 

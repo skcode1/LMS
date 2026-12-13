@@ -20,6 +20,8 @@ public class ShipmentUpdateRequest {
     private Double destLat;
     private Double destLng;
     private Long orderId;
+    private Long deliveryPartnerId;
+    private String deliveryPartnerCode;
     private Long version;
 
     public ShipmentUpdateRequest() {
@@ -111,6 +113,22 @@ public class ShipmentUpdateRequest {
 
     public void setOrderId(Long orderId) {
         this.orderId = orderId;
+    }
+
+    public Long getDeliveryPartnerId() {
+        return deliveryPartnerId;
+    }
+
+    public void setDeliveryPartnerId(Long deliveryPartnerId) {
+        this.deliveryPartnerId = deliveryPartnerId;
+    }
+
+    public String getDeliveryPartnerCode() {
+        return deliveryPartnerCode;
+    }
+
+    public void setDeliveryPartnerCode(String deliveryPartnerCode) {
+        this.deliveryPartnerCode = deliveryPartnerCode;
     }
 
     public Long getVersion() {

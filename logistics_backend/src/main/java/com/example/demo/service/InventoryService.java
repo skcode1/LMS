@@ -226,9 +226,17 @@ public class InventoryService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<Long, InventoryItem> reserveStockBatch(List<OrderItemRequest> requests, String referenceCode) {
+        return reserveStockBatch(requests, referenceCode, TenantContext.resolveCurrentOrganizationId());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Map<Long, InventoryItem> reserveStockBatch(List<OrderItemRequest> requests,
+                                                       String referenceCode,
+                                                       String organizationId) {
         if (requests == null || requests.isEmpty()) {
             return Map.of();
         }
+        String orgId = TenantContext.normalizeOrganizationId(organizationId);
         Map<Long, Integer> aggregated = new LinkedHashMap<>();
         for (OrderItemRequest req : requests) {
             if (req.getInventoryItemId() == null || req.getQuantity() == null || req.getQuantity() <= 0) {
@@ -238,7 +246,7 @@ public class InventoryService {
         }
 
         List<Long> sortedIds = aggregated.keySet().stream().sorted().toList();
-        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds, orgId);
 
         List<InventoryItem> modified = new ArrayList<>();
         Map<Long, Long> prevVersions = new LinkedHashMap<>();
@@ -284,11 +292,17 @@ public class InventoryService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void commitReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode) {
+        commitReservedBatch(itemQuantities, referenceCode, TenantContext.resolveCurrentOrganizationId());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void commitReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode, String organizationId) {
         if (itemQuantities == null || itemQuantities.isEmpty()) {
             return;
         }
+        String orgId = TenantContext.normalizeOrganizationId(organizationId);
         List<Long> sortedIds = itemQuantities.keySet().stream().sorted().toList();
-        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds, orgId);
 
         for (Long itemId : sortedIds) {
             InventoryItem item = locked.get(itemId);
@@ -323,11 +337,17 @@ public class InventoryService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void releaseReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode) {
+        releaseReservedBatch(itemQuantities, referenceCode, TenantContext.resolveCurrentOrganizationId());
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void releaseReservedBatch(Map<Long, Integer> itemQuantities, String referenceCode, String organizationId) {
         if (itemQuantities == null || itemQuantities.isEmpty()) {
             return;
         }
+        String orgId = TenantContext.normalizeOrganizationId(organizationId);
         List<Long> sortedIds = itemQuantities.keySet().stream().sorted().toList();
-        Map<Long, InventoryItem> locked = lockSorted(sortedIds);
+        Map<Long, InventoryItem> locked = lockSorted(sortedIds, orgId);
 
         for (Long itemId : sortedIds) {
             InventoryItem item = locked.get(itemId);
@@ -392,8 +412,7 @@ public class InventoryService {
         );
     }
 
-    private Map<Long, InventoryItem> lockSorted(List<Long> sortedIds) {
-        String orgId = TenantContext.resolveCurrentOrganizationId();
+    private Map<Long, InventoryItem> lockSorted(List<Long> sortedIds, String orgId) {
         List<InventoryItem> items = inventoryRepository.findByIdsAndOrganizationIdForUpdate(sortedIds, orgId);
         Map<Long, InventoryItem> map = items.stream()
                 .sorted(Comparator.comparing(InventoryItem::getId))

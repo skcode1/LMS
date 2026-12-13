@@ -183,6 +183,8 @@ export default function Shipments() {
   const canImportMasterData = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const [shipments, setShipments] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [pendingOrders, setPendingOrders] = useState([]);
   const [vehiclesLoaded, setVehiclesLoaded] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState(null);
@@ -204,7 +206,7 @@ export default function Shipments() {
 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [newShipment, setNewShipment] = useState({
-    shipmentCode: '', origin: '', destination: '', driverId: '', status: 'PENDING', progress: 0
+    shipmentCode: '', origin: '', destination: '', driverId: '', deliveryPartnerId: '', orderId: '', status: 'PENDING', progress: 0
   });
 
   const loadLocations = useCallback(async () => {
@@ -232,6 +234,20 @@ export default function Shipments() {
     }
   }, []);
 
+  const loadPartnersAndPendingOrders = useCallback(async () => {
+    try {
+      const [partnerData, orderData] = await Promise.all([
+        api.get('/api/delivery-partners?activeOnly=true').catch(() => []),
+        api.get('/api/orders?status=PENDING&page=0&size=50').catch(() => ({ content: [] })),
+      ]);
+      setPartners(Array.isArray(partnerData) ? partnerData : []);
+      setPendingOrders(Array.isArray(orderData?.content) ? orderData.content : []);
+    } catch {
+      setPartners([]);
+      setPendingOrders([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (isCustomer) {
       setLocationsLoading(false);
@@ -240,7 +256,8 @@ export default function Shipments() {
     }
     loadLocations();
     loadVehicles();
-  }, [isCustomer, loadLocations, loadVehicles]);
+    loadPartnersAndPendingOrders();
+  }, [isCustomer, loadLocations, loadVehicles, loadPartnersAndPendingOrders]);
 
   const loadShipments = useCallback(async (autoSelectNewest = false) => {
     try {
@@ -323,6 +340,8 @@ export default function Shipments() {
       origin: newShipment.origin,
       destination: newShipment.destination,
       vehicleCode: newShipment.driverId ? newShipment.driverId.trim() : null,
+      ...(newShipment.deliveryPartnerId ? { deliveryPartnerId: Number(newShipment.deliveryPartnerId) } : {}),
+      ...(newShipment.orderId ? { orderId: Number(newShipment.orderId) } : {}),
       sourceLat: oCoords ? oCoords[0] : 13.08,
       sourceLng: oCoords ? oCoords[1] : 80.27,
       destLat: dCoords ? dCoords[0] : 19.07,
@@ -331,8 +350,8 @@ export default function Shipments() {
     try {
       await api.post('/api/shipments', payload);
       setShowForm(false);
-      setNewShipment({ shipmentCode: '', origin: '', destination: '', driverId: '', status: 'PENDING', progress: 0 });
-      await loadShipments(true);
+      setNewShipment({ shipmentCode: '', origin: '', destination: '', driverId: '', deliveryPartnerId: '', orderId: '', status: 'PENDING', progress: 0 });
+      await Promise.all([loadShipments(true), loadPartnersAndPendingOrders()]);
     } catch (err) {
       const respData = err.response?.data || err.data || {};
       const rawErrors = respData.errors || respData.validationErrors;
@@ -631,6 +650,47 @@ export default function Shipments() {
               </a>
             )}
           </div>
+          {partners.length > 0 && (
+            <div className="space-y-1">
+              <label htmlFor="shipment-partner-select" className="text-xs font-medium text-[#0C2A3A]">Delivery Partner</label>
+              <select
+                id="shipment-partner-select"
+                className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                value={newShipment.deliveryPartnerId}
+                onChange={e => setNewShipment({ ...newShipment, deliveryPartnerId: e.target.value })}
+              >
+                <option value="">In-House Fleet</option>
+                {partners.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.serviceTier})</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {pendingOrders.length > 0 && (
+            <div className="space-y-1">
+              <label htmlFor="shipment-order-select" className="text-xs font-medium text-[#0C2A3A]">Link Pending Order</label>
+              <select
+                id="shipment-order-select"
+                className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-xs text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                value={newShipment.orderId}
+                onChange={e => {
+                  const chosen = pendingOrders.find((o) => String(o.id) === e.target.value);
+                  setNewShipment({
+                    ...newShipment,
+                    orderId: e.target.value,
+                    destination: chosen?.destinationCity || chosen?.location || newShipment.destination,
+                  });
+                }}
+              >
+                <option value="">Standalone Dispatch</option>
+                {pendingOrders.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.orderReference} — {o.customer} ({o.destinationCity || o.location})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {validationErrors.length > 0 && (
             <div className="col-span-full bg-rose-50 p-3 rounded-2xl border border-rose-200">
               {validationErrors.map((err, i) => (
@@ -867,6 +927,11 @@ export default function Shipments() {
                       ) : (
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-sm font-semibold text-[#0C2A3A]">{s.shipmentCode}</span>
+                          {s.orderReference && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8]">
+                              {s.orderReference}
+                            </span>
+                          )}
                           {s.version !== undefined && s.version !== null && (
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">v{s.version}</span>
                           )}
@@ -882,8 +947,12 @@ export default function Shipments() {
                             {s.vehicleCode ? s.vehicleCode.substring(0,1) : '?'}
                           </div>
                           <div>
-                            <span className="text-sm font-medium text-[#0C2A3A] block">{s.driverName}</span>
-                            {s.vehicleCode && <span className="font-mono text-[11px] text-[#43606E]">{s.vehicleCode}</span>}
+                            <span className="text-sm font-medium text-[#0C2A3A] block">{s.deliveryPartnerName || s.driverName || 'Unassigned'}</span>
+                            {(s.vehicleCode || s.deliveryPartnerCode) && (
+                              <span className="font-mono text-[11px] text-[#43606E]">
+                                {[s.vehicleCode, s.deliveryPartnerCode].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
                           </div>
                         </div>
                       )}

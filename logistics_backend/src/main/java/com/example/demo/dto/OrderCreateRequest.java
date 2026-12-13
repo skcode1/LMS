@@ -21,6 +21,12 @@ public class OrderCreateRequest {
 
     private Long inventoryItemId;
 
+    private String itemSku;
+
+    private String itemName;
+
+    private String destinationCity;
+
     @Positive
     private Integer quantity;
 
@@ -40,6 +46,12 @@ public class OrderCreateRequest {
     public void setDispatchDate(Instant dispatchDate) { this.dispatchDate = dispatchDate; }
     public Long getInventoryItemId() { return inventoryItemId; }
     public void setInventoryItemId(Long inventoryItemId) { this.inventoryItemId = inventoryItemId; }
+    public String getItemSku() { return itemSku; }
+    public void setItemSku(String itemSku) { this.itemSku = itemSku; }
+    public String getItemName() { return itemName; }
+    public void setItemName(String itemName) { this.itemName = itemName; }
+    public String getDestinationCity() { return destinationCity; }
+    public void setDestinationCity(String destinationCity) { this.destinationCity = destinationCity; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
     public List<OrderItemRequest> getItems() { return items; }

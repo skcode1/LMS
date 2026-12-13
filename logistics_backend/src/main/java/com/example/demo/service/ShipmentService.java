@@ -5,6 +5,8 @@ import com.example.demo.dto.PublicTrackingDto;
 import com.example.demo.dto.ShipmentCreateRequest;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentUpdateRequest;
+import com.example.demo.entity.DeliveryPartner;
+import com.example.demo.entity.Location;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Shipment;
 import com.example.demo.entity.Shipment.Status;
@@ -13,6 +15,8 @@ import com.example.demo.entity.Vehicle;
 import com.example.demo.exception.InvalidStateTransitionException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
+import com.example.demo.repository.DeliveryPartnerRepository;
+import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.VehicleRepository;
@@ -62,6 +66,8 @@ public class ShipmentService {
     private OrderRepository orderRepository;
     private OrderService orderService;
     private OperationalAuditService operationalAuditService;
+    private DeliveryPartnerRepository deliveryPartnerRepository;
+    private LocationRepository locationRepository;
 
     @Autowired
     public ShipmentService(ShipmentRepository shipmentRepository,
@@ -85,6 +91,16 @@ public class ShipmentService {
     @Autowired(required = false)
     public void setOperationalAuditService(OperationalAuditService operationalAuditService) {
         this.operationalAuditService = operationalAuditService;
+    }
+
+    @Autowired(required = false)
+    public void setDeliveryPartnerRepository(DeliveryPartnerRepository deliveryPartnerRepository) {
+        this.deliveryPartnerRepository = deliveryPartnerRepository;
+    }
+
+    @Autowired(required = false)
+    public void setLocationRepository(LocationRepository locationRepository) {
+        this.locationRepository = locationRepository;
     }
 
     @Transactional(readOnly = true)
@@ -193,19 +209,24 @@ public class ShipmentService {
         Shipment shipment = new Shipment(request.getShipmentCode(), request.getOrigin(), request.getDestination());
         shipment.setOrganizationId(orgId);
         shipment.setVehicle(vehicle);
+        shipment.setDeliveryPartner(resolveDeliveryPartner(
+                request.getDeliveryPartnerId(), request.getDeliveryPartnerCode(), orgId));
+        applyCoordinates(shipment, request.getSourceLat(), request.getSourceLng(),
+                request.getDestLat(), request.getDestLng(), orgId);
         shipment.setStatus(Status.PENDING);
         shipment.setProgress(0);
+        Order linkedOrder = null;
         if (request.getOrderId() != null && orderRepository != null) {
-            Order order = orderRepository.findByIdAndOrganizationIdForUpdate(request.getOrderId(), orgId)
+            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(request.getOrderId(), orgId)
                     .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + request.getOrderId()));
-            if (order.getStatus() == Order.Status.CANCELLED || order.getStatus() == Order.Status.DELIVERED) {
+            if (linkedOrder.getStatus() == Order.Status.CANCELLED || linkedOrder.getStatus() == Order.Status.DELIVERED) {
                 throw new InvalidStateTransitionException(
-                        "Cannot create shipment for order in terminal status " + order.getStatus().name(),
-                        order.getStatus().name(),
+                        "Cannot create shipment for order in terminal status " + linkedOrder.getStatus().name(),
+                        linkedOrder.getStatus().name(),
                         "SHIPMENT_LINKED");
             }
-            shipment.setOrder(order);
-            shipment.setOwnerUserId(order.getOwnerUserId());
+            shipment.setOrder(linkedOrder);
+            shipment.setOwnerUserId(linkedOrder.getOwnerUserId());
         } else {
             CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
             if (currentUser != null) {
@@ -214,6 +235,11 @@ public class ShipmentService {
         }
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
+        if (linkedOrder != null && orderRepository != null) {
+            linkedOrder.setShipmentId(shipment.getId());
+            orderRepository.save(linkedOrder);
+            orderRepository.flush();
+        }
 
         recordOperation(
                 String.valueOf(shipment.getId()),
@@ -263,6 +289,11 @@ public class ShipmentService {
                             request.getVehicleCode(), orgId)
                     .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found: " + request.getVehicleCode()));
             shipment.setVehicle(vehicle);
+        }
+        if (request.getDeliveryPartnerId() != null
+                || (request.getDeliveryPartnerCode() != null && !request.getDeliveryPartnerCode().isBlank())) {
+            shipment.setDeliveryPartner(resolveDeliveryPartner(
+                    request.getDeliveryPartnerId(), request.getDeliveryPartnerCode(), orgId));
         }
         if (request.getSourceLat() != null) {
             shipment.setSourceLat(request.getSourceLat());
@@ -508,6 +539,16 @@ public class ShipmentService {
             }
         } else if (status == Status.CANCELLED) {
             orderService.releaseReservationForOrder(lockedOrder, shipment.getShipmentCode());
+            if (lockedOrder.getStatus() != Order.Status.DELIVERED
+                    && lockedOrder.getStatus() != Order.Status.CANCELLED) {
+                lockedOrder.setStatus(Order.Status.CANCELLED);
+                if (lockedOrder.getCancellationReason() == null) {
+                    lockedOrder.setCancellationReason("Linked shipment " + shipment.getShipmentCode() + " was cancelled");
+                }
+                lockedOrder.setCancelledAt(java.time.Instant.now());
+                lockedOrder.setCancelledByRole("OPERATOR");
+                orderRepository.save(lockedOrder);
+            }
         }
     }
 
@@ -567,7 +608,60 @@ public class ShipmentService {
             dto.setOrderId(shipment.getOrder().getId());
             dto.setOrderReference(shipment.getOrder().getOrderReference());
         }
+        if (shipment.getDeliveryPartner() != null) {
+            dto.setDeliveryPartnerId(shipment.getDeliveryPartner().getId());
+            dto.setDeliveryPartnerCode(shipment.getDeliveryPartner().getPartnerCode());
+            dto.setDeliveryPartnerName(shipment.getDeliveryPartner().getName());
+        }
         return dto;
+    }
+
+    private DeliveryPartner resolveDeliveryPartner(Long partnerId, String partnerCode, String orgId) {
+        if (deliveryPartnerRepository == null) {
+            return null;
+        }
+        if (partnerId != null) {
+            return deliveryPartnerRepository.findByIdAndOrganizationId(partnerId, orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerId));
+        }
+        if (partnerCode != null && !partnerCode.isBlank()) {
+            return deliveryPartnerRepository.findByPartnerCodeAndOrganizationId(
+                            partnerCode.trim().toUpperCase(java.util.Locale.ROOT), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerCode));
+        }
+        return null;
+    }
+
+    private void applyCoordinates(Shipment shipment,
+                                  Double sourceLat, Double sourceLng,
+                                  Double destLat, Double destLng,
+                                  String orgId) {
+        Double sLat = sourceLat;
+        Double sLng = sourceLng;
+        Double dLat = destLat;
+        Double dLng = destLng;
+        if (locationRepository != null) {
+            if ((sLat == null || sLng == null) && shipment.getOrigin() != null) {
+                Location originLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
+                        shipment.getOrigin().trim(), orgId).orElse(null);
+                if (originLoc != null) {
+                    sLat = originLoc.getLatitude();
+                    sLng = originLoc.getLongitude();
+                }
+            }
+            if ((dLat == null || dLng == null) && shipment.getDestination() != null) {
+                Location destLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
+                        shipment.getDestination().trim(), orgId).orElse(null);
+                if (destLoc != null) {
+                    dLat = destLoc.getLatitude();
+                    dLng = destLoc.getLongitude();
+                }
+            }
+        }
+        if (sLat != null) shipment.setSourceLat(sLat);
+        if (sLng != null) shipment.setSourceLng(sLng);
+        if (dLat != null) shipment.setDestLat(dLat);
+        if (dLng != null) shipment.setDestLng(dLng);
     }
 
     private Long resolveCustomerOwnerIdOrNull() {

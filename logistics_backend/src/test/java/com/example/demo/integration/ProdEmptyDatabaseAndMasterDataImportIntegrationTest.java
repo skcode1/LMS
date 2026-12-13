@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,14 +66,7 @@ class ProdEmptyDatabaseAndMasterDataImportIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        operationalAuditRepository.deleteAll();
-        idempotencyKeyRepository.deleteAll();
-        shipmentRepository.deleteAll();
-        orderRepository.deleteAll();
-        inventoryRepository.deleteAll();
-        vehicleRepository.deleteAll();
-        locationRepository.deleteAll();
-        userRepository.deleteAll();
+        cleanDatabase();
 
         User admin = new User("md-admin@virex.com", passwordEncoder.encode("Adm!nPass#2026!Strong"), User.Role.ADMIN);
         User operator = new User("md-op@virex.com", passwordEncoder.encode("Op3rPass#2026!Strong!"), User.Role.OPERATOR);
@@ -84,6 +78,22 @@ class ProdEmptyDatabaseAndMasterDataImportIntegrationTest {
         adminToken = jwtUtil.generateToken("md-admin@virex.com", "ADMIN");
         operatorToken = jwtUtil.generateToken("md-op@virex.com", "OPERATOR");
         customerToken = jwtUtil.generateToken("md-cust@virex.com", "CUSTOMER");
+    }
+
+    @AfterEach
+    void tearDown() {
+        cleanDatabase();
+    }
+
+    private void cleanDatabase() {
+        operationalAuditRepository.deleteAll();
+        idempotencyKeyRepository.deleteAll();
+        shipmentRepository.deleteAll();
+        orderRepository.deleteAll();
+        inventoryRepository.deleteAll();
+        vehicleRepository.deleteAll();
+        locationRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test

@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Briefcase,
+  Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
@@ -14,6 +16,7 @@ import { useOptionalAuth } from '../context/AuthContext';
 const HUB_TYPES = ['WAREHOUSE', 'DISTRIBUTION_CENTER', 'PORT', 'TRANSIT_HUB'];
 const VEHICLE_CLASSES = ['HEAVY_TRUCK', 'MEDIUM_VAN', 'EXPRESS_COURIER'];
 const VEHICLE_STATUSES = ['AVAILABLE', 'IN_TRANSIT', 'MAINTENANCE', 'OFFLINE'];
+const SERVICE_TIERS = ['EXPRESS', 'STANDARD', 'FREIGHT'];
 
 const BULK_TEMPLATES = {
   locations: `[
@@ -59,10 +62,12 @@ function extractApiError(err, fallback) {
 export default function MasterDataManager({ compact = false }) {
   const { user } = useOptionalAuth();
   const isAdmin = user?.role === 'ADMIN';
+  const canManageMasterData = isAdmin || user?.role === 'OPERATOR';
 
   const [activeTab, setActiveTab] = useState('locations');
   const [locations, setLocations] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [banner, setBanner] = useState(null);
@@ -89,6 +94,14 @@ export default function MasterDataManager({ compact = false }) {
     status: 'AVAILABLE',
   });
 
+  const [partnerForm, setPartnerForm] = useState({
+    partnerCode: '',
+    name: '',
+    serviceTier: 'EXPRESS',
+    contactEmail: '',
+    contactPhone: '',
+  });
+
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [bulkMode, setBulkMode] = useState('json');
   const [bulkJson, setBulkJson] = useState(BULK_TEMPLATES.locations);
@@ -97,14 +110,17 @@ export default function MasterDataManager({ compact = false }) {
   const loadMasterData = useCallback(async () => {
     setLoading(true);
     try {
-      const [locRes, vehRes] = await Promise.all([
+      const [locRes, vehRes, partnerRes] = await Promise.all([
         api.get('/api/locations'),
         api.get('/api/vehicles'),
+        api.get('/api/delivery-partners').catch(() => []),
       ]);
       const locList = Array.isArray(locRes) ? locRes : [];
       const vehList = Array.isArray(vehRes) ? vehRes : [];
+      const partnerList = Array.isArray(partnerRes) ? partnerRes : [];
       setLocations(locList);
       setVehicles(vehList);
+      setPartners(partnerList);
       if (locList.length > 0) {
         setTruckForm((prev) =>
           prev.homeHubCode ? prev : { ...prev, homeHubCode: locList[0].code || '' }
@@ -126,9 +142,70 @@ export default function MasterDataManager({ compact = false }) {
 
   const handleTabSwitch = (nextTab) => {
     setActiveTab(nextTab);
-    setBulkJson(BULK_TEMPLATES[nextTab]);
+    if (BULK_TEMPLATES[nextTab]) {
+      setBulkJson(BULK_TEMPLATES[nextTab]);
+    }
     setBulkCsvFile(null);
     setBanner(null);
+  };
+
+  const handleCreatePartner = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setBanner(null);
+    try {
+      const code = partnerForm.partnerCode.trim().toUpperCase();
+      await api.post('/api/delivery-partners', {
+        partnerCode: code,
+        name: partnerForm.name.trim(),
+        serviceTier: partnerForm.serviceTier,
+        contactEmail: partnerForm.contactEmail.trim() || null,
+        contactPhone: partnerForm.contactPhone.trim() || null,
+        active: true,
+      });
+      setBanner({
+        type: 'success',
+        message: `Delivery partner ${code} (${partnerForm.name.trim()}) registered.`,
+      });
+      setPartnerForm({
+        partnerCode: '',
+        name: '',
+        serviceTier: 'EXPRESS',
+        contactEmail: '',
+        contactPhone: '',
+      });
+      await loadMasterData();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiError(err, 'Failed to register delivery partner.'),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeletePartner = async (partner) => {
+    if (!window.confirm(`Remove delivery partner ${partner.partnerCode}?`)) return;
+    setSubmitting(true);
+    setBanner(null);
+    try {
+      await api.del(`/api/delivery-partners/${partner.id}`, {
+        params: partner.version !== undefined && partner.version !== null ? { version: partner.version } : undefined,
+      });
+      setBanner({
+        type: 'success',
+        message: `Delivery partner ${partner.partnerCode} removed.`,
+      });
+      await loadMasterData();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiError(err, 'Failed to remove delivery partner.'),
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCreateHub = async (e) => {
@@ -308,16 +385,30 @@ export default function MasterDataManager({ compact = false }) {
               <Truck size={13} />
               Fleet Trucks ({vehicles.length})
             </button>
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('partners')}
+              className={`px-3.5 h-8 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                activeTab === 'partners'
+                  ? 'bg-[#0C2A3A] text-[#F7FAF7]'
+                  : 'text-[#43606E] hover:text-[#0C2A3A]'
+              }`}
+            >
+              <Briefcase size={13} />
+              Delivery Partners ({partners.length})
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowBulkImport((prev) => !prev)}
-            className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <Upload size={13} />
-            {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
-          </button>
+          {activeTab !== 'partners' && (
+            <button
+              type="button"
+              onClick={() => setShowBulkImport((prev) => !prev)}
+              className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Upload size={13} />
+              {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
+            </button>
+          )}
 
           <button
             type="button"
@@ -586,7 +677,7 @@ export default function MasterDataManager({ compact = false }) {
             </div>
           </div>
         </div>
-      ) : (
+      ) : activeTab === 'vehicles' ? (
         <div className="space-y-3">
           {isAdmin && (
             <form onSubmit={handleCreateTruck} className="bento-panel p-4 sm:p-5 space-y-3">
@@ -779,6 +870,153 @@ export default function MasterDataManager({ compact = false }) {
                     <tr>
                       <td colSpan={6} className="px-6 py-10 text-center text-xs text-[#43606E]">
                         No trucks registered for this organization yet. Add a hub first, then register your fleet above.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {canManageMasterData && (
+            <form onSubmit={handleCreatePartner} className="bento-panel p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-[#DCE5DC]">
+                <h3 className="text-sm font-semibold text-[#0C2A3A]">Register Delivery Partner</h3>
+                <span className="font-mono text-[11px] text-[#43606E]">
+                  POST /api/delivery-partners
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="partner-code" className="text-xs font-medium text-[#0C2A3A]">Partner Code *</label>
+                  <input
+                    id="partner-code"
+                    type="text"
+                    required
+                    placeholder="e.g. PARTNER-BLUE"
+                    value={partnerForm.partnerCode}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, partnerCode: e.target.value.toUpperCase() })}
+                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="partner-name" className="text-xs font-medium text-[#0C2A3A]">Partner Name *</label>
+                  <input
+                    id="partner-name"
+                    type="text"
+                    required
+                    placeholder="e.g. BlueDart Express"
+                    value={partnerForm.name}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
+                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="partner-tier" className="text-xs font-medium text-[#0C2A3A]">Service Tier *</label>
+                  <select
+                    id="partner-tier"
+                    value={partnerForm.serviceTier}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, serviceTier: e.target.value })}
+                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none"
+                  >
+                    {SERVICE_TIERS.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="partner-email" className="text-xs font-medium text-[#0C2A3A]">Contact Email</label>
+                  <input
+                    id="partner-email"
+                    type="email"
+                    placeholder="ops@carrier.com"
+                    value={partnerForm.contactEmail}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, contactEmail: e.target.value })}
+                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="partner-phone" className="text-xs font-medium text-[#0C2A3A]">Contact Phone</label>
+                  <input
+                    id="partner-phone"
+                    type="text"
+                    placeholder="+919820030001"
+                    value={partnerForm.contactPhone}
+                    onChange={(e) => setPartnerForm({ ...partnerForm, contactPhone: e.target.value })}
+                    className="w-full h-9 px-3 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg font-mono text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                >
+                  <PlusCircle size={14} />
+                  {submitting ? 'Saving Partner...' : 'Register Partner'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="bento-panel overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#C8D4C8] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[#0C2A3A]">Delivery Partner Directory</h3>
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
+                {partners.length} Partners
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-[#EDF2ED] border-b border-[#C8D4C8] text-[#43606E] text-[11px] font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th className="px-5 py-3">Partner Code</th>
+                    <th className="px-5 py-3">Carrier / Name</th>
+                    <th className="px-5 py-3">Service Tier</th>
+                    <th className="px-5 py-3">Contact</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DCE5DC]">
+                  {partners.map((p) => (
+                    <tr key={p.id || p.partnerCode} className="hover:bg-[#EDF2ED]/70">
+                      <td className="px-5 py-3 font-mono text-xs font-semibold text-[#0C2A3A]">
+                        {p.partnerCode}
+                      </td>
+                      <td className="px-5 py-3 text-sm font-medium text-[#0C2A3A]">
+                        {p.name}
+                      </td>
+                      <td className="px-5 py-3">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
+                          {p.serviceTier || 'STANDARD'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-xs text-[#43606E]">
+                        {p.contactEmail || p.contactPhone || '—'}
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        {canManageMasterData && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePartner(p)}
+                            className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                            aria-label={`Remove ${p.partnerCode}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {partners.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-10 text-center text-xs text-[#43606E]">
+                        No delivery partners registered yet. Add a carrier partner above.
                       </td>
                     </tr>
                   )}

@@ -19,6 +19,18 @@ public class ShipmentCreateRequest {
 
     private Long orderId;
 
+    private Long deliveryPartnerId;
+
+    private String deliveryPartnerCode;
+
+    private Double sourceLat;
+
+    private Double sourceLng;
+
+    private Double destLat;
+
+    private Double destLng;
+
     public ShipmentCreateRequest() {
     }
 
@@ -32,4 +44,16 @@ public class ShipmentCreateRequest {
     public void setVehicleCode(String vehicleCode) { this.vehicleCode = vehicleCode; }
     public Long getOrderId() { return orderId; }
     public void setOrderId(Long orderId) { this.orderId = orderId; }
+    public Long getDeliveryPartnerId() { return deliveryPartnerId; }
+    public void setDeliveryPartnerId(Long deliveryPartnerId) { this.deliveryPartnerId = deliveryPartnerId; }
+    public String getDeliveryPartnerCode() { return deliveryPartnerCode; }
+    public void setDeliveryPartnerCode(String deliveryPartnerCode) { this.deliveryPartnerCode = deliveryPartnerCode; }
+    public Double getSourceLat() { return sourceLat; }
+    public void setSourceLat(Double sourceLat) { this.sourceLat = sourceLat; }
+    public Double getSourceLng() { return sourceLng; }
+    public void setSourceLng(Double sourceLng) { this.sourceLng = sourceLng; }
+    public Double getDestLat() { return destLat; }
+    public void setDestLat(Double destLat) { this.destLat = destLat; }
+    public Double getDestLng() { return destLng; }
+    public void setDestLng(Double destLng) { this.destLng = destLng; }
 }

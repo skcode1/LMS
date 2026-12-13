@@ -68,3 +68,42 @@ BACKUP_ENCRYPTION_KEY="<passphrase>" ./scripts/restore.sh \
   --mysql ./backups/<TS>/mysql_logistics_<TS>.sql.gz.enc \
   --redis ./backups/<TS>/redis_dump_<TS>.rdb.gz.enc
 ```
+
+
+## 5. Hardcoded Demo Seed Data (dev Profile Only)
+
+Pre-Release Notice: The records below are hardcoded strictly for local demo and testing purposes inside `logistics_backend/src/main/java/com/example/demo/config/DataSeeder.java.` They are inserted idempotently on dev startup (for example, inventory_items are seeded only when the DEFAULT organization's inventory count is 0) and can be edited, deleted, or removed from code at any time before shipping to a customer.
+
+Source Location
+
+• Class: `logistics_backend/src/main/java/com/example/demo/config/DataSeeder.java`
+• Active Profile: dev
+• Target Scope: DEFAULT organization
+
+Seeded Demo Records
+
+
+Catalog Items (inventory_items)
+
+
+SKU	Item Name	Initial Qty	Warehouse
+SKU-IND-101
+	Industrial IoT Telemetry Gateway	45	Mumbai Central Hub
+SKU-CLD-204
+	Cryo-Insulated Pharma Transit Crate	30	Delhi North Hub
+SKU-PWR-309
+	Modular Lithium Micro-Grid Pack	18	Bangalore Tech Hub
+
+Each item is seeded with static category, unit price, and stock quantity values and remains fully editable or deletable by ADMIN and OPERATOR.
+
+Starter Hubs, Fleet & Delivery Partners
+
+• Starter Hubs: Mumbai, Delhi, Bangalore, Chennai
+• Starter Trucks: TRUCK-001, TRUCK-002
+• Delivery Partners: PARTNER-BLUE, PARTNER-DELHIVERY
+
+Customer Handoff Removal Checklist
+
+1. Remove or disable the dev demo inventory, hub, truck, and delivery partner seeding blocks in logistics_backend/src/main/java/com/example/demo/config/DataSeeder.java.
+2. Delete any leftover demo rows (SKU-IND-101, SKU-CLD-204, SKU-PWR-309, TRUCK-001, TRUCK-002, PARTNER-BLUE, PARTNER-DELHIVERY, and starter hubs) if provisioning from a database snapshot that previously booted under dev.
+3. Confirm the deployment runs with the prod profile and import customer-owned master data via /api/admin/master-data/.../import or /master-data.

@@ -59,6 +59,13 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
     Optional<InventoryItem> findBySkuIgnoreCaseAndWarehouseCodeIgnoreCaseAndOrganizationId(
             String sku, String warehouseCode, String organizationId);
 
+    Optional<InventoryItem> findFirstBySkuIgnoreCaseAndOrganizationId(String sku, String organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM InventoryItem i WHERE LOWER(i.sku) = LOWER(:sku) AND i.organizationId = :organizationId")
+    List<InventoryItem> findBySkuIgnoreCaseAndOrganizationIdForUpdate(
+            @Param("sku") String sku, @Param("organizationId") String organizationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM InventoryItem i WHERE i.id = :id AND i.organizationId = :organizationId")
     Optional<InventoryItem> findByIdAndOrganizationIdForUpdate(

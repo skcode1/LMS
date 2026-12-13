@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Truck, Package, History } from 'lucide-react';
+import { ShieldCheck, Truck, Package, History, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getPortalMeta } from '../utils/portalRoutes';
 import Dashboard from './dashboard';
@@ -60,6 +60,56 @@ export default function PortalDashboard({ portalRole }) {
           )}
         </div>
       </div>
+
+      {effectiveRole === 'CUSTOMER' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <a
+            href="/orders"
+            className="bento-panel p-4 flex items-center justify-between gap-3 hover:border-[#0C2A3A] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0">
+                <ShoppingBag size={16} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[#0C2A3A]">Catalog &amp; Place Order</p>
+                <p className="text-xs text-[#43606E]">Browse verified SKUs and reserve stock</p>
+              </div>
+            </div>
+            <ArrowRight size={15} className="text-[#43606E]" />
+          </a>
+          <a
+            href="/shipments"
+            className="bento-panel p-4 flex items-center justify-between gap-3 hover:border-[#0C2A3A] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] flex items-center justify-center shrink-0">
+                <Truck size={16} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[#0C2A3A]">My Shipments</p>
+                <p className="text-xs text-[#43606E]">Follow live route &amp; ETA status</p>
+              </div>
+            </div>
+            <ArrowRight size={15} className="text-[#43606E]" />
+          </a>
+          <a
+            href="/track"
+            className="bento-panel p-4 flex items-center justify-between gap-3 hover:border-[#0C2A3A] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] flex items-center justify-center shrink-0">
+                <Package size={16} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[#0C2A3A]">Tracking Token Lookup</p>
+                <p className="text-xs text-[#43606E]">Verify receiver corridor progress</p>
+              </div>
+            </div>
+            <ArrowRight size={15} className="text-[#43606E]" />
+          </a>
+        </div>
+      )}
 
       <Dashboard />
 

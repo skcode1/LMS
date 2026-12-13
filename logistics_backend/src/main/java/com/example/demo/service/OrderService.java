@@ -1,30 +1,45 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.CustomerCatalogItemDto;
+import com.example.demo.dto.LocationDto;
+import com.example.demo.dto.OrderCancelRequest;
 import com.example.demo.dto.OrderCreateRequest;
+import com.example.demo.dto.OrderDispatchRequest;
 import com.example.demo.dto.OrderDto;
 import com.example.demo.dto.OrderItemDto;
 import com.example.demo.dto.OrderItemRequest;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.entity.DeliveryPartner;
 import com.example.demo.entity.InventoryItem;
+import com.example.demo.entity.Location;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Order.ReservationState;
 import com.example.demo.entity.Order.Status;
 import com.example.demo.entity.OrderItem;
+import com.example.demo.entity.Shipment;
+import com.example.demo.entity.Vehicle;
 import com.example.demo.exception.InvalidStateTransitionException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
+import com.example.demo.repository.DeliveryPartnerRepository;
+import com.example.demo.repository.InventoryItemRepository;
+import com.example.demo.repository.LocationRepository;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.repository.ShipmentRepository;
+import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.AuditHmacService;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -61,6 +76,11 @@ public class OrderService {
     private final ModelMapper modelMapper;
     private InventoryService inventoryService;
     private OperationalAuditService operationalAuditService;
+    private InventoryItemRepository inventoryItemRepository;
+    private LocationRepository locationRepository;
+    private VehicleRepository vehicleRepository;
+    private DeliveryPartnerRepository deliveryPartnerRepository;
+    private ShipmentRepository shipmentRepository;
 
     @Autowired
     public OrderService(OrderRepository orderRepository, ModelMapper modelMapper) {
@@ -76,6 +96,31 @@ public class OrderService {
     @Autowired(required = false)
     public void setOperationalAuditService(OperationalAuditService operationalAuditService) {
         this.operationalAuditService = operationalAuditService;
+    }
+
+    @Autowired(required = false)
+    public void setInventoryItemRepository(InventoryItemRepository inventoryItemRepository) {
+        this.inventoryItemRepository = inventoryItemRepository;
+    }
+
+    @Autowired(required = false)
+    public void setLocationRepository(LocationRepository locationRepository) {
+        this.locationRepository = locationRepository;
+    }
+
+    @Autowired(required = false)
+    public void setVehicleRepository(VehicleRepository vehicleRepository) {
+        this.vehicleRepository = vehicleRepository;
+    }
+
+    @Autowired(required = false)
+    public void setDeliveryPartnerRepository(DeliveryPartnerRepository deliveryPartnerRepository) {
+        this.deliveryPartnerRepository = deliveryPartnerRepository;
+    }
+
+    @Autowired(required = false)
+    public void setShipmentRepository(ShipmentRepository shipmentRepository) {
+        this.shipmentRepository = shipmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +186,52 @@ public class OrderService {
         return null;
     }
 
+    @Transactional(readOnly = true)
+    public List<CustomerCatalogItemDto> getCustomerCatalog() {
+        if (inventoryItemRepository == null) {
+            return List.of();
+        }
+        return inventoryItemRepository.findByOrganizationId(TenantContext.DEFAULT_ORGANIZATION_ID).stream()
+                .sorted(Comparator.comparing(InventoryItem::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(item -> {
+                    CustomerCatalogItemDto dto = new CustomerCatalogItemDto();
+                    dto.setId(item.getId());
+                    dto.setSku(item.getSku());
+                    dto.setName(item.getName());
+                    dto.setVariant(item.getVariant());
+                    dto.setBrand(item.getBrand());
+                    dto.setCategory(item.getCategory() != null ? item.getCategory().name() : null);
+                    dto.setPrice(item.getPrice());
+                    dto.setCurrency(item.getCurrency());
+                    dto.setWarehouse(item.getWarehouse());
+                    dto.setWarehouseCode(item.getWarehouseCode());
+                    dto.setLocation(item.getLocation());
+                    dto.setAvailableQuantity(item.getAvailableQuantity());
+                    dto.setStockStatus(item.getStockStatus() != null ? item.getStockStatus().name() : null);
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocationDto> getCustomerHubs() {
+        if (locationRepository == null) {
+            return List.of();
+        }
+        return locationRepository.findByOrganizationId(TenantContext.DEFAULT_ORGANIZATION_ID).stream()
+                .sorted(Comparator.comparing(Location::getCity, String.CASE_INSENSITIVE_ORDER))
+                .map(loc -> {
+                    LocationDto dto = new LocationDto();
+                    dto.setCode(loc.getCode());
+                    dto.setName(loc.getName());
+                    dto.setCity(loc.getCity());
+                    dto.setState(loc.getState());
+                    dto.setCountry(loc.getCountry());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto create(OrderCreateRequest request) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
@@ -155,7 +246,10 @@ public class OrderService {
         if (currentUser == null || currentUser.getId() == null) {
             throw new IllegalArgumentException("Authenticated customer required");
         }
-        return createInternal(request, TenantContext.DEFAULT_ORGANIZATION_ID, currentUser.getId(), false);
+        boolean hasCatalogItem = request.getInventoryItemId() != null
+                || (request.getItemSku() != null && !request.getItemSku().isBlank())
+                || (request.getItems() != null && !request.getItems().isEmpty());
+        return createInternal(request, TenantContext.DEFAULT_ORGANIZATION_ID, currentUser.getId(), hasCatalogItem);
     }
 
     private OrderDto createInternal(OrderCreateRequest request,
@@ -170,29 +264,45 @@ public class OrderService {
         order.setOrganizationId(orgId);
         order.setOwnerUserId(ownerUserId);
         order.setStatus(Status.PENDING);
+        order.setDestinationCity(request.getDestinationCity() != null && !request.getDestinationCity().isBlank()
+                ? request.getDestinationCity().trim()
+                : request.getLocation());
 
         List<OrderItemRequest> requestedItems = allowInventoryReservation
-                ? normalizeOrderItems(request)
+                ? normalizeOrderItems(request, orgId)
                 : List.of();
         if (!requestedItems.isEmpty()) {
             if (inventoryService == null) {
                 throw new IllegalStateException("InventoryService unavailable for stock reservation");
             }
             Map<Long, InventoryItem> reservedItems = inventoryService.reserveStockBatch(
-                    requestedItems, order.getOrderReference());
+                    requestedItems, order.getOrderReference(), orgId);
 
             int totalQty = 0;
+            InventoryItem primaryItem = null;
             for (OrderItemRequest itemReq : requestedItems) {
                 InventoryItem invItem = reservedItems.get(itemReq.getInventoryItemId());
+                if (primaryItem == null) {
+                    primaryItem = invItem;
+                }
                 order.addItem(new OrderItem(invItem, itemReq.getQuantity()));
                 totalQty += itemReq.getQuantity();
             }
             if (requestedItems.size() == 1) {
                 order.setInventoryItemId(requestedItems.get(0).getInventoryItemId());
             }
+            if (primaryItem != null) {
+                order.setItemSku(primaryItem.getSku());
+                order.setItemName(primaryItem.getName());
+            }
             order.setQuantity(totalQty);
             order.setReservationState(ReservationState.RESERVED);
         } else {
+            order.setItemSku(request.getItemSku() != null && !request.getItemSku().isBlank()
+                    ? request.getItemSku().trim().toUpperCase(Locale.ROOT) : null);
+            order.setItemName(request.getItemName() != null && !request.getItemName().isBlank()
+                    ? request.getItemName().trim() : null);
+            order.setQuantity(request.getQuantity() != null && request.getQuantity() > 0 ? request.getQuantity() : 0);
             order.setReservationState(ReservationState.NONE);
         }
 
@@ -254,13 +364,284 @@ public class OrderService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderDto dispatchOrder(Long id, OrderDispatchRequest request) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order = orderRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        if (request != null && request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Order " + order.getOrderReference() + " was modified concurrently (expected v"
+                            + request.getVersion() + ", current v" + order.getVersion() + ")",
+                    order.getVersion());
+        }
+        if (order.getStatus() == Status.CANCELLED || order.getStatus() == Status.DELIVERED
+                || order.getStatus() == Status.IN_TRANSIT || order.getShipmentId() != null) {
+            throw new InvalidStateTransitionException(
+                    "Order " + order.getOrderReference() + " cannot be dispatched in status " + order.getStatus().name(),
+                    order.getStatus().name(),
+                    Status.IN_TRANSIT.name());
+        }
+        if (shipmentRepository == null) {
+            throw new IllegalStateException("ShipmentRepository unavailable for dispatch");
+        }
+
+        Long prevVersion = order.getVersion();
+        Map<String, Object> prevState = snapshot(order);
+        Status prevStatus = order.getStatus();
+
+        String originCity = request != null && request.getOrigin() != null && !request.getOrigin().isBlank()
+                ? request.getOrigin().trim()
+                : resolveOriginCityForOrder(order, orgId);
+        String destCity = request != null && request.getDestination() != null && !request.getDestination().isBlank()
+                ? request.getDestination().trim()
+                : (order.getDestinationCity() != null && !order.getDestinationCity().isBlank()
+                        ? order.getDestinationCity()
+                        : order.getLocation());
+
+        String shipmentCode = request != null && request.getShipmentCode() != null && !request.getShipmentCode().isBlank()
+                ? request.getShipmentCode().trim().toUpperCase(Locale.ROOT)
+                : ("SHP-" + order.getOrderReference());
+        if (shipmentRepository.existsByShipmentCodeAndOrganizationId(shipmentCode, orgId)) {
+            shipmentCode = shipmentCode + "-" + (System.currentTimeMillis() % 10000);
+        }
+
+        Vehicle vehicle = null;
+        if (request != null && request.getVehicleCode() != null && !request.getVehicleCode().isBlank()
+                && vehicleRepository != null) {
+            vehicle = vehicleRepository.findByVehicleCodeAndOrganizationIdForUpdate(
+                            request.getVehicleCode().trim(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found: " + request.getVehicleCode()));
+        }
+
+        DeliveryPartner partner = null;
+        if (request != null && deliveryPartnerRepository != null) {
+            if (request.getDeliveryPartnerId() != null) {
+                partner = deliveryPartnerRepository.findByIdAndOrganizationId(request.getDeliveryPartnerId(), orgId)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Delivery partner not found: " + request.getDeliveryPartnerId()));
+            } else if (request.getDeliveryPartnerCode() != null && !request.getDeliveryPartnerCode().isBlank()) {
+                partner = deliveryPartnerRepository.findByPartnerCodeAndOrganizationId(
+                                request.getDeliveryPartnerCode().trim().toUpperCase(Locale.ROOT), orgId)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Delivery partner not found: " + request.getDeliveryPartnerCode()));
+            }
+        }
+
+        Shipment shipment = new Shipment(shipmentCode, originCity, destCity);
+        shipment.setOrganizationId(orgId);
+        shipment.setOrder(order);
+        shipment.setOwnerUserId(order.getOwnerUserId());
+        shipment.setVehicle(vehicle);
+        shipment.setDeliveryPartner(partner);
+        shipment.setStatus(Shipment.Status.IN_TRANSIT);
+        shipment.setProgress(15);
+
+        if (locationRepository != null) {
+            locationRepository.findByCityIgnoreCaseAndOrganizationId(originCity, orgId).ifPresent(loc -> {
+                shipment.setSourceLat(loc.getLatitude());
+                shipment.setSourceLng(loc.getLongitude());
+            });
+            locationRepository.findByCityIgnoreCaseAndOrganizationId(destCity, orgId).ifPresent(loc -> {
+                shipment.setDestLat(loc.getLatitude());
+                shipment.setDestLng(loc.getLongitude());
+            });
+        }
+
+        Shipment savedShipment = shipmentRepository.saveAndFlush(shipment);
+
+        commitReservationForOrder(order, savedShipment.getShipmentCode());
+        order.setShipmentId(savedShipment.getId());
+        order.setStatus(Status.IN_TRANSIT);
+        order = orderRepository.saveAndFlush(order);
+
+        recordOperation(
+                String.valueOf(order.getId()),
+                "ORDER_DISPATCHED",
+                prevVersion,
+                order.getVersion(),
+                prevState,
+                snapshot(order),
+                "status: " + prevStatus.name() + " -> IN_TRANSIT, shipment: " + savedShipment.getShipmentCode(),
+                order.getOrderReference(),
+                "Order " + order.getOrderReference() + " dispatched via " + savedShipment.getShipmentCode()
+                        + (partner != null ? " (" + partner.getName() + ")" : "")
+        );
+        return toDto(order);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderDto cancelOrder(Long id, OrderCancelRequest request, boolean customerScoped) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order;
+        if (customerScoped) {
+            Long ownerId = resolveCustomerOwnerIdOrNull();
+            order = orderRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(id, orgId, ownerId)
+                    .or(() -> !TenantContext.DEFAULT_ORGANIZATION_ID.equals(orgId)
+                            ? orderRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(
+                                    id, TenantContext.DEFAULT_ORGANIZATION_ID, ownerId)
+                            : java.util.Optional.empty())
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        } else {
+            order = orderRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        }
+
+        if (request != null && request.getVersion() != null && !request.getVersion().equals(order.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Order " + order.getOrderReference() + " was modified concurrently (expected v"
+                            + request.getVersion() + ", current v" + order.getVersion() + ")",
+                    order.getVersion());
+        }
+        if (order.getStatus() == Status.DELIVERED || order.getStatus() == Status.CANCELLED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot cancel order in status " + order.getStatus().name(),
+                    order.getStatus().name(),
+                    Status.CANCELLED.name());
+        }
+
+        Shipment linkedShipment = findLockedShipmentForOrder(order);
+        if (linkedShipment != null && linkedShipment.getStatus() == Shipment.Status.DELIVERED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot cancel order whose shipment is already DELIVERED",
+                    order.getStatus().name(),
+                    Status.CANCELLED.name());
+        }
+
+        Long prevVersion = order.getVersion();
+        Map<String, Object> prevState = snapshot(order);
+        Status prevStatus = order.getStatus();
+
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        String actorRole = currentUser != null && currentUser.getUser() != null
+                ? currentUser.getUser().getRole().name()
+                : (customerScoped ? "CUSTOMER" : "OPERATOR");
+        String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
+                ? request.getReason().trim()
+                : "Cancelled by " + actorRole.toLowerCase(Locale.ROOT);
+
+        releaseReservationForOrder(order, order.getOrderReference());
+        order.setStatus(Status.CANCELLED);
+        order.setCancellationReason(reason);
+        order.setCancelledByRole(actorRole);
+        order.setCancelledAt(Instant.now());
+        order = orderRepository.saveAndFlush(order);
+
+        if (linkedShipment != null && linkedShipment.getStatus() != Shipment.Status.CANCELLED) {
+            linkedShipment.setStatus(Shipment.Status.CANCELLED);
+            shipmentRepository.saveAndFlush(linkedShipment);
+        }
+
+        recordOperation(
+                String.valueOf(order.getId()),
+                "ORDER_CANCELLED",
+                prevVersion,
+                order.getVersion(),
+                prevState,
+                snapshot(order),
+                "status: " + prevStatus.name() + " -> CANCELLED (" + actorRole + ")",
+                order.getOrderReference(),
+                "Order " + order.getOrderReference() + " cancelled by " + actorRole + ": " + reason
+        );
+        return toDto(order);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderDto confirmDelivery(Long id, Long expectedVersion, boolean customerScoped) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Order order;
+        if (customerScoped) {
+            Long ownerId = resolveCustomerOwnerIdOrNull();
+            order = orderRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(id, orgId, ownerId)
+                    .or(() -> !TenantContext.DEFAULT_ORGANIZATION_ID.equals(orgId)
+                            ? orderRepository.findByIdAndOrganizationIdAndOwnerUserIdForUpdate(
+                                    id, TenantContext.DEFAULT_ORGANIZATION_ID, ownerId)
+                            : java.util.Optional.empty())
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        } else {
+            order = orderRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
+        }
+
+        if (expectedVersion != null && !expectedVersion.equals(order.getVersion())) {
+            throw new StaleStateConflictException(
+                    "Order " + order.getOrderReference() + " was modified concurrently",
+                    order.getVersion());
+        }
+        if (order.getStatus() != Status.IN_TRANSIT && order.getStatus() != Status.CONFIRMED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot confirm delivery for order in status " + order.getStatus().name(),
+                    order.getStatus().name(),
+                    Status.DELIVERED.name());
+        }
+
+        Long prevVersion = order.getVersion();
+        Map<String, Object> prevState = snapshot(order);
+        Status prevStatus = order.getStatus();
+
+        commitReservationForOrder(order, order.getOrderReference());
+        order.setStatus(Status.DELIVERED);
+        order = orderRepository.saveAndFlush(order);
+
+        Shipment linkedShipment = findLockedShipmentForOrder(order);
+        if (linkedShipment != null && linkedShipment.getStatus() != Shipment.Status.DELIVERED
+                && linkedShipment.getStatus() != Shipment.Status.CANCELLED) {
+            linkedShipment.setStatus(Shipment.Status.DELIVERED);
+            linkedShipment.setProgress(100);
+            shipmentRepository.saveAndFlush(linkedShipment);
+        }
+
+        recordOperation(
+                String.valueOf(order.getId()),
+                "ORDER_DELIVERY_CONFIRMED",
+                prevVersion,
+                order.getVersion(),
+                prevState,
+                snapshot(order),
+                "status: " + prevStatus.name() + " -> DELIVERED",
+                order.getOrderReference(),
+                "Delivery confirmed for order " + order.getOrderReference()
+        );
+        return toDto(order);
+    }
+
+    private Shipment findLockedShipmentForOrder(Order order) {
+        if (shipmentRepository == null || order == null) {
+            return null;
+        }
+        String orderOrgId = TenantContext.normalizeOrganizationId(order.getOrganizationId());
+        if (order.getShipmentId() != null) {
+            Shipment byId = shipmentRepository.findByIdAndOrganizationIdForUpdate(order.getShipmentId(), orderOrgId)
+                    .orElse(null);
+            if (byId != null) {
+                return byId;
+            }
+        }
+        return shipmentRepository.findByOrderIdAndOrganizationIdForUpdate(order.getId(), orderOrgId).orElse(null);
+    }
+
+    private String resolveOriginCityForOrder(Order order, String orgId) {
+        Long invId = order.getInventoryItemId();
+        if (invId == null && order.getItems() != null && !order.getItems().isEmpty()
+                && order.getItems().get(0).getInventoryItem() != null) {
+            invId = order.getItems().get(0).getInventoryItem().getId();
+        }
+        if (invId != null && inventoryItemRepository != null) {
+            InventoryItem inv = inventoryItemRepository.findByIdAndOrganizationId(invId, orgId).orElse(null);
+            if (inv != null && inv.getLocation() != null && !inv.getLocation().isBlank()) {
+                return inv.getLocation().trim();
+            }
+        }
+        return order.getLocation() != null && !order.getLocation().isBlank() ? order.getLocation() : "Mumbai";
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void commitReservationForOrder(Order lockedOrder, String referenceCode) {
         if (lockedOrder == null || lockedOrder.getReservationState() != ReservationState.RESERVED) {
             return;
         }
         Map<Long, Integer> itemQuantities = extractItemQuantities(lockedOrder);
         if (!itemQuantities.isEmpty() && inventoryService != null) {
-            inventoryService.commitReservedBatch(itemQuantities, referenceCode);
+            inventoryService.commitReservedBatch(itemQuantities, referenceCode, lockedOrder.getOrganizationId());
         }
         lockedOrder.setReservationState(ReservationState.COMMITTED);
         orderRepository.save(lockedOrder);
@@ -274,7 +655,7 @@ public class OrderService {
         }
         Map<Long, Integer> itemQuantities = extractItemQuantities(lockedOrder);
         if (!itemQuantities.isEmpty() && inventoryService != null) {
-            inventoryService.releaseReservedBatch(itemQuantities, referenceCode);
+            inventoryService.releaseReservedBatch(itemQuantities, referenceCode, lockedOrder.getOrganizationId());
         }
         lockedOrder.setReservationState(ReservationState.RELEASED);
         orderRepository.save(lockedOrder);
@@ -341,18 +722,18 @@ public class OrderService {
         Map<Long, Integer> itemQuantities = extractItemQuantities(order);
         if (nextStatus == Status.CANCELLED) {
             if (!itemQuantities.isEmpty()) {
-                inventoryService.releaseReservedBatch(itemQuantities, order.getOrderReference());
+                inventoryService.releaseReservedBatch(itemQuantities, order.getOrderReference(), order.getOrganizationId());
             }
             order.setReservationState(ReservationState.RELEASED);
         } else if (nextStatus == Status.IN_TRANSIT || nextStatus == Status.DELIVERED) {
             if (!itemQuantities.isEmpty()) {
-                inventoryService.commitReservedBatch(itemQuantities, order.getOrderReference());
+                inventoryService.commitReservedBatch(itemQuantities, order.getOrderReference(), order.getOrganizationId());
             }
             order.setReservationState(ReservationState.COMMITTED);
         }
     }
 
-    private List<OrderItemRequest> normalizeOrderItems(OrderCreateRequest request) {
+    private List<OrderItemRequest> normalizeOrderItems(OrderCreateRequest request, String orgId) {
         List<OrderItemRequest> normalized = new ArrayList<>();
         if (request.getItems() != null) {
             normalized.addAll(request.getItems());
@@ -360,6 +741,13 @@ public class OrderService {
         if (request.getInventoryItemId() != null) {
             int qty = request.getQuantity() != null ? request.getQuantity() : 1;
             normalized.add(new OrderItemRequest(request.getInventoryItemId(), qty));
+        } else if (normalized.isEmpty() && request.getItemSku() != null && !request.getItemSku().isBlank()
+                && inventoryItemRepository != null) {
+            InventoryItem bySku = inventoryItemRepository
+                    .findFirstBySkuIgnoreCaseAndOrganizationId(request.getItemSku().trim(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Catalog SKU not found: " + request.getItemSku()));
+            int qty = request.getQuantity() != null ? request.getQuantity() : 1;
+            normalized.add(new OrderItemRequest(bySku.getId(), qty));
         }
         return normalized;
     }
@@ -429,6 +817,29 @@ public class OrderService {
                 return itemDto;
             }).collect(Collectors.toList());
             dto.setItems(itemDtos);
+        }
+        dto.setItemSku(order.getItemSku());
+        dto.setItemName(order.getItemName());
+        dto.setDestinationCity(order.getDestinationCity());
+        dto.setCancellationReason(order.getCancellationReason());
+        dto.setCancelledByRole(order.getCancelledByRole());
+        dto.setCancelledAt(order.getCancelledAt());
+        dto.setShipmentId(order.getShipmentId());
+        if (shipmentRepository != null && order.getId() != null) {
+            String orgId = TenantContext.normalizeOrganizationId(order.getOrganizationId());
+            Shipment linked = order.getShipmentId() != null
+                    ? shipmentRepository.findByIdAndOrganizationId(order.getShipmentId(), orgId).orElse(null)
+                    : shipmentRepository.findByOrderIdAndOrganizationId(order.getId(), orgId).orElse(null);
+            if (linked != null) {
+                dto.setShipmentId(linked.getId());
+                dto.setShipmentCode(linked.getShipmentCode());
+                dto.setPublicTrackingToken(linked.getPublicTrackingToken());
+                dto.setShipmentStatus(linked.getStatus() != null ? linked.getStatus().name() : null);
+                dto.setShipmentProgress(linked.getProgress());
+                if (linked.getDeliveryPartner() != null) {
+                    dto.setDeliveryPartnerName(linked.getDeliveryPartner().getName());
+                }
+            }
         }
         return dto;
     }

@@ -46,6 +46,18 @@ describe('MasterDataManager', () => {
           },
         ]);
       }
+      if (path === '/api/delivery-partners') {
+        return Promise.resolve([
+          {
+            id: 1,
+            partnerCode: 'PARTNER-BLUE',
+            name: 'BlueDart Express',
+            serviceTier: 'EXPRESS',
+            contactEmail: 'ops@bluedart.example.com',
+            version: 0,
+          },
+        ]);
+      }
       return Promise.resolve([]);
     });
   });
@@ -118,6 +130,34 @@ describe('MasterDataManager', () => {
             status: 'AVAILABLE',
           }),
         ]
+      );
+    });
+  });
+
+  it('switches to Delivery Partners tab, renders carriers, and creates new partner', async () => {
+    api.post.mockResolvedValueOnce({ id: 2, partnerCode: 'PARTNER-DELHIVERY', name: 'Delhivery Freight' });
+
+    render(<MasterDataManager />);
+
+    const partnerTab = await screen.findByRole('button', { name: /Delivery Partners/i });
+    fireEvent.click(partnerTab);
+
+    expect(await screen.findByText('PARTNER-BLUE')).toBeInTheDocument();
+    expect(screen.getByText('BlueDart Express')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Partner Code \*/i), { target: { value: 'partner-delhivery' } });
+    fireEvent.change(screen.getByLabelText(/Partner Name \*/i), { target: { value: 'Delhivery Freight' } });
+    fireEvent.click(screen.getByRole('button', { name: /Register Partner/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/api/delivery-partners',
+        expect.objectContaining({
+          partnerCode: 'PARTNER-DELHIVERY',
+          name: 'Delhivery Freight',
+          serviceTier: 'EXPRESS',
+          active: true,
+        })
       );
     });
   });

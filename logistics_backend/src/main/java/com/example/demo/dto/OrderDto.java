@@ -25,7 +25,31 @@ public class OrderDto {
 
     private Long inventoryItemId;
 
+    private String itemSku;
+
+    private String itemName;
+
+    private String destinationCity;
+
     private Integer quantity;
+
+    private String cancellationReason;
+
+    private String cancelledByRole;
+
+    private Instant cancelledAt;
+
+    private Long shipmentId;
+
+    private String shipmentCode;
+
+    private String publicTrackingToken;
+
+    private String deliveryPartnerName;
+
+    private String shipmentStatus;
+
+    private Integer shipmentProgress;
 
     private List<OrderItemDto> items;
 
@@ -50,8 +74,32 @@ public class OrderDto {
     public void setReservationState(String reservationState) { this.reservationState = reservationState; }
     public Long getInventoryItemId() { return inventoryItemId; }
     public void setInventoryItemId(Long inventoryItemId) { this.inventoryItemId = inventoryItemId; }
+    public String getItemSku() { return itemSku; }
+    public void setItemSku(String itemSku) { this.itemSku = itemSku; }
+    public String getItemName() { return itemName; }
+    public void setItemName(String itemName) { this.itemName = itemName; }
+    public String getDestinationCity() { return destinationCity; }
+    public void setDestinationCity(String destinationCity) { this.destinationCity = destinationCity; }
     public Integer getQuantity() { return quantity; }
     public void setQuantity(Integer quantity) { this.quantity = quantity; }
+    public String getCancellationReason() { return cancellationReason; }
+    public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
+    public String getCancelledByRole() { return cancelledByRole; }
+    public void setCancelledByRole(String cancelledByRole) { this.cancelledByRole = cancelledByRole; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+    public Long getShipmentId() { return shipmentId; }
+    public void setShipmentId(Long shipmentId) { this.shipmentId = shipmentId; }
+    public String getShipmentCode() { return shipmentCode; }
+    public void setShipmentCode(String shipmentCode) { this.shipmentCode = shipmentCode; }
+    public String getPublicTrackingToken() { return publicTrackingToken; }
+    public void setPublicTrackingToken(String publicTrackingToken) { this.publicTrackingToken = publicTrackingToken; }
+    public String getDeliveryPartnerName() { return deliveryPartnerName; }
+    public void setDeliveryPartnerName(String deliveryPartnerName) { this.deliveryPartnerName = deliveryPartnerName; }
+    public String getShipmentStatus() { return shipmentStatus; }
+    public void setShipmentStatus(String shipmentStatus) { this.shipmentStatus = shipmentStatus; }
+    public Integer getShipmentProgress() { return shipmentProgress; }
+    public void setShipmentProgress(Integer shipmentProgress) { this.shipmentProgress = shipmentProgress; }
     public List<OrderItemDto> getItems() { return items; }
     public void setItems(List<OrderItemDto> items) { this.items = items; }
     public Instant getDispatchDate() { return dispatchDate; }

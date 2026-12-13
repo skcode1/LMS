@@ -71,6 +71,10 @@ public class Shipment extends AuditableEntity {
     @JoinColumn(name = "order_id")
     private Order order;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "delivery_partner_id")
+    private DeliveryPartner deliveryPartner;
+
     public Shipment() {
     }
 
@@ -184,6 +188,14 @@ public class Shipment extends AuditableEntity {
 
     public void setOrder(Order order) {
         this.order = order;
+    }
+
+    public DeliveryPartner getDeliveryPartner() {
+        return deliveryPartner;
+    }
+
+    public void setDeliveryPartner(DeliveryPartner deliveryPartner) {
+        this.deliveryPartner = deliveryPartner;
     }
 
     public Long getOwnerUserId() {

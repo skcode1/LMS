@@ -68,6 +68,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findByIdAndOrganizationIdAndOwnerUserId(
             Long id, String organizationId, Long ownerUserId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id AND o.organizationId = :organizationId AND o.ownerUserId = :ownerUserId")
+    Optional<Order> findByIdAndOrganizationIdAndOwnerUserIdForUpdate(
+            @Param("id") Long id, @Param("organizationId") String organizationId, @Param("ownerUserId") Long ownerUserId);
+
     Page<Order> findByOrganizationIdAndOwnerUserId(
             String organizationId, Long ownerUserId, Pageable pageable);
 
