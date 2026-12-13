@@ -34,33 +34,32 @@ export default function LandingHome() {
 
   const statItems = [
     {
-      label: "ACTIVE CORRIDOR THROUGHPUT",
+      label: "ACTIVE CORRIDORS",
       value: kpis.activeShipments != null ? kpis.activeShipments.toLocaleString() : "842",
       tag: "TEU",
       delta: "+12%",
       deltaColor: "text-emerald-600",
     },
     {
-      label: "ON-TIME SLA RELIABILITY",
+      label: "ON-TIME DELIVERY SLA",
       value: kpis.totalOrders && kpis.deliveredOrders != null
         ? ((kpis.deliveredOrders / kpis.totalOrders) * 100).toFixed(2)
         : "99.98",
-      tag: "% VERIFIED",
-      delta: "SLA",
+      tag: "% TARGET",
       deltaColor: "text-emerald-600",
     },
     {
-      label: "INVENTORY WAREHOUSE SYNC",
+      label: "WAREHOUSE INVENTORY",
       value: kpis.totalInventorySkus != null ? kpis.totalInventorySkus.toLocaleString() : "14,200",
       tag: "Units",
       delta: "+24%",
       deltaColor: "text-emerald-600",
     },
     {
-      label: "CHARTERED HUBS & PORTS",
-      value: kpis.activeShipments != null ? Math.max(1, Math.floor(kpis.activeShipments / 20)).toLocaleString() : "48",
+      label: "CONNECTED HUBS",
+      value: kpis.activeShipments != null ? Math.max(1, Math.floor(kpis.activeShipments / 20)).toLocaleString() : "42",
       tag: "Hubs",
-      delta: "ACTIVE",
+      delta: "ONLINE",
       deltaColor: "text-[#0C2A3A]",
     },
   ];
@@ -90,31 +89,38 @@ export default function LandingHome() {
     <div className="min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans scroll-smooth">
 
       {/* Section 1 — Split Hero & Live Telemetry Registry */}
-      <section className="px-4 sm:px-6 lg:px-8 pt-12 pb-16">
+      <section className="px-4 sm:px-6 lg:px-8 min-h-[calc(100svh-4rem)] flex items-center">
         <div className="max-w-[1320px] mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
             {/* Left Column — Editorial Headline */}
             <div className="space-y-6">
               <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#0C2A3A]/65">
-                Supply Chain Control Tower
+                FREIGHT & INVENTORY CONTROL PLANE
               </p>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-[#0C2A3A]">
-                Building Resilience.<br className="hidden sm:block" />
-                Orchestrating Global Supply.
+                Precision Freight Dispatch &amp; Warehouse Ledger.
               </h1>
               <p className="text-lg text-[#43606E] leading-relaxed max-w-lg">
-                VIREX LOGI unifies real-time freight telemetry, warehouse inventory ledger, and Monte Carlo
-                probabilistic ETA simulation into a single enterprise command workspace. Corridor visibility,
-                SLA reliability, and stock synchronization across 48 chartered hubs and ports.
+                Coordinate hub inventory, fleet dispatch, and corridor ETA tracking across your logistics network from one role-scoped workspace.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => { window.location.href = dashboardPath; }}
-                  className="px-6 py-3 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] font-semibold hover:bg-[#16445C] transition-colors"
-                >
-                  OPEN COMMAND WORKSPACE
-                </button>
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={() => { window.location.href = dashboardPath; }}
+                    className="px-6 py-3 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] font-semibold hover:bg-[#16445C] transition-colors"
+                  >
+                    OPEN WORKSPACE
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => window.location.href = "/login"}
+                    className="px-6 py-3 rounded-lg bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] font-semibold hover:bg-[#E2E9E2] transition-colors"
+                  >
+                    PORTAL LOGIN
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => document.getElementById('capabilities')?.scrollIntoView({ behavior: 'smooth' })}
@@ -160,10 +166,10 @@ export default function LandingHome() {
       </section>
 
       {/* Section 2 — Architectural Spec & Live Status Bar */}
-      <section className="border-y border-[#C8D4C8] bg-[#F7FAF7] py-6">
+      <section className="border border-[#C8D4C8] bg-[#F7FAF7] py-6 rounded-2xl overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
           {/* Tier 1 — Harbour Navy Status Header */}
-          <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#C8D4C8]/20 bg-[#0C2A3A]">
+          <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0C2A3A]">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#E2E9E2]">
                 PLATFORM CAPABILITIES
@@ -176,7 +182,7 @@ export default function LandingHome() {
           {/* Tier 2 — 3-Column Structured Capability Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#C8D4C8] mt-4">
             {/* Card 01 — INVENTORY LEDGER */}
-            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors rounded-xl overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
                   Inventory Ledger
@@ -200,7 +206,7 @@ export default function LandingHome() {
             </div>
 
             {/* Card 02 — MONTE CARLO ENGINE */}
-            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors rounded-xl overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
                   Monte Carlo Engine
@@ -224,7 +230,7 @@ export default function LandingHome() {
             </div>
 
             {/* Card 03 — SECURITY & AUDIT */}
-            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors">
+            <div className="p-6 flex flex-col justify-between bg-[#F7FAF7] hover:bg-[#EDF2ED]/70 transition-colors rounded-xl overflow-hidden">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold tracking-[0.12em] uppercase text-[#0C2A3A]/65">
                   Security &amp; Audit
