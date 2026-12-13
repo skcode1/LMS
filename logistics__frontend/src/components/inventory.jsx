@@ -99,14 +99,36 @@ export default function Inventory() {
     if (!editingId) return;
     try {
       setMutationAlert(null);
-      await api.patch(`/api/inventory/${editingId}/stock`, null, {
-        params: {
-          stock: editForm.stock,
+      const original = itemsList.find((item) => item.id === editingId);
+      const metadataChanged = original && (
+        String(editForm.name ?? '') !== String(original.name ?? '')
+        || String(editForm.sku ?? '') !== String(original.sku ?? '')
+        || Number(editForm.price ?? 0) !== Number(original.price ?? 0)
+        || String(editForm.warehouse ?? '') !== String(original.warehouse ?? '')
+        || String(editForm.location ?? '') !== String(original.location ?? '')
+      );
+      if (metadataChanged) {
+        await api.put(`/api/inventory/${editingId}`, {
+          sku: editForm.sku,
+          name: editForm.name,
+          stock: Number(editForm.stock),
+          price: Number(editForm.price),
+          warehouse: editForm.warehouse,
+          location: editForm.location,
           ...(editForm.version !== undefined && editForm.version !== null
             ? { version: editForm.version }
             : {}),
-        },
-      });
+        });
+      } else {
+        await api.patch(`/api/inventory/${editingId}/stock`, null, {
+          params: {
+            stock: editForm.stock,
+            ...(editForm.version !== undefined && editForm.version !== null
+              ? { version: editForm.version }
+              : {}),
+          },
+        });
+      }
       setEditingId(null);
       setEditForm({});
       await loadInventory();
@@ -393,8 +415,8 @@ export default function Inventory() {
               <tr>
                 <th className="px-5 py-3">Product</th>
                 <th className="px-5 py-3">SKU</th>
-                <th className="px-5 py-3">Stock</th>
-                <th className="px-5 py-3">Warehouse</th>
+                <th className="px-5 py-3">Stock &amp; Price</th>
+                <th className="px-5 py-3">Warehouse / Hub</th>
                 <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -425,37 +447,57 @@ export default function Inventory() {
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === item.id ? (
-                      <div className="flex flex-col gap-1 w-40">
-                        <input type="range" min="0" max="1000" step="10" value={editForm.stock} onChange={(e) => setEditForm({...editForm, stock: parseInt(e.target.value)})} className="w-full h-1.5 bg-[#C8D4C8] rounded-full appearance-none cursor-pointer accent-[#0C2A3A]" />
-                        <span className="font-mono text-xs font-medium text-[#43606E] tabular-nums">{editForm.stock} qty</span>
+                      <div className="flex flex-col gap-1.5 w-44">
+                        <div className="flex items-center gap-1.5">
+                          <input type="number" min="0" value={editForm.stock ?? 0} onChange={(e) => setEditForm({...editForm, stock: parseInt(e.target.value, 10) || 0})} aria-label="Edit stock quantity" className="w-20 h-8 px-2 bg-white border border-[#C8D4C8] rounded-lg font-mono text-xs text-[#0C2A3A]" />
+                          <span className="text-[11px] font-mono text-[#43606E]">qty</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input type="number" step="0.01" min="0" value={editForm.price ?? 0} onChange={(e) => setEditForm({...editForm, price: e.target.value})} aria-label="Edit unit price" className="w-24 h-8 px-2 bg-white border border-[#C8D4C8] rounded-lg font-mono text-xs text-[#0C2A3A]" />
+                          <span className="text-[11px] font-mono text-[#43606E]">{item.currency || 'INR'}</span>
+                        </div>
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#0C2A3A] tabular-nums">
-                          {item.availableQuantity ?? item.stock}
-                        </span>
-                        {item.reservedQuantity > 0 && (
-                          <span className="font-mono text-[11px] font-medium text-amber-700 tabular-nums">
-                            ({item.reservedQuantity} rsv)
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#0C2A3A] tabular-nums">
+                            {item.availableQuantity ?? item.stock}
                           </span>
-                        )}
-                        <StockBadge qty={item.availableQuantity ?? item.stock} />
-                        {item.version !== undefined && item.version !== null && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
-                            v{item.version}
-                          </span>
+                          {item.reservedQuantity > 0 && (
+                            <span className="font-mono text-[11px] font-medium text-amber-700 tabular-nums">
+                              ({item.reservedQuantity} rsv)
+                            </span>
+                          )}
+                          <StockBadge qty={item.availableQuantity ?? item.stock} />
+                          {item.version !== undefined && item.version !== null && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
+                              v{item.version}
+                            </span>
+                          )}
+                        </div>
+                        {item.price !== undefined && item.price !== null && (
+                          <p className="font-mono text-[11px] text-[#43606E] tabular-nums">
+                            {item.currency || 'INR'} {Number(item.price).toLocaleString()}
+                          </p>
                         )}
                       </div>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-[#0C2A3A]">
-                        <MapPin size={13} className="text-[#43606E]" />
-                        <span>{item.warehouse}</span>
+                    {editingId === item.id ? (
+                      <div className="flex flex-col gap-1.5 w-44">
+                        <input value={editForm.warehouse || ''} onChange={(e) => setEditForm({...editForm, warehouse: e.target.value})} aria-label="Edit warehouse" placeholder="Warehouse" className="w-full h-8 px-2 bg-white border border-[#C8D4C8] rounded-lg text-xs text-[#0C2A3A]" />
+                        <input value={editForm.location || ''} onChange={(e) => setEditForm({...editForm, location: e.target.value})} aria-label="Edit location" placeholder="Hub City / Zone" className="w-full h-8 px-2 bg-white border border-[#C8D4C8] rounded-lg font-mono text-xs text-[#0C2A3A]" />
                       </div>
-                      <p className="text-xs font-mono text-[#43606E] uppercase mt-0.5">{item.location}</p>
-                    </div>
+                    ) : (
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-[#0C2A3A]">
+                          <MapPin size={13} className="text-[#43606E]" />
+                          <span>{item.warehouse}</span>
+                        </div>
+                        <p className="text-xs font-mono text-[#43606E] uppercase mt-0.5">{item.location}</p>
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex justify-end gap-1.5">

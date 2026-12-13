@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, useOptionalAuth } from '../context/AuthContext';
 import { getSharedStompService } from '../websocket/stompClient';
 
 export function useStompSubscription(destination, onMessage, { enabled = true } = {}) {
-  const { user } = useAuth();
+  const { user } = useOptionalAuth();
   const [rawStatus, setRawStatus] = useState('disconnected');
   const messageHandlerRef = useRef(onMessage);
 

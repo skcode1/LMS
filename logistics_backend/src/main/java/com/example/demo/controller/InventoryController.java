@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.InventoryItemCreateRequest;
 import com.example.demo.dto.InventoryItemDto;
+import com.example.demo.dto.InventoryItemUpdateRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.service.IdempotencyService;
@@ -91,6 +92,22 @@ public class InventoryController {
                     () -> inventoryService.create(request));
         }
         return ResponseEntity.ok(inventoryService.create(request));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update inventory item price, warehouse hub, metadata, and stock")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<InventoryItemDto> update(
+            @PathVariable Long id,
+            @Valid @RequestBody InventoryItemUpdateRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey, "PUT", "/api/inventory/" + id, request, InventoryItemDto.class,
+                    () -> inventoryService.updateItem(id, request));
+        }
+        return ResponseEntity.ok(inventoryService.updateItem(id, request));
     }
 
     @PatchMapping("/{id}/stock")

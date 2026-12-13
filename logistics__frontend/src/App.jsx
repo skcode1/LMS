@@ -13,6 +13,7 @@ import LandingHome from './components/LandingHome';
 import PublicTrack from './components/PublicTrack';
 import ErrorBoundary from './components/ErrorBoundary';
 import MasterDataManager from './components/MasterDataManager';
+import CustomerPortal from './pages/CustomerPortal';
 import { PORTAL_ROLES, getPortalDashboardPath } from './utils/portalRoutes';
 
 function PortalHomeRedirect() {
@@ -60,7 +61,7 @@ function AppShell() {
             <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
               <Route
                 path="customer/dashboard"
-                element={<PortalDashboard portalRole={PORTAL_ROLES.CUSTOMER} />}
+                element={<CustomerPortal />}
               />
             </Route>
 

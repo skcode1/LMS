@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.InventoryItemCreateRequest;
 import com.example.demo.dto.InventoryItemDto;
+import com.example.demo.dto.InventoryItemUpdateRequest;
 import com.example.demo.dto.OrderItemRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.InventoryItem;
@@ -144,6 +145,62 @@ public class InventoryService {
                 "Inventory item created: " + item.getSku() + " (available=" + item.getAvailableQuantity() + ")"
         );
         publishCatalogEvent(item, "CATALOG_ITEM_CREATED");
+        return toDto(item);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public InventoryItemDto updateItem(Long id, InventoryItemUpdateRequest request) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        InventoryItem item = inventoryRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory item not found: " + id));
+        assertExpectedVersion(item, request.getVersion());
+
+        Long prevVersion = item.getVersion();
+        Map<String, Object> prevState = snapshot(item);
+        int prevAvail = safeInt(item.getAvailableQuantity());
+
+        if (request.getSku() != null && !request.getSku().isBlank()) {
+            String nextSku = request.getSku().trim();
+            if (!nextSku.equalsIgnoreCase(item.getSku())
+                    && inventoryRepository.existsBySkuAndOrganizationId(nextSku, orgId)) {
+                throw new IllegalArgumentException("SKU already exists: " + nextSku);
+            }
+            item.setSku(nextSku);
+        }
+        if (request.getName() != null && !request.getName().isBlank()) {
+            item.setName(request.getName().trim());
+        }
+        if (request.getPrice() != null) {
+            item.setPrice(request.getPrice());
+        }
+        if (request.getWarehouse() != null && !request.getWarehouse().isBlank()) {
+            item.setWarehouse(request.getWarehouse().trim());
+        }
+        if (request.getLocation() != null && !request.getLocation().isBlank()) {
+            item.setLocation(request.getLocation().trim());
+        }
+        if (request.getStock() != null) {
+            if (request.getStock() < 0) {
+                throw new IllegalArgumentException("Stock cannot be negative");
+            }
+            item.adjustAvailableStock(request.getStock());
+        }
+
+        item = inventoryRepository.save(item);
+        inventoryRepository.flush();
+
+        recordOperation(
+                String.valueOf(item.getId()),
+                "STOCK_ADJUSTED",
+                prevVersion,
+                item.getVersion(),
+                prevState,
+                snapshot(item),
+                "updated item " + item.getSku() + " (available: " + prevAvail + " -> " + item.getAvailableQuantity() + ")",
+                item.getSku(),
+                "Updated inventory item " + item.getSku()
+        );
+        publishCatalogEvent(item, "CATALOG_ITEM_UPDATED");
         return toDto(item);
     }
 

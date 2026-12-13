@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
+import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from './ConflictBanner';
 
 function StatCard({ title, value, color, icon }) {
@@ -137,6 +138,17 @@ export default function Orders() {
       setLoading(false);
     }
   }, []);
+
+  const orgId = (user?.organizationId || 'DEFAULT').toUpperCase();
+  const handleOrderStream = useCallback(() => {
+    loadOrders();
+  }, [loadOrders]);
+  useStompSubscription(`/topic/org/${orgId}/orders`, handleOrderStream, {
+    enabled: Boolean(user && !isCustomer),
+  });
+  useStompSubscription('/user/queue/orders', handleOrderStream, {
+    enabled: Boolean(user && isCustomer),
+  });
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -549,9 +561,12 @@ export default function Orders() {
                           )}
                         </div>
                         {order.status === 'CANCELLED' && order.cancellationReason && (
-                          <p className="text-[11px] text-rose-700">
+                          <span
+                            title={order.cancellationReason}
+                            className="inline-block px-2 py-0.5 rounded-md text-[11px] bg-rose-50 text-rose-700 border border-rose-200 max-w-xs truncate"
+                          >
                             {order.cancelledByRole ? `${order.cancelledByRole}: ` : ''}{order.cancellationReason}
-                          </p>
+                          </span>
                         )}
                       </div>
                     )}
@@ -566,20 +581,29 @@ export default function Orders() {
                       ) : (
                         <>
                           {!isCustomer && (order.status === 'PENDING' || order.status === 'CONFIRMED') && !order.shipmentId && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDispatchTarget(order);
-                                setDispatchForm({
-                                  vehicleCode: vehicles[0]?.vehicleCode || '',
-                                  deliveryPartnerId: partners[0]?.id ? String(partners[0].id) : '',
-                                  shipmentCode: `SHP-${order.orderReference}`,
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors"
-                            >
-                              <Truck size={12} /> Dispatch
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDispatchTarget(order);
+                                  setDispatchForm({
+                                    vehicleCode: vehicles[0]?.vehicleCode || '',
+                                    deliveryPartnerId: partners[0]?.id ? String(partners[0].id) : '',
+                                    shipmentCode: `SHP-${order.orderReference}`,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors"
+                              >
+                                <Truck size={12} /> Dispatch
+                              </button>
+                              <a
+                                href={`/shipments?orderId=${order.id}&orderRef=${encodeURIComponent(order.orderReference)}&origin=${encodeURIComponent(order.originHub || order.location || '')}&destination=${encodeURIComponent(order.destinationCity || order.location || '')}`}
+                                title="Open Shipment Dispatch Form pre-filled with this order"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-xs font-medium transition-colors"
+                              >
+                                <ExternalLink size={12} /> Shipments Form
+                              </a>
+                            </>
                           )}
                           {(order.status === 'IN_TRANSIT' || order.status === 'CONFIRMED') && (
                             <button

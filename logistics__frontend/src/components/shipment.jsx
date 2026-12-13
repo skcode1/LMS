@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
+import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from './ConflictBanner';
 import MasterDataImportModal from './MasterDataImportModal';
 
@@ -205,9 +206,31 @@ export default function Shipments() {
   const [locationsLoading, setLocationsLoading] = useState(true);
 
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [newShipment, setNewShipment] = useState({
-    shipmentCode: '', origin: '', destination: '', driverId: '', deliveryPartnerId: '', orderId: '', status: 'PENDING', progress: 0
+  const [newShipment, setNewShipment] = useState(() => {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const preOrderId = params?.get('orderId') || '';
+    const preOrderRef = params?.get('orderRef') || '';
+    const preOrigin = params?.get('origin') || '';
+    const preDest = params?.get('destination') || '';
+    return {
+      shipmentCode: preOrderRef ? `SHP-${preOrderRef}` : '',
+      origin: preOrigin,
+      destination: preDest,
+      driverId: '',
+      deliveryPartnerId: '',
+      orderId: preOrderId,
+      status: 'PENDING',
+      progress: 0,
+    };
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('orderId') && !isCustomer) {
+      setShowForm(true);
+    }
+  }, [isCustomer]);
 
   const loadLocations = useCallback(async () => {
     try {

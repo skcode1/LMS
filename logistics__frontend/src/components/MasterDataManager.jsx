@@ -208,6 +208,48 @@ export default function MasterDataManager({ compact = false }) {
     }
   };
 
+  const handleDeleteLocation = async (loc) => {
+    if (!loc?.id) return;
+    if (!window.confirm(`Remove hub location ${loc.code || loc.city}?`)) return;
+    setSubmitting(true);
+    setBanner(null);
+    try {
+      await api.del(`/api/locations/${loc.id}`, {
+        params: loc.version !== undefined && loc.version !== null ? { version: loc.version } : undefined,
+      });
+      setBanner({ type: 'success', message: `Hub ${loc.code || loc.city} removed.` });
+      await loadMasterData();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiError(err, 'Failed to remove hub location.'),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteVehicle = async (vehicle) => {
+    if (!vehicle?.id) return;
+    if (!window.confirm(`Remove fleet truck ${vehicle.vehicleCode}?`)) return;
+    setSubmitting(true);
+    setBanner(null);
+    try {
+      await api.del(`/api/vehicles/${vehicle.id}`, {
+        params: vehicle.version !== undefined && vehicle.version !== null ? { version: vehicle.version } : undefined,
+      });
+      setBanner({ type: 'success', message: `Vehicle ${vehicle.vehicleCode} removed.` });
+      await loadMasterData();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiError(err, 'Failed to remove fleet vehicle.'),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleCreateHub = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -641,6 +683,7 @@ export default function MasterDataManager({ compact = false }) {
                     <th className="px-5 py-3">City / Region</th>
                     <th className="px-5 py-3">Type</th>
                     <th className="px-5 py-3">Coordinates</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DCE5DC]">
@@ -663,11 +706,23 @@ export default function MasterDataManager({ compact = false }) {
                       <td className="px-5 py-3 font-mono text-xs text-[#43606E] tabular-nums">
                         {loc.latitude}, {loc.longitude}
                       </td>
+                      <td className="px-5 py-3 text-right">
+                        {isAdmin && loc.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteLocation(loc)}
+                            className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                            aria-label={`Remove ${loc.code || loc.city}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                   {locations.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-6 py-10 text-center text-xs text-[#43606E]">
+                      <td colSpan={6} className="px-6 py-10 text-center text-xs text-[#43606E]">
                         No hubs registered for this organization yet. Add your first hub above.
                       </td>
                     </tr>
@@ -835,6 +890,7 @@ export default function MasterDataManager({ compact = false }) {
                     <th className="px-5 py-3">Class / Capacity</th>
                     <th className="px-5 py-3">Home Hub</th>
                     <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DCE5DC]">
@@ -864,11 +920,23 @@ export default function MasterDataManager({ compact = false }) {
                           {v.status || 'AVAILABLE'}
                         </span>
                       </td>
+                      <td className="px-5 py-3 text-right">
+                        {canManageMasterData && v.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteVehicle(v)}
+                            className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                            aria-label={`Remove ${v.vehicleCode}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                   {vehicles.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-10 text-center text-xs text-[#43606E]">
+                      <td colSpan={7} className="px-6 py-10 text-center text-xs text-[#43606E]">
                         No trucks registered for this organization yet. Add a hub first, then register your fleet above.
                       </td>
                     </tr>

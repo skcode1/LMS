@@ -12,6 +12,9 @@ vi.mock('../api/client', () => ({
     patch: vi.fn(),
     del: vi.fn(),
   },
+  ensureValidToken: vi.fn(() => Promise.resolve('mock-token')),
+  notifyAuthExpired: vi.fn(),
+  onTokenUpdated: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({
