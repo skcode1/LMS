@@ -353,4 +353,53 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.mfaEnabled").value(true))
                 .andExpect(jsonPath("$.mustChangePassword").value(false));
     }
+
+    @Test
+    void setInitialPassword_allowsFreshOAuthOnlyUserAndRejectsStaleSession() throws Exception {
+        User oauthUser = new User("oauth@virex.com", null, User.Role.CUSTOMER);
+        oauthUser.setId(77L);
+        oauthUser.setGoogleId("google-sub-77");
+        CustomUserDetails details = new CustomUserDetails(oauthUser);
+
+        when(jwtUtil.extractEmail("fresh-jwt")).thenReturn("oauth@virex.com");
+        when(jwtUtil.extractJti("fresh-jwt")).thenReturn("jti-77");
+        when(jwtUtil.validateToken("fresh-jwt", details)).thenReturn(true);
+        when(jwtUtil.isPasswordChangeOnlyToken("fresh-jwt")).thenReturn(false);
+        when(jwtUtil.isMfaSetupOnlyToken("fresh-jwt")).thenReturn(false);
+        when(jwtUtil.extractIssuedAt("fresh-jwt")).thenReturn(new java.util.Date());
+        when(userDetailsService.loadUserByUsername("oauth@virex.com")).thenReturn(details);
+        when(userRepository.findByEmail("oauth@virex.com")).thenReturn(Optional.of(oauthUser));
+        when(passwordEncoder.encode("Fresh!OAuth#Pass2026")).thenReturn("encoded-pw");
+
+        mockMvc.perform(post("/api/auth/set-initial-password")
+                .header("Authorization", "Bearer fresh-jwt")
+                .contentType("application/json")
+                .content("{\"newPassword\":\"Fresh!OAuth#Pass2026\"}"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+
+        // Calling again once password is set must be rejected
+        oauthUser.setPassword("encoded-pw");
+        mockMvc.perform(post("/api/auth/set-initial-password")
+                .header("Authorization", "Bearer fresh-jwt")
+                .contentType("application/json")
+                .content("{\"newPassword\":\"Fresh!OAuth#Pass2026\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Stale token (>10m old) is rejected with 401
+        oauthUser.setPassword(null);
+        when(jwtUtil.extractIssuedAt("stale-jwt")).thenReturn(
+                java.util.Date.from(java.time.Instant.now().minusSeconds(900)));
+        when(jwtUtil.extractEmail("stale-jwt")).thenReturn("oauth@virex.com");
+        when(jwtUtil.extractJti("stale-jwt")).thenReturn("jti-78");
+        when(jwtUtil.validateToken("stale-jwt", details)).thenReturn(true);
+        when(jwtUtil.isPasswordChangeOnlyToken("stale-jwt")).thenReturn(false);
+        when(jwtUtil.isMfaSetupOnlyToken("stale-jwt")).thenReturn(false);
+
+        mockMvc.perform(post("/api/auth/set-initial-password")
+                .header("Authorization", "Bearer stale-jwt")
+                .contentType("application/json")
+                .content("{\"newPassword\":\"Fresh!OAuth#Pass2026\"}"))
+                .andExpect(status().isUnauthorized());
+    }
 }

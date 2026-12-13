@@ -34,7 +34,7 @@ public class DataSeeder implements CommandLineRunner {
                       String adminPassword,
                       String operatorEmail,
                       String operatorPassword) {
-        this(userRepository, passwordEncoder, null, adminEmail, adminPassword, operatorEmail, operatorPassword, false);
+        this(userRepository, passwordEncoder, null, adminEmail, adminPassword, operatorEmail, operatorPassword, true);
     }
 
     @Autowired

@@ -149,6 +149,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPasswordRotationPath(String path) {
         return "/api/auth/change-password".equals(path)
+                || "/api/auth/set-initial-password".equals(path)
                 || "/api/auth/me".equals(path)
                 || "/api/auth/logout".equals(path)
                 || "/api/auth/logout-all".equals(path);

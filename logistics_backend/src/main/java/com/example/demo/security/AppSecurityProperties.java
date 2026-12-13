@@ -207,7 +207,7 @@ public class AppSecurityProperties {
 
     public static class Seed {
         private boolean loadDemoData = false;
-        private boolean requirePasswordChange = false;
+        private boolean requirePasswordChange = true;
         private String adminEmail = "";
         private String adminPassword = "";
         private String operatorEmail = "";

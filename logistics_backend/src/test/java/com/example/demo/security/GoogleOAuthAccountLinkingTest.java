@@ -50,7 +50,28 @@ class GoogleOAuthAccountLinkingTest {
         assertThatThrownBy(() -> service.createOrLinkOAuthAccount(
                 googleUser, "sub-123", "admin.user@virex.com", "Admin User", "https://pic.test/a.png"))
                 .isInstanceOf(OAuth2AuthenticationException.class)
+                .satisfies(ex -> assertThat(((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                        .isEqualTo("OAUTH_PRIVILEGED_ROLE_FORBIDDEN"))
                 .hasMessageContaining("Privileged accounts");
+    }
+
+    @Test
+    void lockedAccountIsRejectedDuringOAuthLinking() {
+        User locked = new User("locked.cust@virex.com", null, User.Role.CUSTOMER);
+        locked.setId(44L);
+        locked.setOrganizationId("DEFAULT");
+        locked.setLockedUntil(Instant.now().plusSeconds(600));
+
+        when(userRepository.findByGoogleId("sub-locked")).thenReturn(java.util.Optional.of(locked));
+
+        CustomOidcUserService service = new CustomOidcUserService(userRepository);
+        OidcUser googleUser = buildOidcUser("sub-locked", "locked.cust@virex.com", true);
+
+        assertThatThrownBy(() -> service.createOrLinkOAuthAccount(
+                googleUser, "sub-locked", "locked.cust@virex.com", "Locked User", null))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .satisfies(ex -> assertThat(((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                        .isEqualTo("ACCOUNT_LOCKED"));
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.example.demo.dto.MfaDisableRequest;
 import com.example.demo.dto.MfaVerifyRequest;
 import com.example.demo.dto.OAuthExchangeRequest;
 import com.example.demo.dto.RegisterRequest;
+import com.example.demo.dto.SetInitialPasswordRequest;
 import com.example.demo.dto.UserSessionDto;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.User;
@@ -580,6 +581,69 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cleared.toString())
                 .build();
+    }
+
+    @PostMapping("/set-initial-password")
+    public ResponseEntity<Void> setInitialPassword(@Valid @RequestBody SetInitialPasswordRequest request,
+                                                   Authentication authentication,
+                                                   HttpServletRequest httpRequest) {
+        User user = requireAuthenticatedUser(authentication);
+        String ipAddress = resolveClientIp(httpRequest);
+        String userAgent = resolveUserAgent(httpRequest);
+
+        if (user.getPassword() != null) {
+            throw new IllegalArgumentException("Initial password is already configured; use /api/auth/change-password");
+        }
+        if (user.getGoogleId() == null || user.getGoogleId().isBlank()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (!hasFreshAuthentication(httpRequest, Duration.ofMinutes(10))) {
+            auditService.record(SecurityAuditEventType.PASSWORD_REJECTED, user.getEmail(), user.getEmail(),
+                    user.getRole().name(), null, ipAddress, userAgent,
+                    "FAILURE", "Fresh OAuth re-authentication required before setting initial password",
+                    "Stale session rejected on /api/auth/set-initial-password");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        passwordPolicyValidator.validateForUser(user, request.getNewPassword(), ipAddress, userAgent);
+
+        String encodedNewPassword = passwordEncoder.encode(request.getNewPassword());
+        user.setPassword(encodedNewPassword);
+        user.setPasswordChangedAt(Instant.now());
+        user.setMustChangePassword(false);
+        user.incrementTokenVersion();
+        userRepository.save(user);
+
+        passwordPolicyValidator.recordPasswordHash(user.getId(), encodedNewPassword);
+
+        revokeBearerJtiIfPresent(httpRequest);
+        refreshTokenService.revokeAllForUser(user.getId());
+
+        auditService.record(SecurityAuditEventType.PASSWORD_CHANGED, user.getEmail(), user.getEmail(),
+                user.getRole().name(), null, ipAddress, userAgent, "SUCCESS",
+                null, "Initial password configured for OAuth user and active sessions revoked");
+
+        ResponseCookie cleared = authCookieService.clearRefreshCookie();
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cleared.toString())
+                .build();
+    }
+
+    private boolean hasFreshAuthentication(HttpServletRequest request, Duration maxAge) {
+        String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return false;
+        }
+        String jwt = authHeader.substring(7).trim();
+        if (jwt.isEmpty()) {
+            return false;
+        }
+        try {
+            Date issuedAt = jwtUtil.extractIssuedAt(jwt);
+            return issuedAt != null && !issuedAt.toInstant().isBefore(Instant.now().minus(maxAge));
+        } catch (JwtException | IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private boolean isPasswordExpired(User user) {

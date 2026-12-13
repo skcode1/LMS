@@ -288,6 +288,7 @@ public class SecurityConfig {
                                 "/api/auth/me",
                                 "/api/auth/logout-all",
                                 "/api/auth/change-password",
+                                "/api/auth/set-initial-password",
                                 "/api/auth/mfa/setup",
                                 "/api/auth/mfa/enable",
                                 "/api/auth/mfa/disable",

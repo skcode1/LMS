@@ -30,9 +30,11 @@ class DataSeederTest {
         assertEquals("admin@virex.com", admin.getEmail());
         assertEquals(User.Role.ADMIN, admin.getRole());
         assertEquals("bcrypt:admin123", admin.getPassword());
+        assertTrue(admin.isMustChangePassword());
         assertEquals("operator@virex.com", operator.getEmail());
         assertEquals(User.Role.OPERATOR, operator.getRole());
         assertEquals("bcrypt:operator123", operator.getPassword());
+        assertTrue(operator.isMustChangePassword());
     }
 
     @Test

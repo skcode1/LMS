@@ -140,7 +140,7 @@ public class CustomOidcUserService extends OidcUserService {
         }
         if (user.getRole() != Role.CUSTOMER) {
             throw new OAuth2AuthenticationException(
-                    new OAuth2Error("OAUTH_PRIVILEGED_ROLE_BLOCKED",
+                    new OAuth2Error("OAUTH_PRIVILEGED_ROLE_FORBIDDEN",
                             "Privileged accounts must sign in via portal credentials and MFA.",
                             null));
         }
