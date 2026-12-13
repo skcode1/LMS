@@ -3,6 +3,7 @@ package com.example.demo.security;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.SecurityAuditLog;
 import com.example.demo.repository.SecurityAuditLogRepository;
+import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
@@ -80,7 +81,13 @@ public class SecurityAuditService {
         entry.setFailureReason(truncate(failureReason, 512));
         entry.setCorrelationId(truncate(MDC.get(CORRELATION_ID_MDC_KEY), 64));
         entry.setDetails(truncate(details, 512));
+        entry.setCreatedAt(Instant.now());
+        String previousHmac = auditLogRepository.findTopByOrderByIdDesc()
+                .map(SecurityAuditLog::getEntryHmac)
+                .filter(h -> h != null && !h.isBlank())
+                .orElse("GENESIS");
         entry.setEntryHmac(auditHmacService.signFields(
+                previousHmac,
                 entry.getOrganizationId(),
                 entry.getEventType(),
                 entry.getActorEmail(),

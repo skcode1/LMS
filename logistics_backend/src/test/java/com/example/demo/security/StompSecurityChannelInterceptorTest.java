@@ -208,5 +208,19 @@ class StompSecurityChannelInterceptorTest {
                 Date.from(Instant.now().minusSeconds(60)).toInstant());
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
                 frame(StompCommand.SUBSCRIBE, null, "/user/queue/notifications", customerAuth, expiredAttrs), channel));
+
+        // Incremented user tokenVersion invalidates subsequent SUBSCRIBE/SEND
+        CustomUserDetails operator = userDetails("op-rot@virex.com", User.Role.OPERATOR, true);
+        when(userDetailsService.loadUserByUsername("op-rot@virex.com")).thenReturn(operator);
+        String token = jwtUtil.generateToken("op-rot@virex.com", "OPERATOR", 0, false);
+        Map<String, Object> attrs = new HashMap<>();
+        Message<?> connected = interceptor.preSend(
+                frame(StompCommand.CONNECT, "Bearer " + token, null, null, attrs), channel);
+        UsernamePasswordAuthenticationToken liveAuth =
+                (UsernamePasswordAuthenticationToken) StompHeaderAccessor.wrap(connected).getUser();
+
+        operator.getUser().setTokenVersion(1);
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.SUBSCRIBE, null, "/topic/org/DEFAULT/telemetry", liveAuth, attrs), channel));
     }
 }

@@ -155,7 +155,7 @@ class TenantIsolationIntegrationTest {
         String custBToken = jwtUtil.generateToken(
                 custB.getEmail(), custB.getRole().name(), custB.getTokenVersion(), false, "ACME");
 
-        // Customer B cannot read Customer A's order or shipment, nor fleet vehicles/inventory
+        // Customer B cannot read Customer A's order or shipment, nor operational/admin endpoints
         mockMvc.perform(get("/api/orders/" + custAOrder.getId())
                         .header("Authorization", "Bearer " + custBToken))
                 .andExpect(status().isNotFound());
@@ -165,6 +165,46 @@ class TenantIsolationIntegrationTest {
         mockMvc.perform(get("/api/vehicles")
                         .header("Authorization", "Bearer " + custBToken))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/inventory")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/locations/all")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/kpis")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/summary")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/dashboard/events")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/audit-logs")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+
+        // Customer self-service order placement locks ownerUserId and organizationId to DEFAULT
+        String customerOrderJson = """
+                {
+                  "orderReference": "CUSTB-SELF-1",
+                  "customer": "Customer B",
+                  "location": "Houston",
+                  "ownerUserId": 999999,
+                  "organizationId": "GLOBEX"
+                }
+                """;
+        mockMvc.perform(post("/api/customer/orders")
+                        .header("Authorization", "Bearer " + custBToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(customerOrderJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderReference").value("CUSTB-SELF-1"));
+
+        Order persistedSelfOrder = orderRepository.findByOrderReferenceAndOrganizationId("CUSTB-SELF-1", "DEFAULT")
+                .orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(persistedSelfOrder.getOwnerUserId()).isEqualTo(custB.getId());
+        org.assertj.core.api.Assertions.assertThat(persistedSelfOrder.getOrganizationId()).isEqualTo("DEFAULT");
 
         // Customer A can read own shipment, with driverName & vehicleCode scrubbed
         mockMvc.perform(get("/api/shipments/" + custAShipment.getId())
@@ -179,9 +219,27 @@ class TenantIsolationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.originCity").value("Austin"))
                 .andExpect(jsonPath("$.destinationCity").value("Dallas"))
+                .andExpect(jsonPath("$.progressPercent").value(0))
+                .andExpect(jsonPath("$.estimatedWindow").isNotEmpty())
                 .andExpect(jsonPath("$.driverName").doesNotExist());
 
+        // Sequential DB IDs are rejected with 404
+        mockMvc.perform(get("/api/public/tracking/1"))
+                .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/public/tracking/not-a-valid-token"))
                 .andExpect(status().isNotFound());
+
+        // Public tracking endpoint enforces 30 req/min per IP rate limit
+        for (int i = 0; i < 31; i++) {
+            var mvcRes = mockMvc.perform(get("/api/public/tracking/" + custAShipment.getPublicTrackingToken())
+                            .with(req -> {
+                                req.setRemoteAddr("203.0.113.77");
+                                return req;
+                            }))
+                    .andReturn();
+            if (i == 30) {
+                org.assertj.core.api.Assertions.assertThat(mvcRes.getResponse().getStatus()).isEqualTo(429);
+            }
+        }
     }
 }

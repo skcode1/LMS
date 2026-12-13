@@ -35,6 +35,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByOrderReferenceAndOrganizationId(String orderReference, String organizationId);
 
+    Optional<Order> findByOrderReferenceAndOrganizationId(String orderReference, String organizationId);
+
     Optional<Order> findByIdAndOrganizationId(Long id, String organizationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

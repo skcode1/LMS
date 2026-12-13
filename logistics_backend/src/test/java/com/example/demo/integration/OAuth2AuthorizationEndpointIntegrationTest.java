@@ -72,4 +72,22 @@ class OAuth2AuthorizationEndpointIntegrationTest {
 
         assertThat(authorizationRequestRepository.loadAuthorizationRequest(callbackReq)).isNull();
     }
+
+    @Test
+    void oauthAuthorizationEndpointEnforcesSlidingWindowRateLimit() throws Exception {
+        int lastStatus = 0;
+        for (int i = 0; i < 25; i++) {
+            MvcResult res = mockMvc.perform(get("/oauth2/authorization/google")
+                            .with(req -> {
+                                req.setRemoteAddr("203.0.113.88");
+                                return req;
+                            }))
+                    .andReturn();
+            lastStatus = res.getResponse().getStatus();
+            if (lastStatus == 429) {
+                break;
+            }
+        }
+        assertThat(lastStatus).isEqualTo(429);
+    }
 }

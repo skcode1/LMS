@@ -13,6 +13,7 @@ import com.example.demo.security.RedisOAuth2AuthorizationRequestRepository;
 import com.example.demo.security.TokenRevocationService;
 import com.example.demo.security.UserDetailsServiceImpl;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -264,8 +265,6 @@ public class SecurityConfig {
                     oauth2.failureHandler(failureHandler);
                 }
             });
-            http.addFilterBefore(buildGoogleOAuthClientGuardFilter(clientRegs),
-                    OAuth2AuthorizationRequestRedirectFilter.class);
         }
 
         http.authorizeHttpRequests(auth -> auth
@@ -315,10 +314,18 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().authenticated()
-                )
-                .addFilterBefore(buildJwtFilter(),
-                        UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(buildApiRateLimitFilter(), JwtAuthenticationFilter.class);
+                );
+        JwtAuthenticationFilter jwtFilter = buildJwtFilter();
+        ApiRateLimitFilter rateLimitFilter = buildApiRateLimitFilter();
+        Class<? extends Filter> filterAnchor = (clientRegs != null)
+                ? OAuth2AuthorizationRequestRedirectFilter.class
+                : UsernamePasswordAuthenticationFilter.class;
+        http
+                .addFilterBefore(jwtFilter, filterAnchor)
+                .addFilterAfter(rateLimitFilter, JwtAuthenticationFilter.class);
+        if (clientRegs != null) {
+            http.addFilterAfter(buildGoogleOAuthClientGuardFilter(clientRegs), ApiRateLimitFilter.class);
+        }
         return http.build();
     }
 

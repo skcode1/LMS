@@ -87,10 +87,12 @@ export default function Orders() {
 
   useEffect(() => {
     loadOrders();
-    api.get('/api/inventory?page=0&size=100')
-      .then((res) => setInventoryItems(res?.content || []))
-      .catch(() => {});
-  }, []);
+    if (!isCustomer) {
+      api.get('/api/inventory?page=0&size=100')
+        .then((res) => setInventoryItems(res?.content || []))
+        .catch(() => {});
+    }
+  }, [isCustomer]);
 
   const loadOrders = useCallback(async () => {
     try {
@@ -119,7 +121,7 @@ export default function Orders() {
         location: newOrder.location,
         status: newOrder.status,
         dispatchDate: dispatchDateIso,
-        ...(newOrder.inventoryItemId
+        ...(!isCustomer && newOrder.inventoryItemId
           ? {
               items: [
                 {
@@ -130,7 +132,7 @@ export default function Orders() {
             }
           : {}),
       };
-      await api.post('/api/orders', payload);
+      await api.post(isCustomer ? '/api/customer/orders' : '/api/orders', payload);
       setIsAddModalOpen(false);
       setNewOrder({
         orderReference: "", customer: "", location: "", status: "PENDING",
@@ -241,16 +243,14 @@ export default function Orders() {
             <p className="text-xs text-[#43606E] mt-0.5">Transaction tracking & atomic stock reservations</p>
           </div>
         </div>
-        {!isCustomer && (
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shadow-xs"
-          >
-            <PlusCircle size={15} />
-            <span>Add New Dispatch</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setIsAddModalOpen(true)}
+          className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shadow-xs"
+        >
+          <PlusCircle size={15} />
+          <span>{isCustomer ? 'Place Order' : 'Add New Dispatch'}</span>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -409,22 +409,24 @@ export default function Orders() {
               </div>
               <Input label="Customer Entity" placeholder="Legal Name" value={newOrder.customer} onChange={v => setNewOrder({...newOrder, customer: v})} required />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-[#0C2A3A]">Initial Status</label>
-                  <select
-                    className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
-                    value={newOrder.status}
-                    onChange={e => setNewOrder({...newOrder, status: e.target.value})}
-                  >
-                    <option>PENDING</option>
-                    <option>IN_TRANSIT</option>
-                    <option>DELIVERED</option>
-                    <option>CANCELLED</option>
-                  </select>
-                </div>
+                {!isCustomer && (
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-[#0C2A3A]">Initial Status</label>
+                    <select
+                      className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                      value={newOrder.status}
+                      onChange={e => setNewOrder({...newOrder, status: e.target.value})}
+                    >
+                      <option>PENDING</option>
+                      <option>IN_TRANSIT</option>
+                      <option>DELIVERED</option>
+                      <option>CANCELLED</option>
+                    </select>
+                  </div>
+                )}
                 <Input label="Date" type="date" value={newOrder.dispatchDate} onChange={v => setNewOrder({...newOrder, dispatchDate: v})} required />
               </div>
-              {inventoryItems.length > 0 && (
+              {!isCustomer && inventoryItems.length > 0 && (
                 <div className="grid grid-cols-3 gap-4">
                   <div className="col-span-2 space-y-1">
                     <label className="text-xs font-medium text-[#0C2A3A]">Reserve SKU (Optional)</label>

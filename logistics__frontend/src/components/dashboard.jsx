@@ -680,14 +680,34 @@ const Dashboard = () => {
     const load = async () => {
       try {
         const [k, e, s] = await Promise.all([
-          api.get('/api/dashboard/kpis'),
+          isCustomer ? Promise.resolve(null) : api.get('/api/dashboard/kpis'),
           isCustomer ? Promise.resolve([]) : api.get('/api/dashboard/events'),
           api.get('/api/shipments', { params: { page: 0, size: 20, sort: 'createdAt', dir: 'desc' } }),
         ]);
         if (cancelled) return;
-        setKpis(k || {});
+        const allShipments = s?.content || [];
+        if (isCustomer) {
+          let customerOrders = [];
+          try {
+            const ordResp = await api.get('/api/orders', { params: { page: 0, size: 100 } });
+            customerOrders = ordResp?.content || [];
+          } catch {
+            customerOrders = [];
+          }
+          if (cancelled) return;
+          setKpis({
+            activeShipments: allShipments.filter((i) => i.status === 'PENDING' || i.status === 'IN_TRANSIT').length,
+            deliveredShipments: allShipments.filter((i) => i.status === 'DELIVERED').length,
+            totalOrders: customerOrders.length,
+            deliveredOrders: customerOrders.filter((o) => o.status === 'DELIVERED').length,
+            totalInventorySkus: 0,
+            slaRiskShipments: 0,
+          });
+        } else {
+          setKpis(k || {});
+        }
         setEvents(e || []);
-        const list = (s?.content || []).filter(
+        const list = allShipments.filter(
           (item) => item.status === 'PENDING' || item.status === 'IN_TRANSIT'
         );
         setActiveShipments(list);
@@ -711,7 +731,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [runShipmentSimulation]);
+  }, [isCustomer, runShipmentSimulation]);
 
   const handleSelectShipment = useCallback((nextId) => {
     setSelectedShipmentId(nextId);

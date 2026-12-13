@@ -144,19 +144,36 @@ public class OrderService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderDto create(OrderCreateRequest request) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        Long ownerUserId = currentUser != null ? currentUser.getId() : null;
+        return createInternal(request, orgId, ownerUserId, true);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public OrderDto createCustomerOrder(OrderCreateRequest request) {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            throw new IllegalArgumentException("Authenticated customer required");
+        }
+        return createInternal(request, TenantContext.DEFAULT_ORGANIZATION_ID, currentUser.getId(), false);
+    }
+
+    private OrderDto createInternal(OrderCreateRequest request,
+                                    String orgId,
+                                    Long ownerUserId,
+                                    boolean allowInventoryReservation) {
         if (orderRepository.existsByOrderReferenceAndOrganizationId(request.getOrderReference(), orgId)) {
             throw new IllegalArgumentException("Order reference already exists: " + request.getOrderReference());
         }
         Order order = new Order(request.getOrderReference(), request.getCustomer(),
                 request.getLocation(), request.getDispatchDate() != null ? request.getDispatchDate() : Instant.now());
         order.setOrganizationId(orgId);
-        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
-        if (currentUser != null) {
-            order.setOwnerUserId(currentUser.getId());
-        }
+        order.setOwnerUserId(ownerUserId);
         order.setStatus(Status.PENDING);
 
-        List<OrderItemRequest> requestedItems = normalizeOrderItems(request);
+        List<OrderItemRequest> requestedItems = allowInventoryReservation
+                ? normalizeOrderItems(request)
+                : List.of();
         if (!requestedItems.isEmpty()) {
             if (inventoryService == null) {
                 throw new IllegalStateException("InventoryService unavailable for stock reservation");

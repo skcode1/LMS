@@ -134,14 +134,34 @@ public class ShipmentService {
         }
         Shipment shipment = shipmentRepository.findByPublicTrackingToken(trackingToken.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Tracking token not found"));
+        int progress = shipment.getProgress() != null ? shipment.getProgress() : 0;
+        String statusName = shipment.getStatus() != null ? shipment.getStatus().name() : null;
         return new PublicTrackingDto(
                 shipment.getPublicTrackingToken(),
-                shipment.getStatus() != null ? shipment.getStatus().name() : null,
-                shipment.getProgress(),
+                statusName,
+                progress,
                 shipment.getOrigin(),
                 shipment.getDestination(),
+                computeSanitizedEtaWindow(shipment.getStatus(), progress),
+                shipment.getCreatedAt(),
                 shipment.getUpdatedAt() != null ? shipment.getUpdatedAt() : shipment.getCreatedAt()
         );
+    }
+
+    private String computeSanitizedEtaWindow(Status status, int progress) {
+        if (status == Status.DELIVERED || progress >= 100) {
+            return "Delivered (Completed)";
+        }
+        if (status == Status.CANCELLED) {
+            return "Cancelled";
+        }
+        if (status == Status.PENDING && progress == 0) {
+            return "Awaiting dispatch";
+        }
+        int remainingPct = Math.max(5, 100 - progress);
+        double p50Hours = Math.max(0.5, remainingPct * 0.08);
+        double p95Hours = p50Hours * 1.35;
+        return String.format(java.util.Locale.ROOT, "P50 %.1fh – P95 %.1fh", p50Hours, p95Hours);
     }
 
     @Transactional(readOnly = true)

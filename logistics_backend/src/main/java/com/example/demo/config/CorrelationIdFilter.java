@@ -15,7 +15,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     public static final String CORRELATION_ID_HEADER = "X-Correlation-ID";
     private static final String CORRELATION_ID_MDC_KEY = "correlationId";
     private static final java.util.regex.Pattern VALID_CORRELATION_ID =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
+            java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,

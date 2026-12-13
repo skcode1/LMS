@@ -9,9 +9,11 @@ import java.time.Instant;
 public record PublicTrackingDto(
         String trackingToken,
         String status,
-        Integer progress,
+        Integer progressPercent,
         String originCity,
         String destinationCity,
+        String estimatedWindow,
+        Instant dispatchedAt,
         Instant lastUpdatedAt
 ) {
 }

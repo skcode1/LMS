@@ -8,6 +8,7 @@ import com.example.demo.security.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -92,12 +93,18 @@ public class OperationalAuditService {
         entry.setDeltaSummary(truncate(deltaSummary, 512));
         entry.setReferenceCode(truncate(referenceCode, 128));
         entry.setSummary(truncate(summary, 512));
+        entry.setCreatedAt(Instant.now());
         HttpServletRequest currentReq = resolveCurrentRequest();
         if (currentReq != null) {
             entry.setIpAddress(truncate(clientIpResolver.resolveClientIp(currentReq), 64));
             entry.setUserAgent(truncate(currentReq.getHeader("User-Agent"), 255));
         }
+        String previousHmac = auditHistoryRepository.findTopByOrderByIdDesc()
+                .map(OperationalAuditHistory::getEntryHmac)
+                .filter(h -> h != null && !h.isBlank())
+                .orElse("GENESIS");
         entry.setEntryHmac(auditHmacService.signFields(
+                previousHmac,
                 entry.getOrganizationId(),
                 entry.getEntityType(),
                 entry.getEntityId(),

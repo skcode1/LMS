@@ -103,14 +103,14 @@ export default function PublicTrack() {
                   Status: {result.status}
                 </span>
                 <span className="font-mono text-xs font-semibold text-[#43606E]">
-                  {result.progress ?? 0}%
+                  {result.progressPercent ?? result.progress ?? 0}%
                 </span>
               </div>
 
               <div className="w-full h-2 rounded-full bg-[#DCE5DC] overflow-hidden">
                 <div
                   className="h-full bg-[#0C2A3A] transition-all"
-                  style={{ width: `${Math.min(100, Math.max(0, result.progress ?? 0))}%` }}
+                  style={{ width: `${Math.min(100, Math.max(0, result.progressPercent ?? result.progress ?? 0))}%` }}
                 />
               </div>
 
@@ -124,11 +124,20 @@ export default function PublicTrack() {
                 </span>
               </div>
 
-              {result.lastUpdatedAt && (
-                <p className="text-[11px] font-mono text-[#43606E]">
-                  Updated: {String(result.lastUpdatedAt).replace('T', ' ').slice(0, 19)} UTC
+              {result.estimatedWindow && (
+                <p className="text-xs font-mono font-semibold text-[#0C2A3A]">
+                  Estimated Window: {result.estimatedWindow}
                 </p>
               )}
+
+              <div className="flex flex-wrap gap-4 text-[11px] font-mono text-[#43606E]">
+                {result.dispatchedAt && (
+                  <span>Dispatched: {String(result.dispatchedAt).replace('T', ' ').slice(0, 19)} UTC</span>
+                )}
+                {result.lastUpdatedAt && (
+                  <span>Updated: {String(result.lastUpdatedAt).replace('T', ' ').slice(0, 19)} UTC</span>
+                )}
+              </div>
             </div>
           )}
         </div>

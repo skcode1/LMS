@@ -15,7 +15,8 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class TelemetryPublisher {
 
-    private static final String STREAM_KEY = "logistics:telemetry";
+    public static final String STREAM_KEY_PREFIX = "logistics:telemetry:";
+    public static final String ORG_REGISTRY_KEY = "logistics:telemetry:orgs";
 
     private final StringRedisTemplate redisTemplate;
     private MeterRegistry meterRegistry;
@@ -25,16 +26,22 @@ public class TelemetryPublisher {
         this.meterRegistry = meterRegistry;
     }
 
+    public static String streamKeyForOrganization(String organizationId) {
+        return STREAM_KEY_PREFIX + TenantContext.normalizeOrganizationId(organizationId);
+    }
+
     public void publish(String type, String description, String entityId) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
         Map<String, String> record = Map.of(
                 "type", type,
                 "description", description,
                 "entityId", entityId != null ? entityId : "",
-                "organizationId", TenantContext.resolveCurrentOrganizationId(),
+                "organizationId", orgId,
                 "timestamp", Instant.now().toString()
         );
         try {
-            redisTemplate.opsForStream().add(STREAM_KEY, record);
+            redisTemplate.opsForSet().add(ORG_REGISTRY_KEY, orgId);
+            redisTemplate.opsForStream().add(streamKeyForOrganization(orgId), record);
         } catch (Exception e) {
             if (meterRegistry != null) {
                 meterRegistry.counter("redis.degraded.total", "component", "telemetry_stream", "mode", "db_only")

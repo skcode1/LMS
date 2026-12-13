@@ -7,9 +7,12 @@ import io.micrometer.observation.ObservationRegistry;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.stream.Consumer;
@@ -26,13 +29,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelemetryConsumer {
 
-    private static final String STREAM_KEY = "logistics:telemetry";
     private static final String CONSUMER_GROUP = "logistics-webui";
 
     private final StringRedisTemplate redisTemplate;
     private final RedisWebSocketBridge webSocketBridge;
     private final ObservationRegistry observationRegistry;
     private final String consumerName = "node-" + UUID.randomUUID().toString().substring(0, 8);
+    private final Set<String> initializedStreams = ConcurrentHashMap.newKeySet();
 
     public TelemetryConsumer(StringRedisTemplate redisTemplate,
                              RedisWebSocketBridge webSocketBridge,
@@ -46,22 +49,54 @@ public class TelemetryConsumer {
 
     @PostConstruct
     public void init() {
-        try {
-            redisTemplate.opsForStream().createGroup(STREAM_KEY, CONSUMER_GROUP);
-        } catch (Exception e) {
-            log.debug("Consumer group may already exist: {}", e.getMessage());
-        }
+        ensureGroupForStream(TelemetryPublisher.streamKeyForOrganization(TenantContext.DEFAULT_ORGANIZATION_ID));
     }
 
     @Async
     @Scheduled(fixedDelayString = "${logistics.telemetry.poll.delay.ms:2000}")
     public void consumeOnce() {
+        for (String orgId : resolveTrackedOrganizations()) {
+            consumeOrgStream(orgId);
+        }
+    }
+
+    private Set<String> resolveTrackedOrganizations() {
+        Set<String> orgs = new LinkedHashSet<>();
+        orgs.add(TenantContext.DEFAULT_ORGANIZATION_ID);
+        try {
+            Set<String> registered = redisTemplate.opsForSet().members(TelemetryPublisher.ORG_REGISTRY_KEY);
+            if (registered != null) {
+                for (String org : registered) {
+                    orgs.add(TenantContext.normalizeOrganizationId(org));
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Unable to list registered telemetry org streams: {}", e.getMessage());
+        }
+        return orgs;
+    }
+
+    private void ensureGroupForStream(String streamKey) {
+        if (!initializedStreams.add(streamKey)) {
+            return;
+        }
+        try {
+            redisTemplate.opsForStream().createGroup(streamKey, CONSUMER_GROUP);
+        } catch (Exception e) {
+            log.debug("Consumer group check for {}: {}", streamKey, e.getMessage());
+        }
+    }
+
+    private void consumeOrgStream(String orgId) {
+        String normalizedOrg = TenantContext.normalizeOrganizationId(orgId);
+        String streamKey = TelemetryPublisher.streamKeyForOrganization(normalizedOrg);
+        ensureGroupForStream(streamKey);
         try {
             List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
                     .read(Consumer.from(CONSUMER_GROUP, consumerName),
                             StreamReadOptions.empty().count(10)
-                                    .block(Duration.ofMillis(500)),
-                            StreamOffset.create(STREAM_KEY, ReadOffset.lastConsumed()));
+                                    .block(Duration.ofMillis(200)),
+                            StreamOffset.create(streamKey, ReadOffset.lastConsumed()));
             if (records == null || records.isEmpty()) {
                 return;
             }
@@ -71,20 +106,23 @@ public class TelemetryConsumer {
                             Map<Object, Object> raw = record.getValue();
                             Map<String, String> value = new HashMap<>();
                             raw.forEach((k, v) -> value.put(String.valueOf(k), String.valueOf(v)));
-                            String orgId = TenantContext.normalizeOrganizationId(
-                                    value.getOrDefault("organizationId", TenantContext.DEFAULT_ORGANIZATION_ID));
-                            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/telemetry", Map.of(
-                                    "type", value.getOrDefault("type", ""),
-                                    "description", value.getOrDefault("description", ""),
-                                    "entityId", value.getOrDefault("entityId", ""),
-                                    "organizationId", orgId,
-                                    "timestamp", value.getOrDefault("timestamp", "")
-                            ));
-                            redisTemplate.opsForStream().acknowledge(STREAM_KEY, CONSUMER_GROUP, record.getId());
+                            String recordOrg = TenantContext.normalizeOrganizationId(
+                                    value.getOrDefault("organizationId", normalizedOrg));
+                            webSocketBridge.broadcastToOrganization(
+                                    recordOrg,
+                                    "/topic/org/" + recordOrg + "/telemetry",
+                                    Map.of(
+                                            "type", value.getOrDefault("type", ""),
+                                            "description", value.getOrDefault("description", ""),
+                                            "entityId", value.getOrDefault("entityId", ""),
+                                            "organizationId", recordOrg,
+                                            "timestamp", value.getOrDefault("timestamp", "")
+                                    ));
+                            redisTemplate.opsForStream().acknowledge(streamKey, CONSUMER_GROUP, record.getId());
                         });
             }
         } catch (Exception e) {
-            log.debug("Telemetry poll skipped: {}", e.getMessage());
+            log.debug("Telemetry poll skipped for stream={}: {}", streamKey, e.getMessage());
         }
     }
 }

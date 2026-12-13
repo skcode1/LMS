@@ -58,14 +58,14 @@ public class DashboardController {
 
     @GetMapping("/kpis")
     @Operation(summary = "Get live KPI metrics")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<Map<String, Object>> getKpis() {
         return ResponseEntity.ok(buildSummaryMetrics());
     }
 
     @GetMapping("/summary")
     @Operation(summary = "Get empty-safe dashboard summary metrics")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<Map<String, Object>> getSummary() {
         return ResponseEntity.ok(buildSummaryMetrics());
     }

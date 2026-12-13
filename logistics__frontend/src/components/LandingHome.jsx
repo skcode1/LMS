@@ -16,11 +16,11 @@ export default function LandingHome() {
 
   useEffect(() => {
     const load = async () => {
-      if (!user) return;
+      if (!user || !isPrivileged) return;
       try {
         const [kResp] = await Promise.all([
           api.get('/api/dashboard/kpis'),
-          ...(isPrivileged ? [api.get('/api/dashboard/events')] : []),
+          api.get('/api/dashboard/events'),
         ]);
         if (kResp) setKpis(kResp);
       } catch {

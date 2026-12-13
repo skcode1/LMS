@@ -71,13 +71,17 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
         String uri = request.getRequestURI();
         boolean isOAuthPath = uri != null && (uri.startsWith("/oauth2/") || uri.startsWith("/login/oauth2/"));
+        boolean isPublicTrackPath = uri != null && uri.startsWith("/api/public/tracking/");
         boolean isWrite = WRITE_METHODS.contains(request.getMethod());
         ApiRateLimitProperties props = rateLimitService.getProperties();
         String tier;
         int limit;
-        if (isOAuthPath) {
+        if (isPublicTrackPath) {
+            tier = "public_track";
+            limit = 30;
+        } else if (isOAuthPath) {
             tier = "oauth";
-            limit = props.getAnonymousRequestsPerMinute();
+            limit = Math.min(props.getAnonymousRequestsPerMinute(), 20);
         } else if (isWrite) {
             tier = "write";
             limit = props.getWriteRequestsPerMinute();
@@ -89,7 +93,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             limit = props.getAnonymousRequestsPerMinute();
         }
 
-        String subjectKey = (isAuthenticated && !isOAuthPath) ? auth.getName() : resolveClientIp(request);
+        String subjectKey = (isAuthenticated && !isOAuthPath && !isPublicTrackPath)
+                ? auth.getName()
+                : resolveClientIp(request);
         ApiRateLimitService.RateLimitResult result = rateLimitService.check(tier, subjectKey, limit);
 
         response.setHeader("X-RateLimit-Limit", String.valueOf(result.limit()));

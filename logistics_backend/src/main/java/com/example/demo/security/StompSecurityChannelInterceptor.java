@@ -32,6 +32,7 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
 
     static final String SESSION_JWT_EXP_ATTR = "jwtExpirationInstant";
     static final String SESSION_JWT_JTI_ATTR = "jwtJti";
+    static final String SESSION_JWT_TOKEN_VERSION_ATTR = "jwtTokenVersion";
     private static final String BEARER_PREFIX = "Bearer ";
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
@@ -113,6 +114,7 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             accessor.setUser(authentication);
 
             Date expiration = jwtUtil.extractExpiration(token);
+            int tokenVersion = jwtUtil.extractTokenVersion(token);
             Map<String, Object> sessionAttrs = accessor.getSessionAttributes();
             if (sessionAttrs != null) {
                 if (expiration != null) {
@@ -121,6 +123,7 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
                 if (jti != null && !jti.isBlank()) {
                     sessionAttrs.put(SESSION_JWT_JTI_ATTR, jti);
                 }
+                sessionAttrs.put(SESSION_JWT_TOKEN_VERSION_ATTR, tokenVersion);
             }
 
             log.debug("Authenticated STOMP session for user={} role={}", email, userDetails.getRole());
@@ -213,6 +216,15 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
                     && !jti.isBlank()
                     && tokenRevocationService.isRevoked(jti)) {
                 throw new AccessDeniedException("STOMP session JWT has been revoked");
+            }
+            if (sessionAttrs.get(SESSION_JWT_TOKEN_VERSION_ATTR) instanceof Integer expectedVersion) {
+                UserDetails liveUser = userDetailsService.loadUserByUsername(auth.getName());
+                if (!(liveUser instanceof CustomUserDetails customUser)
+                        || !customUser.isEnabled()
+                        || !customUser.isAccountNonLocked()
+                        || customUser.getTokenVersion() != expectedVersion) {
+                    throw new AccessDeniedException("STOMP session invalidated after token version change");
+                }
             }
         }
         return auth;

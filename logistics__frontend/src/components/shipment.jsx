@@ -923,14 +923,28 @@ export default function Shipments() {
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex gap-1.5 justify-end">
                         {s.publicTrackingToken && (
-                          <a
-                            href={`/track/${s.publicTrackingToken}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
-                            title="Public receiver tracking link"
-                          >
-                            Track
-                          </a>
+                          <>
+                            <a
+                              href={`/track/${s.publicTrackingToken}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                              title="Public receiver tracking link"
+                            >
+                              Track
+                            </a>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const url = `${window.location.origin}/track/${s.publicTrackingToken}`;
+                                navigator.clipboard?.writeText(url).catch(() => {});
+                              }}
+                              className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                              title="Copy receiver tracking URL"
+                            >
+                              Copy Link
+                            </button>
+                          </>
                         )}
                         {editingShipment === s.id ? (
                           <>
