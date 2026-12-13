@@ -1,6 +1,6 @@
 import { Client, ReconnectionTimeMode } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { ensureValidToken, onTokenUpdated } from '../api/client';
+import { ensureValidToken, notifyAuthExpired, onTokenUpdated } from '../api/client';
 
 const ALLOWED_SOCKJS_TRANSPORTS = ['websocket', 'xhr-streaming', 'xhr-polling'];
 const INITIAL_RECONNECT_DELAY_MS = 1000;
@@ -224,7 +224,7 @@ let sharedService = null;
 
 export function getSharedStompService() {
   if (!sharedService) {
-    sharedService = createStompService();
+    sharedService = createStompService({ onAuthFailure: () => notifyAuthExpired() });
   }
   return sharedService;
 }

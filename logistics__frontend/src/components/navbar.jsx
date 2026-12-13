@@ -14,16 +14,18 @@ export default function Navbar() {
 
   const dashboardPath = user ? getPortalDashboardPath(user.role) : "/dashboard";
 
+  const isPrivileged = user?.role === "ADMIN" || user?.role === "OPERATOR";
+
   const navLinks = useMemo(
     () => [
       { label: "Home", path: "/" },
       { icon: <LayoutDashboard size={16} />, label: "Dashboard", path: dashboardPath },
-      { label: "Inventory", path: "/inventory" },
+      ...(isPrivileged ? [{ label: "Inventory", path: "/inventory" }] : []),
       { label: "Orders", path: "/orders" },
       { label: "Shipments", path: "/shipments" },
       { label: "Security", path: "/security" },
     ],
-    [dashboardPath]
+    [dashboardPath, isPrivileged]
   );
 
   const userInitials = useMemo(() => {

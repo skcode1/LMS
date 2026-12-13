@@ -10,6 +10,8 @@ import Orders from './components/orders';
 import OAuthCallback from './components/OAuthCallback';
 import SecuritySettings from './components/SecuritySettings';
 import LandingHome from './components/LandingHome';
+import PublicTrack from './components/PublicTrack';
+import ErrorBoundary from './components/ErrorBoundary';
 import { PORTAL_ROLES, getPortalDashboardPath } from './utils/portalRoutes';
 
 function PortalHomeRedirect() {
@@ -51,6 +53,8 @@ function AppShell() {
           <Route path="/" element={<LandingHome />} />
           <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
           <Route path="oauth/callback" element={<OAuthCallback />} />
+          <Route path="track" element={<PublicTrack />} />
+          <Route path="track/:trackingToken" element={<PublicTrack />} />
 
             <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.CUSTOMER]} />}>
               <Route
@@ -77,9 +81,12 @@ function AppShell() {
               <Route path="security" element={<SecuritySettings />} />
             </Route>
 
+            <Route element={<ProtectedRoute allowedRoles={[PORTAL_ROLES.ADMIN, PORTAL_ROLES.OPERATOR]} />}>
+              <Route path="inventory" element={<Inventory />} />
+            </Route>
+
             <Route element={<ProtectedRoute />}>
               <Route path="dashboard" element={<PortalDashboard />} />
-              <Route path="inventory" element={<Inventory />} />
               <Route path="shipments" element={<Shipments />} />
               <Route path="orders" element={<Orders />} />
               <Route path="*" element={<PortalHomeRedirect />} />
@@ -93,10 +100,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppShell />
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

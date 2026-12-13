@@ -126,14 +126,14 @@ describe('Dashboard live STOMP telemetry and dynamic ETA', () => {
     expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/\/eta$/));
   });
 
-  it('subscribes to /topic/telemetry and prepends incoming live events', async () => {
+  it('subscribes to org-scoped telemetry topic and prepends incoming live events', async () => {
     render(<Dashboard />);
 
     await waitFor(() => {
       expect(screen.getByText('Live Event Stream')).toBeInTheDocument();
     });
 
-    expect(capturedTopic).toBe('/topic/telemetry');
+    expect(capturedTopic).toBe('/topic/org/DEFAULT/telemetry');
     expect(screen.getByText('LIVE')).toBeInTheDocument();
 
     act(() => {

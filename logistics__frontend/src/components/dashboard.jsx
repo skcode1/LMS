@@ -12,6 +12,7 @@ import {
   Navigation
 } from "lucide-react";
 import { api } from '../api/client';
+import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 
 const EventItem = ({ type, desc, time, color }) => (
@@ -631,6 +632,10 @@ const EtaChart = ({
 };
 
 const Dashboard = () => {
+  const { user } = useOptionalAuth();
+  const isCustomer = user?.role === 'CUSTOMER';
+  const orgId = user?.organizationId || 'DEFAULT';
+  const telemetryTopic = `/topic/org/${orgId}/telemetry`;
   const [kpis, setKpis] = useState({});
   const [events, setEvents] = useState([]);
   const [activeShipments, setActiveShipments] = useState([]);
@@ -645,7 +650,11 @@ const Dashboard = () => {
     setEvents((prev) => [event, ...prev].slice(0, 50));
   }, []);
 
-  const { status: wsStatus } = useStompSubscription('/topic/telemetry', handleTelemetryEvent);
+  const { status: wsStatus } = useStompSubscription(
+    isCustomer ? null : telemetryTopic,
+    handleTelemetryEvent,
+    { enabled: !isCustomer }
+  );
 
   const runShipmentSimulation = useCallback(async (shipmentId) => {
     if (!shipmentId) {
@@ -672,7 +681,7 @@ const Dashboard = () => {
       try {
         const [k, e, s] = await Promise.all([
           api.get('/api/dashboard/kpis'),
-          api.get('/api/dashboard/events'),
+          isCustomer ? Promise.resolve([]) : api.get('/api/dashboard/events'),
           api.get('/api/shipments', { params: { page: 0, size: 20, sort: 'createdAt', dir: 'desc' } }),
         ]);
         if (cancelled) return;
@@ -790,7 +799,7 @@ const Dashboard = () => {
             ) : (
               <div className="p-3.5 sm:p-4 py-8 text-center bento-subcard border-dashed">
                 <p className="text-xs font-medium text-[#43606E]">No recent telemetry events</p>
-                <p className="font-mono text-[11px] text-[#43606E] mt-1">Awaiting /topic/telemetry frames</p>
+                <p className="font-mono text-[11px] text-[#43606E] mt-1">Awaiting {telemetryTopic} frames</p>
               </div>
             )}
           </div>

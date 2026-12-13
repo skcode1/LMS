@@ -24,6 +24,16 @@ export function ProtectedRoute({ children, requiredRole, allowedRoles, allowWhen
     );
   }
 
+  if (user.mfaEnrollmentRequired && !allowWhenPasswordExpired) {
+    return (
+      <Navigate
+        to="/security"
+        replace
+        state={{ mfaEnrollmentRequired: true, from: location }}
+      />
+    );
+  }
+
   const permittedRoles = allowedRoles || (requiredRole ? [requiredRole] : null);
   if (permittedRoles && !permittedRoles.includes(user.role)) {
     return (

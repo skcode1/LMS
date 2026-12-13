@@ -5,6 +5,7 @@ import {
   ExternalLink, Printer, Clock, FileText
 } from "lucide-react";
 import { api } from '../api/client';
+import { useOptionalAuth } from '../context/AuthContext';
 import ConflictBanner from './ConflictBanner';
 
 function StatCard({ title, value, color, icon }) {
@@ -67,6 +68,8 @@ function DetailRow({ label, value }) {
 }
 
 export default function Orders() {
+  const { user } = useOptionalAuth();
+  const isCustomer = user?.role === 'CUSTOMER';
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -238,14 +241,16 @@ export default function Orders() {
             <p className="text-xs text-[#43606E] mt-0.5">Transaction tracking & atomic stock reservations</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shadow-xs"
-        >
-          <PlusCircle size={15} />
-          <span>Add New Dispatch</span>
-        </button>
+        {!isCustomer && (
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shadow-xs"
+          >
+            <PlusCircle size={15} />
+            <span>Add New Dispatch</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -360,8 +365,12 @@ export default function Orders() {
                       ) : (
                         <>
                           <button type="button" onClick={() => setSelectedOrder(order)} className="px-3 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] hover:border-[#0C2A3A] transition-colors font-medium text-xs">View</button>
-                          <button type="button" onClick={() => startEdit(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Order"><Edit3 size={15}/></button>
-                          <button type="button" onClick={() => handleDelete(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete Order"><Trash2 size={15}/></button>
+                          {!isCustomer && (
+                            <>
+                              <button type="button" onClick={() => startEdit(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Order"><Edit3 size={15}/></button>
+                              <button type="button" onClick={() => handleDelete(order)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete Order"><Trash2 size={15}/></button>
+                            </>
+                          )}
                         </>
                       )}
                     </div>

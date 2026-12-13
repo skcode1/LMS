@@ -46,6 +46,7 @@ function StockBadge({ qty }) {
 
 export default function Inventory() {
   const { user } = useOptionalAuth();
+  const isCustomer = user?.role === 'CUSTOMER';
   const canImportMasterData = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const [itemsList, setItemsList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -221,15 +222,17 @@ export default function Inventory() {
             Real-time warehouse stock levels, reservations, and optimistic version tracking
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          title="Add New Asset"
-          className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0 self-start sm:self-center shadow-xs"
-        >
-          <PlusCircle size={15} />
-          <span>Add SKU</span>
-        </button>
+        {!isCustomer && (
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            title="Add New Asset"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0 self-start sm:self-center shadow-xs"
+          >
+            <PlusCircle size={15} />
+            <span>Add SKU</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -461,12 +464,12 @@ export default function Inventory() {
                           <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
                           <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
                         </>
-                      ) : (
+                      ) : !isCustomer ? (
                         <>
                           <button type="button" onClick={() => startEdit(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit"><Edit3 size={15} /></button>
                           <button type="button" onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                         </>
-                      )}
+                      ) : null}
                     </div>
                   </td>
                 </tr>

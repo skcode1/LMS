@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Truck, Package, MapPin, Shield, Clock, AlertTriangle, ExternalLink } from "lucide-react";
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -7,16 +8,19 @@ import { getPortalDashboardPath } from '../utils/portalRoutes';
 export default function LandingHome() {
   const [kpis, setKpis] = useState({ activeShipments: 842, deliveredOrders: 9998, totalInventorySkus: 14200, slaRiskShipments: 0 });
   const [loading, setLoading] = useState(false);
+  const [trackingQuery, setTrackingQuery] = useState('');
+  const navigate = useNavigate();
   const { user } = useAuth();
   const dashboardPath = user ? getPortalDashboardPath(user.role) : "/dashboard";
+  const isPrivileged = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
 
   useEffect(() => {
     const load = async () => {
       if (!user) return;
       try {
-        const [kResp, sResp] = await Promise.all([
+        const [kResp] = await Promise.all([
           api.get('/api/dashboard/kpis'),
-          api.get('/api/dashboard/events'),
+          ...(isPrivileged ? [api.get('/api/dashboard/events')] : []),
         ]);
         if (kResp) setKpis(kResp);
       } catch {
@@ -26,7 +30,7 @@ export default function LandingHome() {
       }
     };
     load();
-  }, [user]);
+  }, [user, isPrivileged]);
 
   const statItems = [
     {
@@ -309,23 +313,32 @@ export default function LandingHome() {
               <p className="text-sm text-[#43606E] mb-6">
                 Enter a shipment reference or origin/destination pair to inspect live corridor status and ETA telemetry.
               </p>
-              <form className="space-y-4">
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = trackingQuery.trim();
+                  if (trimmed) {
+                    navigate(`/track/${encodeURIComponent(trimmed)}`);
+                  } else {
+                    navigate('/track');
+                  }
+                }}
+              >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#43606E]">Shipment Code</label>
-                    <input type="text" placeholder="e.g. SHP-900" className="w-full h-10 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20" />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#43606E]">Origin</label>
-                    <input type="text" placeholder="e.g. Delhi" className="w-full h-10 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20" />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#43606E]">Destination</label>
-                    <input type="text" placeholder="e.g. Mumbai" className="w-full h-10 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20" />
+                  <div className="space-y-2 sm:col-span-3">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#43606E]">Public Tracking Token</label>
+                    <input
+                      type="text"
+                      value={trackingQuery}
+                      onChange={(e) => setTrackingQuery(e.target.value)}
+                      placeholder="Paste 36-character tracking UUID (e.g. 550e8400-e29b-...)"
+                      className="w-full h-10 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm font-mono text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
+                    />
                   </div>
                 </div>
                 <button type="submit" className="w-full py-3 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] font-semibold hover:bg-[#16445C] transition-colors">
-                  Inspect Corridor
+                  Track Shipment
                 </button>
               </form>
             </div>
