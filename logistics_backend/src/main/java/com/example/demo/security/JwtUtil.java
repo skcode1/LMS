@@ -31,6 +31,9 @@ public class JwtUtil {
     public static final String TOKEN_USE_ACCESS = "access";
     public static final String TOKEN_USE_MFA_CHALLENGE = "mfa_challenge";
     public static final String TOKEN_USE_PASSWORD_CHANGE_ONLY = "password_change_only";
+    public static final String TOKEN_USE_MFA_SETUP_ONLY = "mfa_setup_only";
+    public static final String ISSUER = "virex-logi";
+    public static final String AUDIENCE = "virex-logi-api";
 
     private final String activeKeyId;
     private final SecretKey activeSigningKey;
@@ -127,13 +130,29 @@ public class JwtUtil {
 
     public String generateToken(String email, String role, int tokenVersion, boolean passwordExpired,
                                 String organizationId) {
+        return generateToken(
+                email,
+                role,
+                tokenVersion,
+                passwordExpired ? TOKEN_USE_PASSWORD_CHANGE_ONLY : TOKEN_USE_ACCESS,
+                organizationId
+        );
+    }
+
+    public String generateMfaSetupToken(String email, String role, int tokenVersion, String organizationId) {
+        return generateToken(email, role, tokenVersion, TOKEN_USE_MFA_SETUP_ONLY, organizationId);
+    }
+
+    private String generateToken(String email, String role, int tokenVersion, String tokenUse,
+                                 String organizationId) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessExpirationMs);
-        String tokenUse = passwordExpired ? TOKEN_USE_PASSWORD_CHANGE_ONLY : TOKEN_USE_ACCESS;
         String resolvedOrg = TenantContext.normalizeOrganizationId(organizationId);
         return Jwts.builder()
                 .header().keyId(activeKeyId).and()
                 .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject(email)
                 .claim("role", role)
                 .claim("org", resolvedOrg)
@@ -151,6 +170,8 @@ public class JwtUtil {
         return Jwts.builder()
                 .header().keyId(activeKeyId).and()
                 .id(UUID.randomUUID().toString())
+                .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject(email)
                 .claim("token_use", TOKEN_USE_MFA_CHALLENGE)
                 .issuedAt(now)
@@ -201,6 +222,10 @@ public class JwtUtil {
         return TOKEN_USE_PASSWORD_CHANGE_ONLY.equals(extractTokenUse(token));
     }
 
+    public boolean isMfaSetupOnlyToken(String token) {
+        return TOKEN_USE_MFA_SETUP_ONLY.equals(extractTokenUse(token));
+    }
+
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
@@ -227,6 +252,8 @@ public class JwtUtil {
 
         return Jwts.parser()
                 .keyLocator(keyLocator)
+                .requireIssuer(ISSUER)
+                .requireAudience(AUDIENCE)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
@@ -238,10 +265,12 @@ public class JwtUtil {
 
     public boolean validateToken(String token, CustomUserDetails userDetails) {
         final String email = extractEmail(token);
+        final String jti = extractJti(token);
         final String tokenUse = extractTokenUse(token);
         final int tokenVersion = extractTokenVersion(token);
         final String tokenOrg = extractOrganizationId(token);
-        return !TOKEN_USE_MFA_CHALLENGE.equals(tokenUse)
+        return jti != null && !jti.isBlank()
+                && !TOKEN_USE_MFA_CHALLENGE.equals(tokenUse)
                 && email.equals(userDetails.getUsername())
                 && tokenVersion == userDetails.getTokenVersion()
                 && tokenOrg.equals(userDetails.getOrganizationId())

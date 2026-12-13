@@ -4,7 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 
 public class ChangePasswordRequest {
 
-    @NotBlank
     private String currentPassword;
 
     @NotBlank

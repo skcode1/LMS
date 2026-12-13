@@ -26,6 +26,7 @@ public class DataSeeder implements CommandLineRunner {
     private final String adminPassword;
     private final String operatorEmail;
     private final String operatorPassword;
+    private final boolean requirePasswordChange;
 
     public DataSeeder(UserRepository userRepository,
                       PasswordEncoder passwordEncoder,
@@ -33,7 +34,7 @@ public class DataSeeder implements CommandLineRunner {
                       String adminPassword,
                       String operatorEmail,
                       String operatorPassword) {
-        this(userRepository, passwordEncoder, null, adminEmail, adminPassword, operatorEmail, operatorPassword);
+        this(userRepository, passwordEncoder, null, adminEmail, adminPassword, operatorEmail, operatorPassword, false);
     }
 
     @Autowired
@@ -53,7 +54,8 @@ public class DataSeeder implements CommandLineRunner {
                 resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getOperatorEmail() : null,
                         environment, "app.seed.operator-email"),
                 resolveSeedValue(appSecurityProperties != null ? appSecurityProperties.getSeed().getOperatorPassword() : null,
-                        environment, "app.seed.operator-password")
+                        environment, "app.seed.operator-password"),
+                appSecurityProperties != null && appSecurityProperties.getSeed().isRequirePasswordChange()
         );
     }
 
@@ -63,7 +65,8 @@ public class DataSeeder implements CommandLineRunner {
                        String adminEmail,
                        String adminPassword,
                        String operatorEmail,
-                       String operatorPassword) {
+                       String operatorPassword,
+                       boolean requirePasswordChange) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicyValidator = passwordPolicyValidator;
@@ -71,6 +74,7 @@ public class DataSeeder implements CommandLineRunner {
         this.adminPassword = adminPassword;
         this.operatorEmail = operatorEmail;
         this.operatorPassword = operatorPassword;
+        this.requirePasswordChange = requirePasswordChange;
     }
 
     private static String resolveSeedValue(String fromProps, Environment environment, String legacyKey) {
@@ -102,6 +106,7 @@ public class DataSeeder implements CommandLineRunner {
 
         User user = new User(normalizedEmail, passwordEncoder.encode(rawPassword), role);
         user.setPasswordChangedAt(Instant.now());
+        user.setMustChangePassword(requirePasswordChange);
         User saved = userRepository.save(user);
         if (passwordPolicyValidator != null && saved != null && saved.getId() != null) {
             passwordPolicyValidator.recordPasswordHash(saved.getId(), saved.getPassword());

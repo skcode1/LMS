@@ -125,6 +125,7 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
         validateRedisConfig(violations, isProd);
         validateSeedCredentials(violations);
         validateCorsOrigins(violations, isProd);
+        validateWebSocketOrigins(violations, isProd);
         validateOsrmEndpoint(violations, isProd);
         validateRoutingSpeedConfig(violations, isProd);
         validateNoDemoSeedInProduction(violations, isProd);
@@ -416,6 +417,31 @@ public class ProductionConfigurationValidator implements SmartInitializingSingle
                 }
                 if (lower.contains("localhost") || lower.contains("127.0.0.1")) {
                     violations.add("CORS_ALLOWED_ORIGINS must not allow localhost or 127.0.0.1 in production");
+                }
+            }
+        }
+    }
+
+    private void validateWebSocketOrigins(List<String> violations, boolean isProd) {
+        String wsOriginsCsv = environment.getProperty("app.websocket.allowed-origins", "");
+        if (wsOriginsCsv.isBlank()) {
+            return;
+        }
+        for (String entry : wsOriginsCsv.split("\\s*,\\s*")) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            String origin = entry.trim();
+            String lower = origin.toLowerCase(Locale.ROOT);
+            if ("*".equals(origin) || lower.contains("*")) {
+                violations.add("WS_ALLOWED_ORIGINS must not contain wildcard '*'");
+            }
+            if (isProd) {
+                if (!lower.startsWith("https://")) {
+                    violations.add("WS_ALLOWED_ORIGINS must use https:// in production (invalid origin=" + origin + ")");
+                }
+                if (lower.contains("localhost") || lower.contains("127.0.0.1")) {
+                    violations.add("WS_ALLOWED_ORIGINS must not allow localhost or 127.0.0.1 in production");
                 }
             }
         }

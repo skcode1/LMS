@@ -52,6 +52,8 @@ public class OAuth2FailureHandler implements AuthenticationFailureHandler {
             case "oauth_email_unverified" -> "oauth_unverified_email";
             case "oauth_email_missing" -> "oauth_email_missing";
             case "account_disabled" -> "account_disabled";
+            case "account_locked" -> "account_locked";
+            case "oauth_privileged_role_blocked" -> "oauth_privileged_blocked";
             case "invalid_request", "invalid_grant" -> "invalid_state";
             default -> "oauth_failed";
         };
@@ -59,7 +61,6 @@ public class OAuth2FailureHandler implements AuthenticationFailureHandler {
         String redirectUrl = UriComponentsBuilder.fromUriString(frontendUrl)
                 .path("/login")
                 .queryParam("error", frontendError)
-                .queryParam("description", errorDescription != null ? errorDescription : "")
                 .build()
                 .encode()
                 .toUriString();

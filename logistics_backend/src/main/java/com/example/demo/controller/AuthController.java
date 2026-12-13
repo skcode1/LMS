@@ -6,6 +6,7 @@ import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.MfaCodeRequest;
 import com.example.demo.dto.MfaDisableRequest;
 import com.example.demo.dto.MfaVerifyRequest;
+import com.example.demo.dto.OAuthExchangeRequest;
 import com.example.demo.dto.RegisterRequest;
 import com.example.demo.dto.UserSessionDto;
 import com.example.demo.entity.SecurityAuditEventType;
@@ -20,6 +21,7 @@ import com.example.demo.security.JwtProperties;
 import com.example.demo.security.JwtUtil;
 import com.example.demo.security.LoginProtectionService;
 import com.example.demo.security.MfaService;
+import com.example.demo.security.OAuth2OneTimeCodeService;
 import com.example.demo.security.PasswordPolicyValidator;
 import com.example.demo.security.RefreshTokenService;
 import com.example.demo.security.SecurityAuditService;
@@ -83,12 +85,18 @@ public class AuthController {
     private final AuthCookieService authCookieService;
     private final CorsConfiguration allowedOriginValidator;
     private ClientIpResolver clientIpResolver = ClientIpResolver.defaultUntrusted();
+    private OAuth2OneTimeCodeService oAuth2OneTimeCodeService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setClientIpResolver(ClientIpResolver clientIpResolver) {
         if (clientIpResolver != null) {
             this.clientIpResolver = clientIpResolver;
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOAuth2OneTimeCodeService(OAuth2OneTimeCodeService oAuth2OneTimeCodeService) {
+        this.oAuth2OneTimeCodeService = oAuth2OneTimeCodeService;
     }
 
     public AuthController(AuthenticationManager authenticationManager,
@@ -192,8 +200,45 @@ public class AuthController {
             return issuePasswordExpiredResponse(user, ipAddress, userAgent);
         }
 
+        if (isMfaEnrollmentRequired(user)) {
+            return issueMfaEnrollmentRequiredResponse(user, ipAddress, userAgent);
+        }
+
         return issueAuthenticatedSession(
                 user, ipAddress, userAgent, SecurityAuditEventType.LOGIN_SUCCESS, "Password authentication succeeded");
+    }
+
+    @PostMapping("/oauth/exchange")
+    public ResponseEntity<AuthResponse> exchangeOAuthCode(@Valid @RequestBody OAuthExchangeRequest request,
+                                                          HttpServletRequest httpRequest) {
+        String ipAddress = resolveClientIp(httpRequest);
+        String userAgent = resolveUserAgent(httpRequest);
+        loginProtectionService.checkRateLimit("oauth_exchange", ipAddress, null, userAgent);
+
+        if (oAuth2OneTimeCodeService == null) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        Long userId = oAuth2OneTimeCodeService.consumeCode(request.getCode());
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null || !user.isEnabled() || user.getRole() != User.Role.CUSTOMER) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(Instant.now())) {
+            return ResponseEntity.status(HttpStatus.LOCKED).build();
+        }
+        if (user.isMfaEnabled()) {
+            String challengeToken = jwtUtil.generateMfaChallengeToken(user.getEmail());
+            return ResponseEntity.ok(
+                    AuthResponse.mfaChallenge(challengeToken, user.getEmail(), user.getRole().name()));
+        }
+        if (isPasswordExpired(user)) {
+            return issuePasswordExpiredResponse(user, ipAddress, userAgent);
+        }
+        return issueAuthenticatedSession(
+                user, ipAddress, userAgent, SecurityAuditEventType.LOGIN_SUCCESS, "Google OAuth2 login succeeded");
     }
 
     @PostMapping("/mfa/verify")
@@ -259,6 +304,10 @@ public class AuthController {
             return issuePasswordExpiredResponse(user, ipAddress, userAgent);
         }
 
+        if (isMfaEnrollmentRequired(user)) {
+            return issueMfaEnrollmentRequiredResponse(user, ipAddress, userAgent);
+        }
+
         return issueAuthenticatedSession(
                 user, ipAddress, userAgent, SecurityAuditEventType.LOGIN_SUCCESS, "Two-factor login completed");
     }
@@ -272,8 +321,9 @@ public class AuthController {
 
         loginProtectionService.checkRateLimit("register", ipAddress, normalizedEmail, userAgent);
 
-        if (userRepository.existsByEmail(normalizedEmail)) {
-            throw new IllegalArgumentException("Email already registered");
+        if (userRepository.existsByEmail(normalizedEmail)
+                || userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new IllegalArgumentException("Unable to complete registration with the provided details");
         }
 
         passwordPolicyValidator.validate(request.getPassword(), normalizedEmail, ipAddress, userAgent);
@@ -461,7 +511,9 @@ public class AuthController {
         String ipAddress = resolveClientIp(httpRequest);
         String userAgent = resolveUserAgent(httpRequest);
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())
+        boolean passwordVerified = user.getPassword() == null
+                || (request.getPassword() != null && passwordEncoder.matches(request.getPassword(), user.getPassword()));
+        if (!passwordVerified
                 || !mfaService.verifyTotpOrConsumeRecoveryCode(user, request.getCode())) {
             auditService.record(SecurityAuditEventType.MFA_VERIFY_FAILED, user.getEmail(), user.getEmail(),
                     user.getRole().name(), null, ipAddress, userAgent,
@@ -492,7 +544,8 @@ public class AuthController {
         String ipAddress = resolveClientIp(httpRequest);
         String userAgent = resolveUserAgent(httpRequest);
 
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+        if (user.getPassword() != null && (request.getCurrentPassword() == null
+                || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword()))) {
             auditService.record(SecurityAuditEventType.PASSWORD_REJECTED, user.getEmail(), user.getEmail(),
                     user.getRole().name(), null, ipAddress, userAgent,
                     "FAILURE", "Current password verification failed", "Current password verification failed");
@@ -540,6 +593,36 @@ public class AuthController {
             return false;
         }
         return user.getPasswordChangedAt().plus(maxAgeDays, ChronoUnit.DAYS).isBefore(Instant.now());
+    }
+
+    private boolean isMfaEnrollmentRequired(User user) {
+        if (appSecurityProperties == null || !appSecurityProperties.getMfa().isRequireForPrivileged()) {
+            return false;
+        }
+        return (user.getRole() == User.Role.ADMIN || user.getRole() == User.Role.OPERATOR)
+                && !user.isMfaEnabled();
+    }
+
+    private ResponseEntity<AuthResponse> issueMfaEnrollmentRequiredResponse(User user,
+                                                                            String ipAddress,
+                                                                            String userAgent) {
+        String orgId = TenantContext.normalizeOrganizationId(user.getOrganizationId());
+        String restrictedToken = jwtUtil.generateMfaSetupToken(
+                user.getEmail(), user.getRole().name(), user.getTokenVersion(), orgId);
+        auditService.record(
+                SecurityAuditEventType.MFA_VERIFY_FAILED,
+                user.getEmail(),
+                user.getEmail(),
+                user.getRole().name(),
+                null,
+                ipAddress,
+                userAgent,
+                "FAILURE",
+                "MFA enrollment required for privileged role",
+                "Issued restricted mfa-setup-only session"
+        );
+        return ResponseEntity.ok(
+                AuthResponse.mfaEnrollmentRequired(restrictedToken, UserSessionDto.fromUser(user, false, true)));
     }
 
     private ResponseEntity<AuthResponse> issuePasswordExpiredResponse(User user,
@@ -667,6 +750,13 @@ public class AuthController {
             } catch (IllegalArgumentException ex) {
                 return false;
             }
+        }
+        String userAgent = request.getHeader("User-Agent");
+        if (userAgent != null && (userAgent.contains("Mozilla/") || userAgent.contains("Chrome/")
+                || userAgent.contains("Safari/") || userAgent.contains("Firefox/"))) {
+            log.warn("Rejected browser cookie auth request missing Origin and Referer on path={}",
+                    request.getRequestURI());
+            return false;
         }
         return true;
     }

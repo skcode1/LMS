@@ -37,17 +37,20 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String uri = request.getRequestURI();
-        if (uri == null || !uri.startsWith("/api/")) {
+        if (uri == null) {
             return true;
         }
-        // OAuth2 endpoints are never rate-limited by this filter.
         if (uri.startsWith("/oauth2/") || uri.startsWith("/login/oauth2/")) {
+            return false;
+        }
+        if (!uri.startsWith("/api/")) {
             return true;
         }
-        // Auth login/register/mfa endpoints are protected by LoginProtectionService's stricter checks.
+        // Auth login/register/mfa/oauth-exchange endpoints are protected by LoginProtectionService's stricter checks.
         return uri.equals("/api/auth/login")
                 || uri.equals("/api/auth/register")
-                || uri.equals("/api/auth/mfa/verify");
+                || uri.equals("/api/auth/mfa/verify")
+                || uri.equals("/api/auth/oauth/exchange");
     }
 
     @Override
@@ -66,11 +69,16 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                 && !(auth instanceof AnonymousAuthenticationToken)
                 && auth.getName() != null;
 
+        String uri = request.getRequestURI();
+        boolean isOAuthPath = uri != null && (uri.startsWith("/oauth2/") || uri.startsWith("/login/oauth2/"));
         boolean isWrite = WRITE_METHODS.contains(request.getMethod());
         ApiRateLimitProperties props = rateLimitService.getProperties();
         String tier;
         int limit;
-        if (isWrite) {
+        if (isOAuthPath) {
+            tier = "oauth";
+            limit = props.getAnonymousRequestsPerMinute();
+        } else if (isWrite) {
             tier = "write";
             limit = props.getWriteRequestsPerMinute();
         } else if (isAuthenticated) {
@@ -81,7 +89,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             limit = props.getAnonymousRequestsPerMinute();
         }
 
-        String subjectKey = isAuthenticated ? auth.getName() : resolveClientIp(request);
+        String subjectKey = (isAuthenticated && !isOAuthPath) ? auth.getName() : resolveClientIp(request);
         ApiRateLimitService.RateLimitResult result = rateLimitService.check(tier, subjectKey, limit);
 
         response.setHeader("X-RateLimit-Limit", String.valueOf(result.limit()));

@@ -69,9 +69,11 @@ public class MfaService {
                 && appSecurityProperties.getMfaEncryptionKey() != null
                 && !appSecurityProperties.getMfaEncryptionKey().isBlank())
                 ? appSecurityProperties.getMfaEncryptionKey()
-                : (jwtProperties != null && jwtProperties.getSecret() != null
-                        ? jwtProperties.getSecret()
-                        : "default-mfa-encryption-key-material");
+                : (jwtProperties != null ? jwtProperties.getSecret() : null);
+        if (keyMaterial == null || keyMaterial.isBlank()) {
+            throw new IllegalStateException(
+                    "MFA encryption key material must be configured via MFA_ENCRYPTION_KEY or JWT_SECRET");
+        }
         this.aesGcmKey = deriveAesKey(keyMaterial);
     }
 

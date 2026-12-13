@@ -221,10 +221,12 @@ app:
       refresh-token-ttl: ${JWT_REFRESH_TTL:7d}
     mfa:
       encryption-key: ${MFA_ENCRYPTION_KEY:${APP_MFA_ENCRYPTION_KEY:}}
+      require-for-privileged: ${APP_SECURITY_MFA_REQUIRE_FOR_PRIVILEGED:true}
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
     seed:
       load-demo-data: ${APP_SEED_LOAD_DEMO_DATA:false}
+      require-password-change: ${APP_SEED_REQUIRE_PASSWORD_CHANGE:true}
       admin-email: ${SEED_ADMIN_EMAIL:}
       admin-password: ${SEED_ADMIN_PASSWORD:}
       operator-email: ${SEED_OPERATOR_EMAIL:}

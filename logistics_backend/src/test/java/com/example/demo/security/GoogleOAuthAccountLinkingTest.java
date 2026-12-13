@@ -35,7 +35,7 @@ class GoogleOAuthAccountLinkingTest {
     private UserRepository userRepository;
 
     @Test
-    void existingOperatorAccountLinksGoogleIdAndPreservesRole() {
+    void existingPrivilegedAccountIsBlockedFromSilentOAuthLinking() {
         User existing = new User("Admin.User@Virex.com", "$2a$10$hash", User.Role.ADMIN);
         existing.setId(42L);
         existing.setOrganizationId("DEFAULT");
@@ -43,22 +43,40 @@ class GoogleOAuthAccountLinkingTest {
         when(userRepository.findByGoogleId("sub-123")).thenReturn(java.util.Optional.empty());
         when(userRepository.findByEmailIgnoreCaseForUpdate("admin.user@virex.com"))
                 .thenReturn(java.util.Optional.of(existing));
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CustomOidcUserService service = new CustomOidcUserService(userRepository);
         OidcUser googleUser = buildOidcUser("sub-123", "Admin.User@Virex.com", true);
 
-        OidcUser linked = service.createOrLinkOAuthAccount(
-                googleUser, "sub-123", "admin.user@virex.com", "Admin User", "https://pic.test/a.png");
+        assertThatThrownBy(() -> service.createOrLinkOAuthAccount(
+                googleUser, "sub-123", "admin.user@virex.com", "Admin User", "https://pic.test/a.png"))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .hasMessageContaining("Privileged accounts");
+    }
 
-        assertThat(existing.getId()).isEqualTo(42L);
-        assertThat(existing.getRole()).isEqualTo(User.Role.ADMIN);
-        assertThat(existing.getGoogleId()).isEqualTo("sub-123");
+    @Test
+    void existingCustomerAccountLinksGoogleIdAndPreservesRole() {
+        User existing = new User("Cust.User@Virex.com", "$2a$10$hash", User.Role.CUSTOMER);
+        existing.setId(43L);
+        existing.setOrganizationId("DEFAULT");
+
+        when(userRepository.findByGoogleId("sub-456")).thenReturn(java.util.Optional.empty());
+        when(userRepository.findByEmailIgnoreCaseForUpdate("cust.user@virex.com"))
+                .thenReturn(java.util.Optional.of(existing));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CustomOidcUserService service = new CustomOidcUserService(userRepository);
+        OidcUser googleUser = buildOidcUser("sub-456", "Cust.User@Virex.com", true);
+
+        OidcUser linked = service.createOrLinkOAuthAccount(
+                googleUser, "sub-456", "cust.user@virex.com", "Cust User", "https://pic.test/a.png");
+
+        assertThat(existing.getId()).isEqualTo(43L);
+        assertThat(existing.getRole()).isEqualTo(User.Role.CUSTOMER);
+        assertThat(existing.getGoogleId()).isEqualTo("sub-456");
         assertThat(existing.isEmailVerified()).isTrue();
-        assertThat(existing.getPassword()).isEqualTo("$2a$10$hash");
         assertThat(linked.getAuthorities())
                 .extracting(Object::toString)
-                .contains("ROLE_ADMIN");
+                .contains("ROLE_CUSTOMER");
     }
 
     @Test
@@ -98,21 +116,18 @@ class GoogleOAuthAccountLinkingTest {
     }
 
     @Test
-    void successHandlerIssuesJwtWithTokenVersionAndRedirectsToCallback() throws Exception {
-        JwtUtil jwtUtil = new JwtUtil(
-                "0123456789abcdef0123456789abcdef0123456789abcdef",
-                "v1", "", 900000L, 300000L);
-        User user = new User("op@virex.com", null, User.Role.OPERATOR);
+    void successHandlerIssuesOneTimeOpaqueCodeWithoutJwtOrPiiInRedirectUrl() throws Exception {
+        User user = new User("cust@virex.com", null, User.Role.CUSTOMER);
         user.setId(7L);
         user.setTokenVersion(3);
-        user.setOrganizationId("ACME");
+        user.setOrganizationId("DEFAULT");
 
         when(userRepository.findByGoogleId("sub-7")).thenReturn(java.util.Optional.of(user));
-
+        OAuth2OneTimeCodeService codeService = new OAuth2OneTimeCodeService();
         OAuth2SuccessHandler handler = new OAuth2SuccessHandler(
-                jwtUtil, userRepository, null, null, null, null, "http://localhost:5173");
+                userRepository, codeService, "http://localhost:5173");
 
-        OidcUser principal = buildOidcUser("sub-7", "op@virex.com", true);
+        OidcUser principal = buildOidcUser("sub-7", "cust@virex.com", true);
         Authentication auth = mock(Authentication.class);
         when(auth.getPrincipal()).thenReturn(principal);
 
@@ -124,10 +139,11 @@ class GoogleOAuthAccountLinkingTest {
         String redirect = response.getRedirectedUrl();
         assertThat(redirect)
                 .startsWith("http://localhost:5173/oauth/callback?")
-                .contains("token=")
-                .contains("email=op@virex.com")
-                .contains("role=OPERATOR")
-                .contains("provider=google");
+                .contains("code=")
+                .contains("provider=google")
+                .doesNotContain("token=")
+                .doesNotContain("email=")
+                .doesNotContain("role=");
 
         verify(userRepository).findByGoogleId("sub-7");
     }

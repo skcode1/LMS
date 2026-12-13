@@ -231,9 +231,25 @@ public class LoginProtectionService {
         }
     }
 
+    private static final int MAX_FALLBACK_BUCKETS = 10_000;
+
     private long checkFallbackRateLimit(String key, int maxAttempts, int windowSeconds) {
         Instant now = Instant.now();
         Instant cutoff = now.minusSeconds(windowSeconds);
+        if (fallbackWindows.size() >= MAX_FALLBACK_BUCKETS) {
+            fallbackWindows.entrySet().removeIf(entry -> {
+                Deque<Instant> q = entry.getValue();
+                synchronized (q) {
+                    while (!q.isEmpty() && q.peekFirst().isBefore(cutoff)) {
+                        q.pollFirst();
+                    }
+                    return q.isEmpty();
+                }
+            });
+            if (fallbackWindows.size() >= MAX_FALLBACK_BUCKETS) {
+                fallbackWindows.clear();
+            }
+        }
         Deque<Instant> timestamps = fallbackWindows.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (timestamps) {
             while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {

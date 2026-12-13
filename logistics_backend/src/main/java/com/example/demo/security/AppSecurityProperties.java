@@ -174,6 +174,7 @@ public class AppSecurityProperties {
 
     public static class Mfa {
         private String encryptionKey = "";
+        private boolean requireForPrivileged = false;
 
         public String getEncryptionKey() {
             return encryptionKey;
@@ -181,6 +182,14 @@ public class AppSecurityProperties {
 
         public void setEncryptionKey(String encryptionKey) {
             this.encryptionKey = encryptionKey;
+        }
+
+        public boolean isRequireForPrivileged() {
+            return requireForPrivileged;
+        }
+
+        public void setRequireForPrivileged(boolean requireForPrivileged) {
+            this.requireForPrivileged = requireForPrivileged;
         }
     }
 
@@ -198,6 +207,7 @@ public class AppSecurityProperties {
 
     public static class Seed {
         private boolean loadDemoData = false;
+        private boolean requirePasswordChange = false;
         private String adminEmail = "";
         private String adminPassword = "";
         private String operatorEmail = "";
@@ -209,6 +219,14 @@ public class AppSecurityProperties {
 
         public void setLoadDemoData(boolean loadDemoData) {
             this.loadDemoData = loadDemoData;
+        }
+
+        public boolean isRequirePasswordChange() {
+            return requirePasswordChange;
+        }
+
+        public void setRequirePasswordChange(boolean requirePasswordChange) {
+            this.requirePasswordChange = requirePasswordChange;
         }
 
         public String getAdminEmail() {

@@ -132,6 +132,18 @@ public class CustomOidcUserService extends OidcUserService {
                             "User account is disabled. Contact an administrator.",
                             null));
         }
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(java.time.Instant.now())) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("ACCOUNT_LOCKED",
+                            "User account is temporarily locked. Try again later.",
+                            null));
+        }
+        if (user.getRole() != Role.CUSTOMER) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("OAUTH_PRIVILEGED_ROLE_BLOCKED",
+                            "Privileged accounts must sign in via portal credentials and MFA.",
+                            null));
+        }
     }
 
     private OidcUser buildOidcUser(User user, OidcUser oidcUser) {

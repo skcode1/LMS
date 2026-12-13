@@ -11,6 +11,7 @@ public class UserSessionDto {
     private String organizationId;
     private boolean mfaEnabled;
     private boolean mustChangePassword;
+    private boolean mfaEnrollmentRequired;
 
     public UserSessionDto() {
     }
@@ -30,7 +31,11 @@ public class UserSessionDto {
     }
 
     public static UserSessionDto fromUser(User user, boolean passwordExpired) {
-        return new UserSessionDto(
+        return fromUser(user, passwordExpired, false);
+    }
+
+    public static UserSessionDto fromUser(User user, boolean passwordExpired, boolean mfaEnrollmentRequired) {
+        UserSessionDto dto = new UserSessionDto(
                 user.getId(),
                 user.getEmail(),
                 user.getRole().name(),
@@ -38,6 +43,8 @@ public class UserSessionDto {
                 user.isMfaEnabled(),
                 passwordExpired || user.isMustChangePassword()
         );
+        dto.setMfaEnrollmentRequired(mfaEnrollmentRequired);
+        return dto;
     }
 
     public Long getId() {
@@ -86,5 +93,13 @@ public class UserSessionDto {
 
     public void setMustChangePassword(boolean mustChangePassword) {
         this.mustChangePassword = mustChangePassword;
+    }
+
+    public boolean isMfaEnrollmentRequired() {
+        return mfaEnrollmentRequired;
+    }
+
+    public void setMfaEnrollmentRequired(boolean mfaEnrollmentRequired) {
+        this.mfaEnrollmentRequired = mfaEnrollmentRequired;
     }
 }

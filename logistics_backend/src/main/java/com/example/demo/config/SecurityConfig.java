@@ -279,7 +279,10 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
-                                "/api/auth/mfa/verify"
+                                "/api/auth/mfa/verify",
+                                "/api/auth/oauth/exchange",
+                                "/api/public/tracking/**",
+                                "/api/tracking/status"
                         ).permitAll()
                         .requestMatchers(
                                 "/api/auth/me",
@@ -506,7 +509,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(12);
     }
 
     @Bean

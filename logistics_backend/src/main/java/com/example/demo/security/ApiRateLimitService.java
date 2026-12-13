@@ -23,6 +23,7 @@ public class ApiRateLimitService {
 
     private static final String REDIS_PREFIX = "lms:api:rl:";
     private static final int WINDOW_SECONDS = 60;
+    private static final int MAX_FALLBACK_BUCKETS = 10_000;
 
     private final ApiRateLimitProperties properties;
     private final StringRedisTemplate redisTemplate;
@@ -73,6 +74,7 @@ public class ApiRateLimitService {
     private RateLimitResult checkInMemory(String bucketKey, int limit) {
         Instant now = Instant.now();
         Instant cutoff = now.minusSeconds(WINDOW_SECONDS);
+        pruneFallbackIfNeeded(cutoff);
         Deque<Instant> timestamps = fallbackWindows.computeIfAbsent(bucketKey, k -> new ArrayDeque<>());
         synchronized (timestamps) {
             while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
@@ -88,6 +90,24 @@ public class ApiRateLimitService {
             timestamps.addLast(now);
             long remaining = Math.max(0L, limit - timestamps.size());
             return new RateLimitResult(true, limit, remaining, WINDOW_SECONDS);
+        }
+    }
+
+    private void pruneFallbackIfNeeded(Instant cutoff) {
+        if (fallbackWindows.size() < MAX_FALLBACK_BUCKETS) {
+            return;
+        }
+        fallbackWindows.entrySet().removeIf(entry -> {
+            Deque<Instant> q = entry.getValue();
+            synchronized (q) {
+                while (!q.isEmpty() && q.peekFirst().isBefore(cutoff)) {
+                    q.pollFirst();
+                }
+                return q.isEmpty();
+            }
+        });
+        if (fallbackWindows.size() >= MAX_FALLBACK_BUCKETS) {
+            fallbackWindows.clear();
         }
     }
 

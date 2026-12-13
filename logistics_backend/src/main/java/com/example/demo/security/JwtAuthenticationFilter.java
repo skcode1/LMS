@@ -137,7 +137,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.equals("/api/auth/register")
                 || path.equals("/api/auth/refresh")
                 || path.equals("/api/auth/logout")
-                || path.equals("/api/auth/mfa/verify"))) {
+                || path.equals("/api/auth/mfa/verify")
+                || path.equals("/api/auth/oauth/exchange"))) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -148,6 +149,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPasswordRotationPath(String path) {
         return "/api/auth/change-password".equals(path)
+                || "/api/auth/me".equals(path)
+                || "/api/auth/logout".equals(path)
+                || "/api/auth/logout-all".equals(path);
+    }
+
+    private boolean isMfaSetupPath(String path) {
+        return "/api/auth/mfa/setup".equals(path)
+                || "/api/auth/mfa/enable".equals(path)
+                || "/api/auth/mfa/status".equals(path)
                 || "/api/auth/me".equals(path)
                 || "/api/auth/logout".equals(path)
                 || "/api/auth/logout-all".equals(path);
