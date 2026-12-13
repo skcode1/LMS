@@ -14,13 +14,17 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
     public static final String CORRELATION_ID_HEADER = "X-Correlation-ID";
     private static final String CORRELATION_ID_MDC_KEY = "correlationId";
+    private static final java.util.regex.Pattern VALID_CORRELATION_ID =
+            java.util.regex.Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String correlationId = request.getHeader(CORRELATION_ID_HEADER);
-        if (correlationId == null || correlationId.isBlank()) {
+        if (correlationId == null || !VALID_CORRELATION_ID.matcher(correlationId.trim()).matches()) {
             correlationId = UUID.randomUUID().toString();
+        } else {
+            correlationId = correlationId.trim();
         }
         MDC.put(CORRELATION_ID_MDC_KEY, correlationId);
         response.setHeader(CORRELATION_ID_HEADER, correlationId);

@@ -124,7 +124,11 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
      * Broadcasts a payload to all subscribers of a STOMP topic across every backend node.
      */
     public void broadcast(String destination, Object payload) {
-        publish(new WebSocketBroadcastMessage(destination, payload, null, nodeId, Instant.now()));
+        publish(new WebSocketBroadcastMessage(destination, payload, null, nodeId, Instant.now(), null));
+    }
+
+    public void broadcastToOrganization(String organizationId, String destination, Object payload) {
+        publish(new WebSocketBroadcastMessage(destination, payload, null, nodeId, Instant.now(), organizationId));
     }
 
     /**
@@ -172,6 +176,13 @@ public class RedisWebSocketBridge implements MessageListener, SmartLifecycle {
 
     void deliverLocally(WebSocketBroadcastMessage event) {
         if (event.destination() == null || event.destination().isBlank()) {
+            return;
+        }
+        if (event.organizationId() != null && !event.organizationId().isBlank()
+                && event.destination().startsWith("/topic/org/")
+                && !event.destination().startsWith("/topic/org/" + event.organizationId() + "/")) {
+            log.warn("Dropped cross-organization WebSocket delivery org={} destination={}",
+                    event.organizationId(), event.destination());
             return;
         }
         if (event.targetUser() != null && !event.targetUser().isBlank()) {

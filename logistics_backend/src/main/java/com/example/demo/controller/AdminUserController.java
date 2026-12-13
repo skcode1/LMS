@@ -96,7 +96,7 @@ public class AdminUserController {
         String targetOrg = (request.getOrganizationId() != null && !request.getOrganizationId().isBlank())
                 ? TenantContext.normalizeOrganizationId(request.getOrganizationId())
                 : callerOrg;
-        if (!TenantContext.DEFAULT_ORGANIZATION_ID.equals(callerOrg) && !callerOrg.equals(targetOrg)) {
+        if (!callerOrg.equals(targetOrg)) {
             throw new AccessDeniedException("Cross-organization user provisioning is forbidden");
         }
         OrganizationRepository orgRepo = organizationRepositoryProvider != null
@@ -158,8 +158,9 @@ public class AdminUserController {
                                            Authentication authentication,
                                            HttpServletRequest httpRequest) {
         User target = userRepository.findById(id)
+                .filter(u -> TenantContext.resolveCurrentOrganizationId().equals(
+                        TenantContext.normalizeOrganizationId(u.getOrganizationId())))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
-        TenantContext.assertSameOrganization(target.getOrganizationId(), "User#" + id);
 
         String adminPrincipal = authentication != null ? authentication.getName() : "unknown";
         String ipAddress = resolveClientIp(httpRequest);
@@ -175,8 +176,9 @@ public class AdminUserController {
                                                    Authentication authentication,
                                                    HttpServletRequest httpRequest) {
         User target = userRepository.findById(id)
+                .filter(u -> TenantContext.resolveCurrentOrganizationId().equals(
+                        TenantContext.normalizeOrganizationId(u.getOrganizationId())))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
-        TenantContext.assertSameOrganization(target.getOrganizationId(), "User#" + id);
 
         target.incrementTokenVersion();
         userRepository.save(target);

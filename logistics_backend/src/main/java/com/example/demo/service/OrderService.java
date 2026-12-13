@@ -15,6 +15,7 @@ import com.example.demo.exception.InvalidStateTransitionException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.OrderRepository;
+import com.example.demo.security.AuditHmacService;
 import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
@@ -84,7 +85,10 @@ public class OrderService {
         Sort sortObj = SortAllowListValidator.buildSort(sort, dir, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, cappedSize, sortObj);
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Order> orders = orderRepository.findByOrganizationId(orgId, pageable);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Order> orders = customerOwnerId != null
+                ? orderRepository.findByOrganizationIdAndOwnerUserId(orgId, customerOwnerId, pageable)
+                : orderRepository.findByOrganizationId(orgId, pageable);
         return mapPage(orders);
     }
 
@@ -94,14 +98,22 @@ public class OrderService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Order> orders = orderRepository.searchByKeywordAndOrganizationId(keyword, orgId, pageable);
+        String escaped = AuditHmacService.escapeLikeWildcards(keyword);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Order> orders = customerOwnerId != null
+                ? orderRepository.searchByKeywordAndOrganizationIdAndOwnerUserId(
+                        escaped, orgId, customerOwnerId, pageable)
+                : orderRepository.searchByKeywordAndOrganizationId(escaped, orgId, pageable);
         return mapPage(orders);
     }
 
     @Transactional(readOnly = true)
     public OrderDto findById(Long id) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Order order = orderRepository.findByIdAndOrganizationId(id, orgId)
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Order order = (customerOwnerId != null
+                ? orderRepository.findByIdAndOrganizationIdAndOwnerUserId(id, orgId, customerOwnerId)
+                : orderRepository.findByIdAndOrganizationId(id, orgId))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
         return toDto(order);
     }
@@ -113,8 +125,20 @@ public class OrderService {
         Status s = Status.valueOf(status.toUpperCase());
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Order> orders = orderRepository.findByOrganizationIdAndStatus(orgId, s, pageable);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Order> orders = customerOwnerId != null
+                ? orderRepository.findByOrganizationIdAndOwnerUserIdAndStatus(orgId, customerOwnerId, s, pageable)
+                : orderRepository.findByOrganizationIdAndStatus(orgId, s, pageable);
         return mapPage(orders);
+    }
+
+    private Long resolveCustomerOwnerIdOrNull() {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == com.example.demo.entity.User.Role.CUSTOMER) {
+            return currentUser.getId() != null ? currentUser.getId() : -1L;
+        }
+        return null;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

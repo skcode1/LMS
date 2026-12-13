@@ -1,5 +1,6 @@
 package com.example.demo.telemetry;
 
+import com.example.demo.security.TenantContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.Map;
@@ -29,6 +30,7 @@ public class TelemetryPublisher {
                 "type", type,
                 "description", description,
                 "entityId", entityId != null ? entityId : "",
+                "organizationId", TenantContext.resolveCurrentOrganizationId(),
                 "timestamp", Instant.now().toString()
         );
         try {

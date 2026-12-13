@@ -31,6 +31,7 @@ import org.springframework.util.AntPathMatcher;
 public class StompSecurityChannelInterceptor implements ChannelInterceptor {
 
     static final String SESSION_JWT_EXP_ATTR = "jwtExpirationInstant";
+    static final String SESSION_JWT_JTI_ATTR = "jwtJti";
     private static final String BEARER_PREFIX = "Bearer ";
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
@@ -103,8 +104,8 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             if (!jwtUtil.validateToken(token, userDetails)) {
                 throw new AccessDeniedException("Invalid or expired JWT token");
             }
-            if (jwtUtil.isPasswordChangeOnlyToken(token)) {
-                throw new AccessDeniedException("Password rotation required before WebSocket access");
+            if (jwtUtil.isPasswordChangeOnlyToken(token) || jwtUtil.isMfaSetupOnlyToken(token)) {
+                throw new AccessDeniedException("Account setup/rotation required before WebSocket access");
             }
 
             UsernamePasswordAuthenticationToken authentication =
@@ -113,8 +114,13 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
 
             Date expiration = jwtUtil.extractExpiration(token);
             Map<String, Object> sessionAttrs = accessor.getSessionAttributes();
-            if (expiration != null && sessionAttrs != null) {
-                sessionAttrs.put(SESSION_JWT_EXP_ATTR, expiration.toInstant());
+            if (sessionAttrs != null) {
+                if (expiration != null) {
+                    sessionAttrs.put(SESSION_JWT_EXP_ATTR, expiration.toInstant());
+                }
+                if (jti != null && !jti.isBlank()) {
+                    sessionAttrs.put(SESSION_JWT_JTI_ATTR, jti);
+                }
             }
 
             log.debug("Authenticated STOMP session for user={} role={}", email, userDetails.getRole());
@@ -147,10 +153,20 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
             requireAnyRole(auth, destination, Set.of("ROLE_ADMIN", "ROLE_OPERATOR"));
             return;
         }
-        if ("/topic/telemetry".equals(destination)
-                || "/topic/shipments".equals(destination)
-                || PATH_MATCHER.match("/topic/shipments/*", destination)) {
-            return;
+        if (destination.startsWith("/topic/org/")) {
+            requireAnyRole(auth, destination, Set.of("ROLE_ADMIN", "ROLE_OPERATOR"));
+            String callerOrg = resolveOrganizationId(auth);
+            String prefix = "/topic/org/" + callerOrg + "/";
+            if (!destination.startsWith(prefix)) {
+                throw new AccessDeniedException("Cross-organization STOMP subscription denied: " + destination);
+            }
+            String subPath = destination.substring(prefix.length());
+            if ("telemetry".equals(subPath)
+                    || "shipments".equals(subPath)
+                    || PATH_MATCHER.match("shipments/*", subPath)
+                    || PATH_MATCHER.match("operations/**", subPath)) {
+                return;
+            }
         }
 
         throw new AccessDeniedException("Subscription destination not authorized: " + destination);
@@ -188,12 +204,25 @@ public class StompSecurityChannelInterceptor implements ChannelInterceptor {
         }
 
         Map<String, Object> sessionAttrs = accessor.getSessionAttributes();
-        if (sessionAttrs != null && sessionAttrs.get(SESSION_JWT_EXP_ATTR) instanceof Instant exp) {
-            if (Instant.now().isAfter(exp)) {
+        if (sessionAttrs != null) {
+            if (sessionAttrs.get(SESSION_JWT_EXP_ATTR) instanceof Instant exp && Instant.now().isAfter(exp)) {
                 throw new AccessDeniedException("STOMP session JWT has expired");
+            }
+            if (tokenRevocationService != null
+                    && sessionAttrs.get(SESSION_JWT_JTI_ATTR) instanceof String jti
+                    && !jti.isBlank()
+                    && tokenRevocationService.isRevoked(jti)) {
+                throw new AccessDeniedException("STOMP session JWT has been revoked");
             }
         }
         return auth;
+    }
+
+    private String resolveOrganizationId(Authentication auth) {
+        if (auth.getPrincipal() instanceof CustomUserDetails customUser) {
+            return TenantContext.normalizeOrganizationId(customUser.getOrganizationId());
+        }
+        return TenantContext.DEFAULT_ORGANIZATION_ID;
     }
 
     private String validateDestination(String destination, String frameType) {

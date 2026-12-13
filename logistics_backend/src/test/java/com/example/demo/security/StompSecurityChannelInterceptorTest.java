@@ -151,11 +151,13 @@ class StompSecurityChannelInterceptorTest {
         UsernamePasswordAuthenticationToken adminAuth =
                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities());
 
-        // Customer allowed on telemetry, shipments, and own user queue
-        assertDoesNotThrow(() -> interceptor.preSend(
-                frame(StompCommand.SUBSCRIBE, null, "/topic/telemetry", customerAuth, null), channel));
+        // Customer allowed ONLY on own user queue; blocked from global telemetry, operations, admin, and org topics
         assertDoesNotThrow(() -> interceptor.preSend(
                 frame(StompCommand.SUBSCRIBE, null, "/user/queue/notifications", customerAuth, null), channel));
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.SUBSCRIBE, null, "/topic/telemetry", customerAuth, null), channel));
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.SUBSCRIBE, null, "/topic/org/DEFAULT/telemetry", customerAuth, null), channel));
 
         // Customer blocked from operations and admin topics, wildcard bypass, and other users' queues
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
@@ -167,9 +169,13 @@ class StompSecurityChannelInterceptorTest {
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
                 frame(StompCommand.SUBSCRIBE, null, "/user/admin@virex.com/queue/notifications", customerAuth, null), channel));
 
-        // Operator allowed on operations, blocked on admin
+        // Operator allowed on own org telemetry & operations, blocked on cross-org and admin
+        assertDoesNotThrow(() -> interceptor.preSend(
+                frame(StompCommand.SUBSCRIBE, null, "/topic/org/DEFAULT/telemetry", operatorAuth, null), channel));
         assertDoesNotThrow(() -> interceptor.preSend(
                 frame(StompCommand.SUBSCRIBE, null, "/topic/operations/alerts", operatorAuth, null), channel));
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
+                frame(StompCommand.SUBSCRIBE, null, "/topic/org/OTHER/telemetry", operatorAuth, null), channel));
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
                 frame(StompCommand.SUBSCRIBE, null, "/topic/admin/audit", operatorAuth, null), channel));
 
@@ -201,6 +207,6 @@ class StompSecurityChannelInterceptorTest {
         expiredAttrs.put(StompSecurityChannelInterceptor.SESSION_JWT_EXP_ATTR,
                 Date.from(Instant.now().minusSeconds(60)).toInstant());
         assertThrows(AccessDeniedException.class, () -> interceptor.preSend(
-                frame(StompCommand.SUBSCRIBE, null, "/topic/telemetry", customerAuth, expiredAttrs), channel));
+                frame(StompCommand.SUBSCRIBE, null, "/user/queue/notifications", customerAuth, expiredAttrs), channel));
     }
 }

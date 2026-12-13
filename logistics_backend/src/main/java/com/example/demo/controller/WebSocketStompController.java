@@ -1,11 +1,14 @@
 package com.example.demo.controller;
 
+import com.example.demo.security.CustomUserDetails;
+import com.example.demo.security.TenantContext;
 import com.example.demo.websocket.RedisWebSocketBridge;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 
 @Controller
@@ -38,12 +41,19 @@ public class WebSocketStompController {
         if (principal == null || payload == null) {
             return;
         }
-        webSocketBridge.broadcast(
-                "/topic/telemetry",
+        String orgId = TenantContext.DEFAULT_ORGANIZATION_ID;
+        if (principal instanceof Authentication auth
+                && auth.getPrincipal() instanceof CustomUserDetails customUser) {
+            orgId = customUser.getOrganizationId();
+        }
+        webSocketBridge.broadcastToOrganization(
+                orgId,
+                "/topic/org/" + orgId + "/telemetry",
                 Map.of(
                         "type", payload.getOrDefault("type", "TELEMETRY_RECV"),
                         "description", payload.getOrDefault("description", ""),
                         "entityId", payload.getOrDefault("entityId", ""),
+                        "organizationId", orgId,
                         "sender", principal.getName(),
                         "timestamp", Instant.now().toString()
                 )

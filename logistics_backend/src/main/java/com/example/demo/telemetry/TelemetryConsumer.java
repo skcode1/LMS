@@ -1,5 +1,6 @@
 package com.example.demo.telemetry;
 
+import com.example.demo.security.TenantContext;
 import com.example.demo.websocket.RedisWebSocketBridge;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
@@ -70,10 +71,13 @@ public class TelemetryConsumer {
                             Map<Object, Object> raw = record.getValue();
                             Map<String, String> value = new HashMap<>();
                             raw.forEach((k, v) -> value.put(String.valueOf(k), String.valueOf(v)));
-                            webSocketBridge.broadcast("/topic/telemetry", Map.of(
+                            String orgId = TenantContext.normalizeOrganizationId(
+                                    value.getOrDefault("organizationId", TenantContext.DEFAULT_ORGANIZATION_ID));
+                            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/telemetry", Map.of(
                                     "type", value.getOrDefault("type", ""),
                                     "description", value.getOrDefault("description", ""),
                                     "entityId", value.getOrDefault("entityId", ""),
+                                    "organizationId", orgId,
                                     "timestamp", value.getOrDefault("timestamp", "")
                             ));
                             redisTemplate.opsForStream().acknowledge(STREAM_KEY, CONSUMER_GROUP, record.getId());

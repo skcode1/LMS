@@ -72,6 +72,32 @@ public class DashboardController {
 
     private Map<String, Object> buildSummaryMetrics() {
         String orgId = TenantContext.resolveCurrentOrganizationId();
+        com.example.demo.security.CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == com.example.demo.entity.User.Role.CUSTOMER) {
+            Long ownerId = currentUser.getId() != null ? currentUser.getId() : -1L;
+            long activeShipments = shipmentRepository.countByOrganizationIdAndOwnerUserIdAndStatusIn(orgId, ownerId, List.of(
+                    com.example.demo.entity.Shipment.Status.PENDING,
+                    com.example.demo.entity.Shipment.Status.IN_TRANSIT));
+            long deliveredShipments = shipmentRepository.countByOrganizationIdAndOwnerUserIdAndStatus(
+                    orgId, ownerId, com.example.demo.entity.Shipment.Status.DELIVERED);
+            long totalOrders = orderRepository.countByOrganizationIdAndOwnerUserId(orgId, ownerId);
+            long deliveredOrders = orderRepository.countByOrganizationIdAndOwnerUserIdAndStatus(
+                    orgId, ownerId, com.example.demo.entity.Order.Status.DELIVERED);
+            Map<String, Object> customerSummary = new HashMap<>();
+            customerSummary.put("activeShipments", activeShipments);
+            customerSummary.put("deliveredShipments", deliveredShipments);
+            customerSummary.put("totalOrders", totalOrders);
+            customerSummary.put("deliveredOrders", deliveredOrders);
+            customerSummary.put("totalInventorySkus", 0L);
+            customerSummary.put("lowStockSkus", 0L);
+            customerSummary.put("outOfStockSkus", 0L);
+            customerSummary.put("totalLocations", 0L);
+            customerSummary.put("totalVehicles", 0L);
+            customerSummary.put("masterDataInitialized", totalOrders > 0 || activeShipments > 0 || deliveredShipments > 0);
+            customerSummary.put("slaRiskShipments", 0L);
+            return customerSummary;
+        }
         Map<String, Object> summary = new HashMap<>();
         long activeShipments = shipmentRepository.countByOrganizationIdAndStatusIn(orgId, List.of(
                 com.example.demo.entity.Shipment.Status.PENDING,
@@ -105,7 +131,7 @@ public class DashboardController {
 
     @GetMapping("/events")
     @Operation(summary = "Get recent telemetry event stream")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<List<Map<String, Object>>> getEvents() {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         List<Map<String, Object>> events = telemetryRepository.findTop50ByOrganizationIdOrderByTimestampDesc(orgId).stream()

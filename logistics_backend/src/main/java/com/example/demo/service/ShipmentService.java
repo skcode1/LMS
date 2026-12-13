@@ -1,12 +1,14 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.PageResponse;
+import com.example.demo.dto.PublicTrackingDto;
 import com.example.demo.dto.ShipmentCreateRequest;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentUpdateRequest;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Shipment;
 import com.example.demo.entity.Shipment.Status;
+import com.example.demo.entity.User;
 import com.example.demo.entity.Vehicle;
 import com.example.demo.exception.InvalidStateTransitionException;
 import com.example.demo.exception.ResourceNotFoundException;
@@ -14,6 +16,8 @@ import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.VehicleRepository;
+import com.example.demo.security.AuditHmacService;
+import com.example.demo.security.CustomUserDetails;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
 import jakarta.validation.Valid;
@@ -90,7 +94,10 @@ public class ShipmentService {
         Sort sortObj = SortAllowListValidator.buildSort(sort, dir, ALLOWED_SORT_FIELDS, "createdAt");
         Pageable pageable = PageRequest.of(page, cappedSize, sortObj);
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Shipment> shipments = shipmentRepository.findByOrganizationId(orgId, pageable);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Shipment> shipments = customerOwnerId != null
+                ? shipmentRepository.findByOrganizationIdAndOwnerUserId(orgId, customerOwnerId, pageable)
+                : shipmentRepository.findByOrganizationId(orgId, pageable);
         return mapPage(shipments);
     }
 
@@ -100,16 +107,41 @@ public class ShipmentService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Shipment> shipments = shipmentRepository.searchByKeywordAndOrganizationId(keyword, orgId, pageable);
+        String escaped = AuditHmacService.escapeLikeWildcards(keyword);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Shipment> shipments = customerOwnerId != null
+                ? shipmentRepository.searchByKeywordAndOrganizationIdAndOwnerUserId(
+                        escaped, orgId, customerOwnerId, pageable)
+                : shipmentRepository.searchByKeywordAndOrganizationId(escaped, orgId, pageable);
         return mapPage(shipments);
     }
 
     @Transactional(readOnly = true)
     public ShipmentDto findById(Long id) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Shipment shipment = shipmentRepository.findByIdAndOrganizationId(id, orgId)
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Shipment shipment = (customerOwnerId != null
+                ? shipmentRepository.findByIdAndOrganizationIdAndOwnerUserId(id, orgId, customerOwnerId)
+                : shipmentRepository.findByIdAndOrganizationId(id, orgId))
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + id));
         return toDto(shipment);
+    }
+
+    @Transactional(readOnly = true)
+    public PublicTrackingDto findPublicTrackingByToken(String trackingToken) {
+        if (trackingToken == null || !trackingToken.trim().matches("^[0-9a-fA-F-]{36}$")) {
+            throw new ResourceNotFoundException("Tracking token not found");
+        }
+        Shipment shipment = shipmentRepository.findByPublicTrackingToken(trackingToken.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Tracking token not found"));
+        return new PublicTrackingDto(
+                shipment.getPublicTrackingToken(),
+                shipment.getStatus() != null ? shipment.getStatus().name() : null,
+                shipment.getProgress(),
+                shipment.getOrigin(),
+                shipment.getDestination(),
+                shipment.getUpdatedAt() != null ? shipment.getUpdatedAt() : shipment.getCreatedAt()
+        );
     }
 
     @Transactional(readOnly = true)
@@ -119,7 +151,10 @@ public class ShipmentService {
         Status s = Status.valueOf(status.toUpperCase());
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<Shipment> shipments = shipmentRepository.findByOrganizationIdAndStatus(orgId, s, pageable);
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        Page<Shipment> shipments = customerOwnerId != null
+                ? shipmentRepository.findByOrganizationIdAndOwnerUserIdAndStatus(orgId, customerOwnerId, s, pageable)
+                : shipmentRepository.findByOrganizationIdAndStatus(orgId, s, pageable);
         return mapPage(shipments);
     }
 
@@ -146,6 +181,12 @@ public class ShipmentService {
                         "SHIPMENT_LINKED");
             }
             shipment.setOrder(order);
+            shipment.setOwnerUserId(order.getOwnerUserId());
+        } else {
+            CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+            if (currentUser != null) {
+                shipment.setOwnerUserId(currentUser.getId());
+            }
         }
         shipment = shipmentRepository.save(shipment);
         shipmentRepository.flush();
@@ -488,15 +529,29 @@ public class ShipmentService {
         if (dto.getVersion() == null) {
             dto.setVersion(shipment.getVersion());
         }
-        if (shipment.getVehicle() != null) {
+        dto.setPublicTrackingToken(shipment.getPublicTrackingToken());
+        boolean isCustomer = resolveCustomerOwnerIdOrNull() != null;
+        if (shipment.getVehicle() != null && !isCustomer) {
             dto.setVehicleCode(shipment.getVehicle().getVehicleCode());
             dto.setDriverName(shipment.getVehicle().getDriverName());
+        } else if (isCustomer) {
+            dto.setVehicleCode(null);
+            dto.setDriverName(null);
         }
         if (shipment.getOrder() != null) {
             dto.setOrderId(shipment.getOrder().getId());
             dto.setOrderReference(shipment.getOrder().getOrderReference());
         }
         return dto;
+    }
+
+    private Long resolveCustomerOwnerIdOrNull() {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == User.Role.CUSTOMER) {
+            return currentUser.getId() != null ? currentUser.getId() : -1L;
+        }
+        return null;
     }
 
     private PageResponse<ShipmentDto> mapPage(Page<Shipment> page) {

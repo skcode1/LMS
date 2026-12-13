@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.dto.PageResponse;
+import com.example.demo.dto.SecurityAuditLogDto;
 import com.example.demo.entity.SecurityAuditEventType;
 import com.example.demo.entity.SecurityAuditLog;
 import com.example.demo.repository.SecurityAuditLogRepository;
@@ -35,7 +36,7 @@ public class AdminAuditController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<PageResponse<SecurityAuditLog>> listAuditLogs(
+    public ResponseEntity<PageResponse<SecurityAuditLogDto>> listAuditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size,
             @RequestParam(required = false) String eventType,
@@ -53,7 +54,7 @@ public class AdminAuditController {
             try {
                 parsedEventType = SecurityAuditEventType.valueOf(eventType.trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ex) {
-                throw new IllegalArgumentException("Invalid audit eventType filter: " + eventType);
+                throw new IllegalArgumentException("Invalid audit eventType filter");
             }
         }
 
@@ -85,8 +86,11 @@ public class AdminAuditController {
         };
 
         Page<SecurityAuditLog> results = auditLogRepository.findAll(spec, pageable);
+        List<SecurityAuditLogDto> dtos = results.getContent().stream()
+                .map(SecurityAuditLogDto::fromEntity)
+                .toList();
         return ResponseEntity.ok(new PageResponse<>(
-                results.getContent(),
+                dtos,
                 results.getNumber(),
                 results.getSize(),
                 results.getTotalElements(),

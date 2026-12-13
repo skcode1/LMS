@@ -29,7 +29,7 @@ public class LocationController {
 
     @GetMapping
     @Operation(summary = "Look up a location by city (geocoding)")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<LocationDto> findByCity(@RequestParam String city) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         Location loc = locationRepository.findByCityIgnoreCaseAndOrganizationId(city, orgId)
@@ -39,7 +39,7 @@ public class LocationController {
 
     @GetMapping("/all")
     @Operation(summary = "List all known locations")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<List<LocationDto>> listAll() {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         List<LocationDto> dtos = locationRepository.findByOrganizationId(orgId).stream()

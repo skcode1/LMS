@@ -35,7 +35,7 @@ public class InventoryController {
 
     @GetMapping
     @Operation(summary = "List inventory items with pagination and search")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<PageResponse<InventoryItemDto>> list(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
@@ -73,7 +73,7 @@ public class InventoryController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get inventory item by ID")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<InventoryItemDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(inventoryService.findById(id));
     }

@@ -23,7 +23,7 @@ public class RouteController {
 
     @GetMapping
     @Operation(summary = "Calculate driving route between two points")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<OsrmClient.RouteResponse> getRoute(
             @RequestParam double sourceLng,
             @RequestParam double sourceLat,

@@ -2,11 +2,15 @@ package com.example.demo.service;
 
 import com.example.demo.entity.OperationalAuditHistory;
 import com.example.demo.repository.OperationalAuditHistoryRepository;
+import com.example.demo.security.AuditHmacService;
+import com.example.demo.security.ClientIpResolver;
 import com.example.demo.security.TenantContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -14,6 +18,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Append-only operational audit service participating in the caller's database transaction
@@ -25,11 +31,27 @@ public class OperationalAuditService {
 
     private final OperationalAuditHistoryRepository auditHistoryRepository;
     private final ObjectMapper objectMapper;
+    private AuditHmacService auditHmacService = new AuditHmacService();
+    private ClientIpResolver clientIpResolver = ClientIpResolver.defaultUntrusted();
 
     public OperationalAuditService(OperationalAuditHistoryRepository auditHistoryRepository,
                                    ObjectMapper objectMapper) {
         this.auditHistoryRepository = auditHistoryRepository;
         this.objectMapper = objectMapper;
+    }
+
+    @Autowired(required = false)
+    public void setAuditHmacService(AuditHmacService auditHmacService) {
+        if (auditHmacService != null) {
+            this.auditHmacService = auditHmacService;
+        }
+    }
+
+    @Autowired(required = false)
+    public void setClientIpResolver(ClientIpResolver clientIpResolver) {
+        if (clientIpResolver != null) {
+            this.clientIpResolver = clientIpResolver;
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -70,12 +92,36 @@ public class OperationalAuditService {
         entry.setDeltaSummary(truncate(deltaSummary, 512));
         entry.setReferenceCode(truncate(referenceCode, 128));
         entry.setSummary(truncate(summary, 512));
+        HttpServletRequest currentReq = resolveCurrentRequest();
+        if (currentReq != null) {
+            entry.setIpAddress(truncate(clientIpResolver.resolveClientIp(currentReq), 64));
+            entry.setUserAgent(truncate(currentReq.getHeader("User-Agent"), 255));
+        }
+        entry.setEntryHmac(auditHmacService.signFields(
+                entry.getOrganizationId(),
+                entry.getEntityType(),
+                entry.getEntityId(),
+                entry.getAction(),
+                entry.getActorEmail(),
+                entry.getPreviousVersion(),
+                entry.getNewVersion(),
+                entry.getSummary(),
+                entry.getCreatedAt()
+        ));
 
         auditHistoryRepository.save(entry);
         log.info("OPERATIONAL_AUDIT entityType={} entityId={} action={} actor={} role={} ver={}->{} ref={} summary={}",
                 entry.getEntityType(), entry.getEntityId(), entry.getAction(),
                 entry.getActorEmail(), entry.getActorRole(),
                 previousVersion, newVersion, referenceCode, entry.getSummary());
+    }
+
+    private HttpServletRequest resolveCurrentRequest() {
+        var attrs = RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof ServletRequestAttributes servletAttrs) {
+            return servletAttrs.getRequest();
+        }
+        return null;
     }
 
     private String resolveActor() {

@@ -59,11 +59,37 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
     long countByOrganizationIdAndStatusIn(String organizationId, List<Status> statuses);
 
     @Query("SELECT s FROM Shipment s WHERE s.organizationId = :organizationId AND ("
-           + "LOWER(s.origin) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(s.destination) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(s.shipmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+           + "LOWER(s.origin) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(s.destination) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(s.shipmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
     Page<Shipment> searchByKeywordAndOrganizationId(
             @Param("keyword") String keyword,
             @Param("organizationId") String organizationId,
+            Pageable pageable);
+
+    Optional<Shipment> findByPublicTrackingToken(String publicTrackingToken);
+
+    Optional<Shipment> findByIdAndOrganizationIdAndOwnerUserId(
+            Long id, String organizationId, Long ownerUserId);
+
+    Page<Shipment> findByOrganizationIdAndOwnerUserId(
+            String organizationId, Long ownerUserId, Pageable pageable);
+
+    Page<Shipment> findByOrganizationIdAndOwnerUserIdAndStatus(
+            String organizationId, Long ownerUserId, Status status, Pageable pageable);
+
+    long countByOrganizationIdAndOwnerUserIdAndStatus(String organizationId, Long ownerUserId, Status status);
+
+    long countByOrganizationIdAndOwnerUserIdAndStatusIn(
+            String organizationId, Long ownerUserId, List<Status> statuses);
+
+    @Query("SELECT s FROM Shipment s WHERE s.organizationId = :organizationId AND s.ownerUserId = :ownerUserId AND ("
+           + "LOWER(s.origin) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(s.destination) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(s.shipmentCode) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
+    Page<Shipment> searchByKeywordAndOrganizationIdAndOwnerUserId(
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId,
+            @Param("ownerUserId") Long ownerUserId,
             Pageable pageable);
 }

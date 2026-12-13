@@ -70,6 +70,7 @@ class WebSocketStompIntegrationTest {
 
     private WebSocketStompClient stompClient;
     private String customerToken;
+    private String operatorToken;
 
     @BeforeEach
     void setUp() {
@@ -77,6 +78,10 @@ class WebSocketStompIntegrationTest {
         User customer = new User("ws-customer@virex.com", passwordEncoder.encode("secret123"), User.Role.CUSTOMER);
         userRepository.save(customer);
         customerToken = jwtUtil.generateToken("ws-customer@virex.com", "CUSTOMER");
+
+        User operator = new User("ws-operator@virex.com", passwordEncoder.encode("secret123"), User.Role.OPERATOR);
+        userRepository.save(operator);
+        operatorToken = jwtUtil.generateToken("ws-operator@virex.com", "OPERATOR");
 
         List<Transport> transports = List.of(new WebSocketTransport(new StandardWebSocketClient()));
         SockJsClient sockJsClient = new SockJsClient(transports);
@@ -171,19 +176,24 @@ class WebSocketStompIntegrationTest {
 
     @Test
     void authenticatedClientReceivesCrossNodeRedisPubSubBroadcastAndUserQueuePong() throws Exception {
-        StompHeaders connectHeaders = new StompHeaders();
-        connectHeaders.add("Authorization", "Bearer " + customerToken);
+        StompHeaders opConnectHeaders = new StompHeaders();
+        opConnectHeaders.add("Authorization", "Bearer " + operatorToken);
+        StompHeaders custConnectHeaders = new StompHeaders();
+        custConnectHeaders.add("Authorization", "Bearer " + customerToken);
         WebSocketHttpHeaders handshakeHeaders = new WebSocketHttpHeaders();
         handshakeHeaders.add(HttpHeaders.ORIGIN, "http://localhost:5173");
 
-        StompSession session = stompClient.connectAsync(
-                wsUrl(), handshakeHeaders, connectHeaders, new StompSessionHandlerAdapter() {})
+        StompSession opSession = stompClient.connectAsync(
+                wsUrl(), handshakeHeaders, opConnectHeaders, new StompSessionHandlerAdapter() {})
+                .get(5, TimeUnit.SECONDS);
+        StompSession custSession = stompClient.connectAsync(
+                wsUrl(), handshakeHeaders, custConnectHeaders, new StompSessionHandlerAdapter() {})
                 .get(5, TimeUnit.SECONDS);
 
         BlockingQueue<Map<?, ?>> telemetryQueue = new LinkedBlockingQueue<>();
         BlockingQueue<Map<?, ?>> userQueue = new LinkedBlockingQueue<>();
 
-        session.subscribe("/topic/telemetry", new StompFrameHandler() {
+        opSession.subscribe("/topic/org/DEFAULT/telemetry", new StompFrameHandler() {
             @Override
             public @NonNull Type getPayloadType(@NonNull StompHeaders headers) {
                 return Map.class;
@@ -197,7 +207,7 @@ class WebSocketStompIntegrationTest {
             }
         });
 
-        session.subscribe("/user/queue/notifications", new StompFrameHandler() {
+        custSession.subscribe("/user/queue/notifications", new StompFrameHandler() {
             @Override
             public @NonNull Type getPayloadType(@NonNull StompHeaders headers) {
                 return Map.class;
@@ -216,28 +226,30 @@ class WebSocketStompIntegrationTest {
 
         // Simulate a Redis Pub/Sub broadcast arriving from another backend instance ("instance-A")
         WebSocketBroadcastMessage remoteEvent = new WebSocketBroadcastMessage(
-                "/topic/telemetry",
+                "/topic/org/DEFAULT/telemetry",
                 Map.of("type", "TELEMETRY_RECV", "description", "Remote node ping", "entityId", "SHP-777"),
                 null,
                 "instance-A",
-                Instant.now()
+                Instant.now(),
+                "DEFAULT"
         );
         byte[] serialized = objectMapper.writeValueAsBytes(remoteEvent);
         byte[] channelBytes = webSocketBroadcastTopic.getTopic().getBytes(StandardCharsets.UTF_8);
         redisWebSocketBridge.onMessage(new DefaultMessage(channelBytes, serialized), channelBytes);
 
         Map<?, ?> received = telemetryQueue.poll(5, TimeUnit.SECONDS);
-        assertNotNull(received, "Expected client to receive cross-node Redis Pub/Sub broadcast");
+        assertNotNull(received, "Expected operator to receive org-scoped cross-node Redis Pub/Sub broadcast");
         assertEquals("TELEMETRY_RECV", received.get("type"));
         assertEquals("SHP-777", received.get("entityId"));
 
         // Verify authenticated STOMP SEND to /app/telemetry.ping delivers to /user/queue/notifications
-        session.send("/app/telemetry.ping", Map.of());
+        custSession.send("/app/telemetry.ping", Map.of());
         Map<?, ?> pong = userQueue.poll(5, TimeUnit.SECONDS);
         assertNotNull(pong, "Expected client to receive PONG on /user/queue/notifications");
         assertEquals("PONG", pong.get("type"));
         assertEquals("ws-customer@virex.com", pong.get("user"));
 
-        session.disconnect();
+        opSession.disconnect();
+        custSession.disconnect();
     }
 }

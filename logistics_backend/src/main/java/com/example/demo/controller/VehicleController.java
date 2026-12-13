@@ -26,7 +26,7 @@ public class VehicleController {
 
     @GetMapping
     @Operation(summary = "List registered fleet vehicles")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<List<VehicleDto>> listAll() {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         List<VehicleDto> dtos = vehicleRepository.findByOrganizationId(orgId).stream()

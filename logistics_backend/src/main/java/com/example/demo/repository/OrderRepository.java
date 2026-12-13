@@ -55,11 +55,34 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     long countByOrganizationId(String organizationId);
 
     @Query("SELECT o FROM Order o WHERE o.organizationId = :organizationId AND ("
-           + "LOWER(o.customer) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(o.location) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(o.orderReference) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+           + "LOWER(o.customer) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(o.location) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(o.orderReference) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
     Page<Order> searchByKeywordAndOrganizationId(
             @Param("keyword") String keyword,
             @Param("organizationId") String organizationId,
+            Pageable pageable);
+
+    Optional<Order> findByIdAndOrganizationIdAndOwnerUserId(
+            Long id, String organizationId, Long ownerUserId);
+
+    Page<Order> findByOrganizationIdAndOwnerUserId(
+            String organizationId, Long ownerUserId, Pageable pageable);
+
+    Page<Order> findByOrganizationIdAndOwnerUserIdAndStatus(
+            String organizationId, Long ownerUserId, Status status, Pageable pageable);
+
+    long countByOrganizationIdAndOwnerUserId(String organizationId, Long ownerUserId);
+
+    long countByOrganizationIdAndOwnerUserIdAndStatus(String organizationId, Long ownerUserId, Status status);
+
+    @Query("SELECT o FROM Order o WHERE o.organizationId = :organizationId AND o.ownerUserId = :ownerUserId AND ("
+           + "LOWER(o.customer) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(o.location) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(o.orderReference) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
+    Page<Order> searchByKeywordAndOrganizationIdAndOwnerUserId(
+            @Param("keyword") String keyword,
+            @Param("organizationId") String organizationId,
+            @Param("ownerUserId") Long ownerUserId,
             Pageable pageable);
 }

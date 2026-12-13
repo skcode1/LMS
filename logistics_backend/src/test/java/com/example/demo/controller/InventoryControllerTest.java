@@ -80,8 +80,8 @@ class InventoryControllerTest {
     }
 
     @Test
-    void listInventory_returnsPage() throws Exception {
-        asUser("token-user");
+    void listInventory_returnsPageForAdminAndDeniesCustomer() throws Exception {
+        asAdmin("token-admin");
         InventoryItemDto dto = new InventoryItemDto();
         dto.setId(1L);
         dto.setSku("SKU-001");
@@ -91,9 +91,14 @@ class InventoryControllerTest {
             .thenReturn(page);
 
         mockMvc.perform(get("/api/inventory")
-                .header("Authorization", "Bearer token-user"))
+                .header("Authorization", "Bearer token-admin"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].sku").value("SKU-001"));
+
+        asUser("token-user");
+        mockMvc.perform(get("/api/inventory")
+                .header("Authorization", "Bearer token-user"))
+            .andExpect(status().isForbidden());
     }
 
     @Test

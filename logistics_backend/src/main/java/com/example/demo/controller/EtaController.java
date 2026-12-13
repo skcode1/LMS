@@ -26,7 +26,7 @@ public class EtaController {
 
     @PostMapping("/simulate")
     @Operation(summary = "Run Monte Carlo ETA simulation")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<EtaResult> simulate(@Valid @RequestBody EtaSimulationRequest request) {
         return ResponseEntity.ok(etaService.simulate(request));
     }

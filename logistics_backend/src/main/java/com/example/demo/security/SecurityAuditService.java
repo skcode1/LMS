@@ -20,9 +20,17 @@ public class SecurityAuditService {
     private static final String CORRELATION_ID_MDC_KEY = "correlationId";
 
     private final SecurityAuditLogRepository auditLogRepository;
+    private AuditHmacService auditHmacService = new AuditHmacService();
 
     public SecurityAuditService(SecurityAuditLogRepository auditLogRepository) {
         this.auditLogRepository = auditLogRepository;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditHmacService(AuditHmacService auditHmacService) {
+        if (auditHmacService != null) {
+            this.auditHmacService = auditHmacService;
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -72,6 +80,15 @@ public class SecurityAuditService {
         entry.setFailureReason(truncate(failureReason, 512));
         entry.setCorrelationId(truncate(MDC.get(CORRELATION_ID_MDC_KEY), 64));
         entry.setDetails(truncate(details, 512));
+        entry.setEntryHmac(auditHmacService.signFields(
+                entry.getOrganizationId(),
+                entry.getEventType(),
+                entry.getActorEmail(),
+                entry.getTargetEmail(),
+                entry.getOutcome(),
+                entry.getIpAddress(),
+                entry.getCreatedAt()
+        ));
 
         auditLogRepository.save(entry);
         log.info("SECURITY_AUDIT eventType={} outcome={} actor={} target={} role={} portal={} ip={} correlationId={} details={}",

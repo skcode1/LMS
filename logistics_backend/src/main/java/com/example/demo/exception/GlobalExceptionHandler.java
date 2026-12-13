@@ -307,8 +307,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleMasterDataValidation(
             MasterDataValidationException ex, WebRequest request) {
         Map<String, String> validationErrors = new LinkedHashMap<>();
+        java.util.List<MasterDataValidationException.RowError> sanitizedRows = new java.util.ArrayList<>();
         for (MasterDataValidationException.RowError err : ex.getRowErrors()) {
             validationErrors.put("row_" + err.row() + "." + err.field(), err.message());
+            String safeVal = err.rejectedValue() == null ? null
+                    : err.rejectedValue().replaceAll("[\\r\\n\\t<>]", " ");
+            if (safeVal != null && safeVal.length() > 64) {
+                safeVal = safeVal.substring(0, 64) + "...";
+            }
+            sanitizedRows.add(new MasterDataValidationException.RowError(
+                    err.row(), err.field(), safeVal, err.message()));
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("timestamp", Instant.now());
@@ -316,7 +324,7 @@ public class GlobalExceptionHandler {
         body.put("error", ex.getMessage());
         body.put("code", "MASTER_DATA_VALIDATION_FAILED");
         body.put("validationErrors", validationErrors);
-        body.put("rowErrors", ex.getRowErrors());
+        body.put("rowErrors", sanitizedRows);
         body.put("path", request.getDescription(false));
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
     }

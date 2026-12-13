@@ -223,7 +223,13 @@ public class MonteCarloEtaService {
         }
 
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Shipment shipment = shipmentRepository.findByIdAndOrganizationId(request.getShipmentId(), orgId)
+        com.example.demo.security.CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        boolean isCustomer = currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == com.example.demo.entity.User.Role.CUSTOMER;
+        Shipment shipment = (isCustomer
+                ? shipmentRepository.findByIdAndOrganizationIdAndOwnerUserId(
+                        request.getShipmentId(), orgId, currentUser.getId() != null ? currentUser.getId() : -1L)
+                : shipmentRepository.findByIdAndOrganizationId(request.getShipmentId(), orgId))
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + request.getShipmentId()));
 
         Coordinates coords = resolveCoordinates(shipment);

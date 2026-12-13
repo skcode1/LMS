@@ -82,9 +82,9 @@ public interface InventoryItemRepository extends JpaRepository<InventoryItem, Lo
     long countByOrganizationId(String organizationId);
 
     @Query("SELECT i FROM InventoryItem i WHERE i.organizationId = :organizationId AND ("
-           + "LOWER(i.sku) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(i.name) LIKE LOWER(CONCAT('%', :keyword, '%')) "
-           + "OR LOWER(i.warehouse) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+           + "LOWER(i.sku) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(i.name) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!' "
+           + "OR LOWER(i.warehouse) LIKE LOWER(CONCAT('%', :keyword, '%')) ESCAPE '!')")
     Page<InventoryItem> searchByKeywordAndOrganizationId(
             @Param("keyword") String keyword,
             @Param("organizationId") String organizationId,

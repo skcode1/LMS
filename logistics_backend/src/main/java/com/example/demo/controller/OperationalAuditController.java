@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.OperationalAuditHistoryDto;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.OperationalAuditHistory;
 import com.example.demo.repository.OperationalAuditHistoryRepository;
@@ -35,7 +36,7 @@ public class OperationalAuditController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<PageResponse<OperationalAuditHistory>> list(
+    public ResponseEntity<PageResponse<OperationalAuditHistoryDto>> list(
             @RequestParam(required = false) String entityType,
             @RequestParam(required = false) String entityId,
             @RequestParam(required = false) String action,
@@ -61,9 +62,12 @@ public class OperationalAuditController {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         Page<OperationalAuditHistory> results = auditHistoryRepository.findFiltered(
                 orgId, normType, normId, normAction, normActor, from, to, validated);
+        java.util.List<OperationalAuditHistoryDto> dtos = results.getContent().stream()
+                .map(OperationalAuditHistoryDto::fromEntity)
+                .toList();
 
         return ResponseEntity.ok(new PageResponse<>(
-                results.getContent(),
+                dtos,
                 results.getNumber(),
                 results.getSize(),
                 results.getTotalElements(),

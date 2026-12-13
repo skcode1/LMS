@@ -8,11 +8,13 @@ import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.MasterDataImportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
+@Validated
 @RequestMapping("/api/admin/master-data")
 @Tag(name = "Master Data Import", description = "Production onboarding for locations, vehicles, and inventory")
 public class AdminMasterDataController {
@@ -39,7 +42,7 @@ public class AdminMasterDataController {
     @Operation(summary = "Bulk import or upsert logistics hubs via JSON")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MasterDataImportResponse> importLocationsJson(
-            @RequestBody List<LocationUpsertRequest> rows,
+            @RequestBody List<@Valid LocationUpsertRequest> rows,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         return executeIdempotentImport(idempotencyKey, "/api/admin/master-data/locations/import",
                 rows, () -> importService.importLocations(rows));
@@ -60,7 +63,7 @@ public class AdminMasterDataController {
     @Operation(summary = "Bulk import fleet vehicles via JSON")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<MasterDataImportResponse> importVehiclesJson(
-            @RequestBody List<VehicleUpsertRequest> rows,
+            @RequestBody List<@Valid VehicleUpsertRequest> rows,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         return executeIdempotentImport(idempotencyKey, "/api/admin/master-data/vehicles/import",
                 rows, () -> importService.importVehicles(rows));
@@ -81,7 +84,7 @@ public class AdminMasterDataController {
     @Operation(summary = "Bulk import inventory SKUs via JSON")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public ResponseEntity<MasterDataImportResponse> importInventoryJson(
-            @RequestBody List<InventoryImportRowRequest> rows,
+            @RequestBody List<@Valid InventoryImportRowRequest> rows,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         return executeIdempotentImport(idempotencyKey, "/api/admin/master-data/inventory/import",
                 rows, () -> importService.importInventory(rows));

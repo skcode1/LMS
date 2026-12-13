@@ -3,11 +3,13 @@ package com.example.demo.integration;
 import com.example.demo.entity.InventoryItem;
 import com.example.demo.entity.Order;
 import com.example.demo.entity.Organization;
+import com.example.demo.entity.Shipment;
 import com.example.demo.entity.User;
 import com.example.demo.entity.Vehicle;
 import com.example.demo.repository.InventoryItemRepository;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.OrganizationRepository;
+import com.example.demo.repository.ShipmentRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.VehicleRepository;
 import com.example.demo.security.JwtUtil;
@@ -39,6 +41,7 @@ class TenantIsolationIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private InventoryItemRepository inventoryRepository;
     @Autowired private OrderRepository orderRepository;
+    @Autowired private ShipmentRepository shipmentRepository;
     @Autowired private VehicleRepository vehicleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private JwtUtil jwtUtil;
@@ -119,5 +122,66 @@ class TenantIsolationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(crossOrgUserJson))
                 .andExpect(status().isForbidden());
+
+        // Same orderReference and SKU in GLOBEX no longer collide with ACME (composite tenant uniqueness)
+        InventoryItem globexItem = new InventoryItem(
+                "ACME-SKU-1", "Globex Valve", InventoryItem.Category.ELECTRONICS, 10,
+                new BigDecimal("19.99"), "Globex Hub", "B-1");
+        globexItem.setOrganizationId("GLOBEX");
+        inventoryRepository.saveAndFlush(globexItem);
+
+        // Customer BOLA isolation + public tracking endpoint (no driver PII leaked)
+        User custA = new User("custA@acme.test", passwordEncoder.encode("StrongPass!2026#"), User.Role.CUSTOMER);
+        custA.setOrganizationId("ACME");
+        custA = userRepository.saveAndFlush(custA);
+
+        User custB = new User("custB@acme.test", passwordEncoder.encode("StrongPass!2026#"), User.Role.CUSTOMER);
+        custB.setOrganizationId("ACME");
+        custB = userRepository.saveAndFlush(custB);
+
+        Order custAOrder = new Order("CUSTA-ORD-1", "Customer A", "Austin", Instant.now());
+        custAOrder.setOrganizationId("ACME");
+        custAOrder.setOwnerUserId(custA.getId());
+        custAOrder = orderRepository.saveAndFlush(custAOrder);
+
+        Shipment custAShipment = new Shipment("CUSTA-SHP-1", "Austin", "Dallas");
+        custAShipment.setOrganizationId("ACME");
+        custAShipment.setOwnerUserId(custA.getId());
+        custAShipment.setVehicle(acmeVehicle);
+        custAShipment = shipmentRepository.saveAndFlush(custAShipment);
+
+        String custAToken = jwtUtil.generateToken(
+                custA.getEmail(), custA.getRole().name(), custA.getTokenVersion(), false, "ACME");
+        String custBToken = jwtUtil.generateToken(
+                custB.getEmail(), custB.getRole().name(), custB.getTokenVersion(), false, "ACME");
+
+        // Customer B cannot read Customer A's order or shipment, nor fleet vehicles/inventory
+        mockMvc.perform(get("/api/orders/" + custAOrder.getId())
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/shipments/" + custAShipment.getId())
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/vehicles")
+                        .header("Authorization", "Bearer " + custBToken))
+                .andExpect(status().isForbidden());
+
+        // Customer A can read own shipment, with driverName & vehicleCode scrubbed
+        mockMvc.perform(get("/api/shipments/" + custAShipment.getId())
+                        .header("Authorization", "Bearer " + custAToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shipmentCode").value("CUSTA-SHP-1"))
+                .andExpect(jsonPath("$.driverName").doesNotExist())
+                .andExpect(jsonPath("$.vehicleCode").doesNotExist());
+
+        // Public receiver tracking works unauthenticated via UUID trackingToken only
+        mockMvc.perform(get("/api/public/tracking/" + custAShipment.getPublicTrackingToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originCity").value("Austin"))
+                .andExpect(jsonPath("$.destinationCity").value("Dallas"))
+                .andExpect(jsonPath("$.driverName").doesNotExist());
+
+        mockMvc.perform(get("/api/public/tracking/not-a-valid-token"))
+                .andExpect(status().isNotFound());
     }
 }

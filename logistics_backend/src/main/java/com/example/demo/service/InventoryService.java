@@ -11,6 +11,7 @@ import com.example.demo.exception.InsufficientStockException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.exception.StaleStateConflictException;
 import com.example.demo.repository.InventoryItemRepository;
+import com.example.demo.security.AuditHmacService;
 import com.example.demo.security.SortAllowListValidator;
 import com.example.demo.security.TenantContext;
 import java.util.ArrayList;
@@ -70,7 +71,8 @@ public class InventoryService {
         int cappedSize = SortAllowListValidator.capPageSize(size, SortAllowListValidator.DEFAULT_MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, cappedSize, Sort.by("createdAt").descending());
         String orgId = TenantContext.resolveCurrentOrganizationId();
-        Page<InventoryItem> items = inventoryRepository.searchByKeywordAndOrganizationId(keyword, orgId, pageable);
+        Page<InventoryItem> items = inventoryRepository.searchByKeywordAndOrganizationId(
+                AuditHmacService.escapeLikeWildcards(keyword), orgId, pageable);
         return mapPage(items);
     }
 
