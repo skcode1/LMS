@@ -96,7 +96,7 @@ export default function OAuthCallback() {
         <div className="w-full max-w-md bento-panel overflow-hidden">
           <div className="bg-[#0C2A3A] px-6 py-5 border-b border-[#164258] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-[#E2E9E2] text-[#0C2A3A] font-bold text-xs flex items-center justify-center tracking-tight">
+              <div className="w-9 h-9 rounded-lg bg-[#E2E9E2] text-[#0C2A3A] font-bold text-xs flex items-center justify-center tracking-tight">
                 VL
               </div>
               <div>
@@ -118,7 +118,7 @@ export default function OAuthCallback() {
             <button
               type="button"
               onClick={() => navigate('/login', { replace: true })}
-              className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-full text-sm font-semibold transition-colors shadow-xs"
+              className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-lg text-sm font-semibold transition-colors shadow-xs"
             >
               Back to Sign In
             </button>
@@ -131,7 +131,7 @@ export default function OAuthCallback() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center enterprise-grid-bg p-4">
       <div className="w-full max-w-sm bento-panel p-6 text-center space-y-3">
-        <div className="w-10 h-10 mx-auto rounded-full bg-[#0C2A3A] text-[#E2E9E2] font-bold text-xs flex items-center justify-center tracking-tight animate-pulse">
+        <div className="w-10 h-10 mx-auto rounded-lg bg-[#0C2A3A] text-[#E2E9E2] font-bold text-xs flex items-center justify-center tracking-tight">
           VL
         </div>
         <p className="text-sm font-semibold text-[#0C2A3A]">

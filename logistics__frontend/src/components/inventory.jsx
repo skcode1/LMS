@@ -38,7 +38,7 @@ function StockBadge({ qty }) {
     "Out of Stock": "bg-rose-50 text-rose-700 border-rose-200"
   };
   return (
-    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border ${styles[status]}`}>
+    <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border ${styles[status]}`}>
       {status}
     </span>
   );
@@ -227,7 +227,7 @@ export default function Inventory() {
             type="button"
             onClick={() => setIsAddModalOpen(true)}
             title="Add New Asset"
-            className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0 self-start sm:self-center shadow-xs"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold px-4 h-9 rounded-lg transition-colors shrink-0 self-start sm:self-center shadow-xs"
           >
             <PlusCircle size={15} />
             <span>Add SKU</span>
@@ -253,7 +253,7 @@ export default function Inventory() {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-lg transition-colors shrink-0"
           >
             <Upload size={14} />
             <span>Import Master Data CSV/JSON</span>
@@ -276,7 +276,7 @@ export default function Inventory() {
               <HardDrive size={16} />
             </div>
             <h2 className="text-sm font-semibold text-[#0C2A3A]">Stock Ledger</h2>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
               {filteredItems.length}
             </span>
           </div>
@@ -287,7 +287,7 @@ export default function Inventory() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search SKUs, name, brand..."
-              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#43606E]"
+              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 transition-all placeholder:text-[#43606E]"
             />
           </div>
         </div>
@@ -298,7 +298,7 @@ export default function Inventory() {
               type="button"
               key={cat.id}
               onClick={() => setActiveTab(cat.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all ${
                 activeTab === cat.id
                   ? 'bg-[#0C2A3A] text-[#E2E9E2] font-semibold shadow-xs'
                   : 'text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]'
@@ -322,7 +322,7 @@ export default function Inventory() {
                     <h2 className="text-base font-semibold">Add New Asset</h2>
                     <p className="text-xs text-[#B8C7C0]">Register product specifications and warehouse allocation.</p>
                   </div>
-                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-full transition-colors"><X size={18} /></button>
+                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 text-[#B8C7C0] hover:text-white hover:bg-[#143D52] rounded-lg transition-colors"><X size={18} /></button>
                 </div>
                 <form onSubmit={handleSaveItem} className="p-6 space-y-4 flex-1 overflow-y-auto">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -378,8 +378,8 @@ export default function Inventory() {
                     <input required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="Zone B-12" onChange={(e) => setNewItem({...newItem, location: e.target.value})} />
                   </div>
                   <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#C8D4C8]">
-                    <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-full border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                    <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-full transition-colors">Confirm & Save</button>
+                    <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
+                    <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-lg transition-colors">Confirm & Save</button>
                   </div>
                 </form>
               </div>
@@ -420,7 +420,7 @@ export default function Inventory() {
                     {editingId === item.id ? (
                       <input value={editForm.sku} onChange={(e) => setEditForm({...editForm, sku: e.target.value})} className="w-full h-8 px-2.5 bg-white border border-[#C8D4C8] rounded-xl font-mono text-xs text-[#0C2A3A] outline-none focus:border-[#0C2A3A]" />
                     ) : (
-                      <span className="font-mono text-xs bg-[#EDF2ED] text-[#0C2A3A] px-2.5 py-0.5 rounded-full border border-[#C8D4C8]">{item.sku}</span>
+                      <span className="font-mono text-xs bg-[#EDF2ED] text-[#0C2A3A] px-2 py-0.5 rounded-md border border-[#C8D4C8]">{item.sku}</span>
                     )}
                   </td>
                   <td className="px-5 py-3.5">
@@ -441,7 +441,7 @@ export default function Inventory() {
                         )}
                         <StockBadge qty={item.availableQuantity ?? item.stock} />
                         {item.version !== undefined && item.version !== null && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">
                             v{item.version}
                           </span>
                         )}
@@ -461,13 +461,13 @@ export default function Inventory() {
                     <div className="flex justify-end gap-1.5">
                       {editingId === item.id ? (
                         <>
-                          <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
-                          <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
+                          <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
+                          <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
                         </>
                       ) : !isCustomer ? (
                         <>
-                          <button type="button" onClick={() => startEdit(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit"><Edit3 size={15} /></button>
-                          <button type="button" onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
+                          <button type="button" onClick={() => startEdit(item)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit"><Edit3 size={15} /></button>
+                          <button type="button" onClick={() => handleDeleteItem(item)} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                         </>
                       ) : null}
                     </div>

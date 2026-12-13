@@ -28,12 +28,8 @@ export default function PortalDashboard({ portalRole }) {
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border bg-[#0C2A3A]/10 text-[#0C2A3A] border-[#0C2A3A]/20">
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A]">
                 {meta.badge}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Sync: Live
               </span>
             </div>
             <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A] mt-1.5">
@@ -47,7 +43,7 @@ export default function PortalDashboard({ portalRole }) {
 
         <div className="flex items-center gap-3 self-start sm:self-center">
           {user?.email && (
-            <span className="hidden md:inline-block font-mono text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] px-3 py-1.5 rounded-full">
+            <span className="hidden md:inline-block font-mono text-xs text-[#43606E] bg-[#EDF2ED] border border-[#C8D4C8] px-3 py-1.5 rounded-lg">
               {user.email}
             </span>
           )}
@@ -55,7 +51,7 @@ export default function PortalDashboard({ portalRole }) {
             <button
               type="button"
               onClick={() => setAuditOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors shrink-0 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors shrink-0 shadow-xs"
             >
               <History size={14} />
               Audit History

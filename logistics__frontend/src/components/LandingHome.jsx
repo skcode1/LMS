@@ -95,10 +95,9 @@ export default function LandingHome() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
             {/* Left Column — Editorial Headline */}
             <div className="space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[11px] font-bold uppercase tracking-wider text-[#0C2A3A]">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span>2026 Enterprise Logistics Telemetry Active</span>
-              </div>
+              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#0C2A3A]/65">
+                Supply Chain Control Tower
+              </p>
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-[#0C2A3A]">
                 Building Resilience.<br className="hidden sm:block" />
                 Orchestrating Global Supply.
@@ -129,10 +128,7 @@ export default function LandingHome() {
             {/* Right Column — Real-Time Supply Registry Card */}
             <div className="bento-panel p-6 lg:p-8 shadow-sm">
               <div className="flex items-center justify-between mb-6 border-b border-[#C8D4C8] pb-3">
-                <span className="text-xs font-bold text-[#0C2A3A] uppercase tracking-wider">Real Time Telemetry Registry</span>
-                <span className="px-2 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Live Data Feed
-                </span>
+                <span className="text-xs font-bold text-[#0C2A3A] uppercase tracking-wider">Supply &amp; Corridor Metrics</span>
               </div>
               <div className="space-y-0">
                 {statItems.map((item, i) => (
@@ -169,21 +165,11 @@ export default function LandingHome() {
           {/* Tier 1 — Harbour Navy Status Header */}
           <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#C8D4C8]/20 bg-[#0C2A3A]">
             <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-              </span>
               <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#E2E9E2]">
-                LATEST TELEMETRY
+                PLATFORM CAPABILITIES
               </span>
               <span className="text-xs text-[#C8D4C8]">|</span>
               <span className="text-xs text-[#C8D4C8]">Core Logistics Control Plane</span>
-            </div>
-            <div className="flex items-center gap-2 hidden md:flex">
-              <span className="px-2.5 py-0.5 rounded bg-[#F7FAF7]/10 border border-[#F7FAF7]/15 text-[11px] font-mono uppercase text-[#E2E9E2]/90">
-                Engine: Active
-              </span>
-              <span className="text-[11px] font-mono uppercase text-[#C8D4C8]">Sync: &lt; 50ms</span>
             </div>
           </div>
 
@@ -306,8 +292,7 @@ export default function LandingHome() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Left — Quick Dispatch Panel */}
             <div className="lg:col-span-7 bento-panel p-6 lg:p-8 shadow-sm">
-              <div className="flex items-center gap-2 mb-6">
-                <span className="w-2 h-2 rounded-full bg-[#0C2A3A] flex-shrink-0" />
+              <div className="mb-4">
                 <h3 className="text-sm font-bold text-[#0C2A3A] tracking-tight">Quick Corridor &amp; Shipment Lookup</h3>
               </div>
               <p className="text-sm text-[#43606E] mb-6">
@@ -345,15 +330,9 @@ export default function LandingHome() {
 
             {/* Right — Public Telemetry & Audit Stream */}
             <div className="lg:col-span-5 bento-panel p-6 lg:p-8 shadow-sm">
-              <div className="flex items-center gap-2 mb-6">
-                <span className="w-2 h-2 rounded-full bg-[#0C2A3A] flex-shrink-0" />
-                <h3 className="text-sm font-bold text-[#0C2A3A] tracking-tight">Public Telemetry &amp; Audit Stream</h3>
-              </div>
-              <div className="flex items-center gap-2 mb-6">
-                <span className="px-2.5 py-0.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] text-[10px] font-bold">
-                  Corridor Readiness
-                </span>
-                <span className="text-xs font-medium text-[#43606E]">Live — All zones operational</span>
+              <div className="mb-4">
+                <h3 className="text-sm font-bold text-[#0C2A3A] tracking-tight">Workspace Modules</h3>
+                <p className="text-xs text-[#43606E] mt-1">Direct navigation across logistics services</p>
               </div>
               <div className="space-y-3">
                 {[

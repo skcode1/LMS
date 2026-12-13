@@ -74,12 +74,12 @@ export default function PublicTrack() {
                 value={inputToken}
                 onChange={(e) => setInputToken(e.target.value)}
                 placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                className="w-full h-10 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-xs font-mono text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+                className="w-full h-10 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-xs font-mono text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
               />
             </div>
             <button
               type="submit"
-              className="px-5 h-10 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors"
+              className="px-5 h-10 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors"
             >
               Track
             </button>

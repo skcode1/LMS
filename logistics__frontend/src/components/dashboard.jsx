@@ -52,7 +52,7 @@ const OperationsOverviewBento = ({ kpis }) => {
         <a
           href="/shipments"
           aria-label="Open fleet shipments"
-          className="w-9 h-9 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#0C2A3A] text-[#0C2A3A] hover:text-[#E2E9E2] inline-flex items-center justify-center transition-colors shrink-0"
+          className="w-9 h-9 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#0C2A3A] text-[#0C2A3A] hover:text-[#E2E9E2] inline-flex items-center justify-center transition-colors shrink-0"
         >
           <ArrowUpRight size={15} />
         </a>
@@ -63,12 +63,12 @@ const OperationsOverviewBento = ({ kpis }) => {
         <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Active Shipments</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border ${
               activeCount > 50
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]'
             }`}>
-              {activeCount > 50 ? 'High' : 'On track'}
+              {activeCount > 50 ? 'High' : 'Active'}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
@@ -102,8 +102,8 @@ const OperationsOverviewBento = ({ kpis }) => {
         <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Inventory Levels</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-[#0C2A3A]/10 text-[#0C2A3A] border-[#0C2A3A]/20">
-              Stable
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A]">
+              SKUs
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
@@ -132,12 +132,12 @@ const OperationsOverviewBento = ({ kpis }) => {
         <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">Delivered Orders</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border ${
               deliveredCount > 0
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : 'bg-amber-50 text-amber-700 border-amber-200'
             }`}>
-              {deliveredCount > 0 ? 'Rising' : 'Awaiting'}
+              {deliveredCount > 0 ? 'Fulfilled' : 'Awaiting'}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
@@ -163,12 +163,12 @@ const OperationsOverviewBento = ({ kpis }) => {
         <div className="bento-subcard p-3.5 sm:p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-[#43606E] uppercase tracking-wider">SLA Risk</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
+            <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border ${
               slaRiskCount > 0
                 ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]'
             }`}>
-              {slaRiskCount > 0 ? 'High' : 'Optimal'}
+              {slaRiskCount > 0 ? 'High' : 'Nominal'}
             </span>
           </div>
 
@@ -233,7 +233,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
           <h2 className="text-sm font-semibold text-[#0C2A3A] tracking-tight">Route Spotlight</h2>
           <p className="text-xs text-[#43606E] mt-0.5">Active corridor status and dispatch telemetry</p>
         </div>
-        <span className="px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
+        <span className="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8] tabular-nums">
           {filteredList.length} Active
         </span>
       </div>
@@ -243,10 +243,10 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
           <div className="w-full max-w-sm rounded-2xl bg-[#F7FAF7]/90 backdrop-blur-2xl border border-[#C8D4C8] p-4 shadow-[0_12px_28px_rgba(12,42,58,0.1)] space-y-3 z-10">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs font-bold text-[#0C2A3A]">{activeShipment.shipmentCode}</span>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border ${
+              <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border ${
                 activeShipment.status === 'IN_TRANSIT'
                   ? 'bg-amber-50 text-amber-700 border-amber-200'
-                  : 'bg-[#0C2A3A]/10 text-[#0C2A3A] border-[#0C2A3A]/20'
+                  : 'bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]'
               }`}>
                 {activeShipment.status}
               </span>
@@ -266,7 +266,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
 
             <a
               href="/shipments"
-              className="w-full h-9 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-[#E2E9E2] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              className="w-full h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#E2E9E2] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
             >
               Inspect Route Telemetry
               <ArrowUpRight size={13} />
@@ -293,7 +293,7 @@ const RouteSpotlightBento = ({ shipments, selectedShipmentId, onSelectShipment, 
                 const list = pill.id === 'ALL' ? shipments : shipments.filter((s) => s.status === pill.id);
                 if (list.length > 0) onSelectShipment(String(list[0].id));
               }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all border ${
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-all border ${
                 statusFilter === pill.id
                   ? 'bg-[#0C2A3A] text-[#E2E9E2] border-[#0C2A3A] shadow-xs'
                   : 'bg-[#F7FAF7]/85 text-[#43606E] border-[#C8D4C8] hover:text-[#0C2A3A]'
@@ -443,7 +443,7 @@ const CorridorThroughputBento = ({ shipments, selectedShipmentId }) => {
           aria-label="Throughput view selector"
           value={metricView}
           onChange={(e) => setMetricView(e.target.value)}
-          className="h-8 px-3.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-xs font-semibold text-[#0C2A3A] outline-none focus:border-[#0C2A3A]"
+          className="h-8 px-3 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-xs font-semibold text-[#0C2A3A] outline-none focus:border-[#0C2A3A]"
         >
           <option value="progress">Route Progress</option>
           <option value="load">Corridor Load</option>
@@ -521,9 +521,9 @@ const EtaChart = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="hidden md:flex items-center gap-1.5 mr-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">P50</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200">P85</span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">P95</span>
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">P50</span>
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200">P85</span>
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200">P95</span>
           </div>
           {shipments.length > 0 && (
             <div className="flex items-center gap-2">
@@ -531,7 +531,7 @@ const EtaChart = ({
                 aria-label="Active shipment for ETA simulation"
                 value={selectedShipmentId}
                 onChange={(e) => onSelectShipment(e.target.value)}
-                className="h-9 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full px-3.5 text-xs font-medium text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
+                className="h-9 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3.5 text-xs font-medium text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20"
               >
                 {shipments.map((s) => (
                   <option key={s.id} value={String(s.id)}>
@@ -544,7 +544,7 @@ const EtaChart = ({
                 onClick={onRerun}
                 disabled={etaLoading}
                 title="Re-run simulation"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] transition-colors disabled:opacity-50"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] transition-colors disabled:opacity-50"
               >
                 <RefreshCw size={14} className={etaLoading ? 'animate-spin' : ''} />
               </button>
@@ -565,7 +565,7 @@ const EtaChart = ({
             </p>
             <a
               href="/shipments"
-              className="mt-4 inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-xs font-semibold text-[#F7FAF7] transition-colors"
+              className="mt-4 inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-xs font-semibold text-[#F7FAF7] transition-colors"
             >
               Inspect Shipments
               <ArrowUpRight size={13} />
@@ -615,7 +615,7 @@ const EtaChart = ({
               </div>
               <div className="sm:text-right">
                 {result.routingSource && (
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase bg-[#0C2A3A]/10 text-[#0C2A3A] border border-[#0C2A3A]/20">
+                  <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8]">
                     {result.routingSource}{result.fallback ? ' (Est.)' : ''}
                   </span>
                 )}
@@ -782,16 +782,13 @@ const Dashboard = () => {
                 Live Event Stream
               </h3>
             </div>
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border ${
+            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono uppercase border ${
               wsStatus === 'connected'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : wsStatus === 'reconnecting' || wsStatus === 'connecting'
                   ? 'bg-amber-50 text-amber-700 border-amber-200'
                   : 'bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]'
             }`}>
-              {wsStatus === 'connected' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              )}
               {wsStatus === 'connected' ? 'LIVE' : wsStatus === 'reconnecting' || wsStatus === 'connecting' ? 'SYNCING' : 'OFFLINE'}
             </span>
           </div>

@@ -77,7 +77,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               onClick={loadAudit}
               disabled={loading}
-              className="p-2 rounded-full bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
+              className="p-2 rounded-lg bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
               title="Refresh audit entries"
             >
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -86,7 +86,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               onClick={onClose}
               aria-label="Close audit history"
-              className="p-2 rounded-full bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
+              className="p-2 rounded-lg bg-[#143D52] border border-[#1E526C] text-[#E2E9E2] hover:text-white"
             >
               <X size={16} />
             </button>
@@ -101,7 +101,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setPage(0);
               setEntityType(e.target.value);
             }}
-            className="px-3.5 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-full text-xs font-bold text-[#0C2A3A]"
+            className="px-3.5 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-lg text-xs font-bold text-[#0C2A3A]"
           >
             <option value="">All Entities</option>
             <option value="INVENTORY">INVENTORY</option>
@@ -115,7 +115,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setPage(0);
               setActionFilter(e.target.value);
             }}
-            className="px-3.5 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-full text-xs font-bold text-[#0C2A3A]"
+            className="px-3.5 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-lg text-xs font-bold text-[#0C2A3A]"
           >
             <option value="">All Actions</option>
             <option value="STOCK_ADJUSTED">STOCK_ADJUSTED</option>
@@ -137,7 +137,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               setActorFilter(e.target.value);
             }}
             placeholder="Filter actor email..."
-            className="flex-1 min-w-[160px] px-4 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-full text-xs font-semibold text-[#0C2A3A]"
+            className="flex-1 min-w-[160px] px-4 py-2 bg-[#F7FAF7] border border-[#C8D4C8] rounded-lg text-xs font-semibold text-[#0C2A3A]"
           />
         </div>
 
@@ -162,7 +162,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#0C2A3A]/10 text-[#0C2A3A] border border-[#0C2A3A]/20">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase bg-[#0C2A3A]/10 text-[#0C2A3A] border border-[#0C2A3A]/20">
                         {entry.action}
                       </span>
                       <span className="text-xs font-bold text-[#0C2A3A]">
@@ -243,7 +243,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               disabled={page <= 0}
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="px-4 py-1.5 rounded-full border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
+              className="px-4 py-1.5 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
             >
               Previous
             </button>
@@ -251,7 +251,7 @@ export default function OperationalAuditPanel({ isOpen, onClose }) {
               type="button"
               disabled={page + 1 >= totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="px-4 py-1.5 rounded-full border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
+              className="px-4 py-1.5 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-bold disabled:opacity-40"
             >
               Next
             </button>

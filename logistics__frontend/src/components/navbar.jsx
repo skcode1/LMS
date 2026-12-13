@@ -76,20 +76,20 @@ export default function Navbar() {
           <div className="flex items-center gap-2">
             {!user ? (
               <>
-                <button type="button" className="px-4 h-9 rounded-full bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
-                  Explore Platform
+                <button type="button" onClick={() => window.location.href = "/track"} className="px-4 h-9 rounded-lg bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
+                  Track Shipment
                 </button>
-                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-full bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors shadow-xs">
+                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors shadow-xs">
                   Dispatch Order
                 </button>
-                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
+                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
                   Portal Login
                 </button>
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
-                  <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
+                  <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-md flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
                     {userInitials}
                   </div>
                   <div className="hidden sm:flex flex-col leading-tight">
@@ -99,7 +99,7 @@ export default function Navbar() {
                     </span>
                   </div>
                 </div>
-                <button type="button" onClick={logout} className="px-4 h-9 rounded-full bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs">
+                <button type="button" onClick={logout} className="px-4 h-9 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs">
                   Logout
                 </button>
               </>
@@ -138,8 +138,8 @@ export default function Navbar() {
                 {link.label}
               </NavLink>
             ))}
-            <div className="mt-4 flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
-              <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-full flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
+            <div className="mt-4 flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
+              <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-md flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
                 {userInitials}
               </div>
               <div className="hidden sm:flex flex-col leading-tight">
@@ -147,7 +147,7 @@ export default function Navbar() {
                 <span className="text-[10px] font-medium uppercase tracking-wider text-[#43606E]">{user.role} Portal</span>
               </div>
             </div>
-            <button type="button" onClick={logout} className="w-full px-4 h-9 rounded-full bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs mt-3">
+            <button type="button" onClick={logout} className="w-full px-4 h-9 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs mt-3">
               Logout
             </button>
           </nav>

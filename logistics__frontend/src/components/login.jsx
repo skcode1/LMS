@@ -179,9 +179,6 @@ export default function Login() {
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[#E2E9E2]/15 text-[#E2E9E2] border border-[#E2E9E2]/30">
-            Enterprise
-          </span>
         </div>
 
         <form className="p-6 space-y-4" onSubmit={handleSubmit}>
@@ -301,12 +298,31 @@ export default function Login() {
                   const googleAuthUrl = `${apiBase}/oauth2/authorization/google`;
                   window.location.assign(googleAuthUrl);
                 }}
-                className="w-full h-10 flex items-center justify-center gap-2 rounded-full bg-[#FFFFFF] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-semibold hover:bg-[#F7FAF7] transition-colors disabled:opacity-60 shadow-sm"
+                className="w-full h-10 flex items-center justify-center gap-2.5 rounded-lg bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-semibold hover:bg-[#EDF2ED] transition-colors disabled:opacity-60"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" className="text-[#4285F4]">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.27-4.5 3.27-7.27zM12 18.88c-4.18 0-7.62-2.92-8.37-6.93H.63c.75 4.01 4.13 7.16 8.21 7.78v-6.76h3.27c-1.13 1.19-2.8 1.92-4.7 1.92-4.02 0-7.28-3.28-7.28-7.3 0-4.08 3.38-7.43 7.5-7.43 1.78 0 3.36.6 4.56 1.58V3.27h3.43c2.58-1.37 5.69-.38 7.32 2.27V7.1h-3.43c-1.29-2.01-3.79-3.25-6.39-3.25C4.87 3.94 1 8.23 1 12.8c0 4.54 3.69 8.13 8.31 8.06V18.2h3.12c-.42-2.09-.69-4.28-.69-6.48zM12 5.4c-1.76 0-3.29 1.16-3.96 2.83H5.2c.21-.87.75-1.52 1.54-1.82 1.4-.5 3.17-.65 4.75-.64v2.81h-2.81c-.58 0-1 .37-1.12.94h-.11c-.46.67-.69 1.46-.69 2.29v3.89c0 .82.23 1.62.69 2.29h.11c.42.57 1.13.94 1.71.94h2.81v2.78h3.27c2.43-.58 4.36-2.16 5.27-4.39H19.4c-.34 2.3-2.29 4.2-4.74 4.71v-2.47h3.27c3.29-.34 5.8-2.95 5.8-6.11 0-3.31-2.58-6.01-5.83-6.53zM12 6.54c1.11 0 2.09.7 2.45 1.68H9.25c.36-.98 1.34-1.68 2.45-1.68zM12 17.7c-2.69 0-4.88-1.95-5.23-4.65h-2.17c.32 3.06 2.72 5.49 5.9 5.76v-1.98h-3c-.67 0-1-.3-1.12-.94h-.11c-.46-.67-.69-1.46-.69-2.29v-2.7c0-.83.23-1.62.69-2.29h.11c.42-.57 1.14-.94 1.71-.94h2.79v-2.78h3.27c2.43-.58 4.36-2.16 5.27-4.39H19.4c-.34 2.3-2.29 4.2-4.74 4.71v2.47h3.27c3.29-.34 5.8-2.95 5.8-6.11 0-3.31-2.58-6.01-5.83-6.53z" />
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.23 1.18-3.26 0-6.02-2.2-7-5.16H1.01v3.14C3.05 21.2 7.24 24 12 24Z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5 14.01c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.15H1.01C.37 7.43 0 8.87 0 10.39s.37 2.96 1.01 4.24l3.99-3.14Z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.85l3.99 3.14c.98-2.96 3.74-5.24 7-5.24Z"
+                  />
                 </svg>
-                Google
+                Continue with Google
               </button>
             </div>
           )}
@@ -314,7 +330,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || retryCountdown > 0}
-            className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 shadow-xs"
+            className="w-full h-10 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 shadow-xs"
           >
             {loading
               ? (isMfaStep ? 'Verifying...' : (isRegister ? 'Registering...' : 'Authorizing...'))
@@ -348,15 +364,6 @@ export default function Login() {
                 {isRegister ? 'Already have an account? Sign In' : 'Need an account? Create Account'}
               </button>
             ) : null}
-          </div>
-
-          <div className="pt-4 border-t border-[#DCE5DC] flex items-center justify-center">
-            <div className="inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-              <ShieldCheck size={13} className="text-emerald-600" />
-              <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">
-                Zero-Storage Protected Auth
-              </span>
-            </div>
           </div>
         </form>
       </div>

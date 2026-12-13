@@ -26,7 +26,7 @@ class ErrorBoundary extends React.Component {
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="bg-[#0C2A3A] text-[#F7FAF7] px-6 py-2.5 rounded-full font-semibold hover:bg-[#16445C] transition-all"
+              className="bg-[#0C2A3A] text-[#F7FAF7] px-6 py-2.5 rounded-lg font-semibold hover:bg-[#16445C] transition-all"
             >
               Refresh Page
             </button>

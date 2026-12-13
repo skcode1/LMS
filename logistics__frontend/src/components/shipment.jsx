@@ -514,13 +514,7 @@ export default function Shipments() {
             <MapIcon size={19} />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Active Dispatches</h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border bg-emerald-50 text-emerald-700 border-emerald-200">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                Live Backend API
-              </span>
-            </div>
+            <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A]">Active Dispatches</h1>
             <p className="text-xs text-[#43606E] mt-0.5">
               Live road routing, fleet dispatch progress, and delivery status control
             </p>
@@ -534,7 +528,7 @@ export default function Shipments() {
               type="text"
               placeholder="Search code, city, or driver..."
               value={searchTerm}
-              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 placeholder:text-[#43606E]"
+              className="w-full h-9 pl-9 pr-4 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 placeholder:text-[#43606E]"
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
@@ -542,7 +536,7 @@ export default function Shipments() {
             <button
               type="button"
               onClick={() => setShowForm(!showForm)}
-              className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shrink-0 shadow-xs"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-lg text-xs font-semibold transition-colors shrink-0 shadow-xs"
             >
               <PlusCircle size={15} />
               <span>{showForm ? "Close Form" : "New Dispatch"}</span>
@@ -562,7 +556,7 @@ export default function Shipments() {
           <button
             type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-full transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#E2E9E2] hover:bg-white text-[#0C2A3A] text-xs font-semibold px-4 h-9 rounded-lg transition-colors shrink-0"
           >
             <Upload size={14} />
             <span>Import Master Data CSV/JSON</span>
@@ -611,7 +605,7 @@ export default function Shipments() {
             <button
               type="submit"
               disabled={formLoading}
-              className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-full text-xs font-semibold transition-colors disabled:opacity-60"
+              className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60"
             >
               {formLoading ? "Deploying to Fleet..." : "Confirm & Deploy Dispatch"}
             </button>
@@ -626,7 +620,7 @@ export default function Shipments() {
               type="button"
               onClick={() => setIsMapVisible(false)}
               aria-label="Hide route map"
-              className="absolute top-4 right-4 z-[1001] bg-[#0C2A3A] text-[#F7FAF7] w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-[#16445C] transition-colors shadow-sm"
+              className="absolute top-4 right-4 z-[1001] bg-[#0C2A3A] text-[#F7FAF7] w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[#16445C] transition-colors shadow-sm"
             >
               <X size={16} />
             </button>
@@ -646,7 +640,7 @@ export default function Shipments() {
                   key={pill.id}
                   type="button"
                   onClick={() => setStatusFilter(pill.id)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all shadow-sm border ${
+                  className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all shadow-sm border ${
                     statusFilter === pill.id
                       ? 'bg-[#0C2A3A] text-[#E2E9E2] border-[#0C2A3A]'
                       : 'bg-[#F7FAF7]/90 backdrop-blur-xl text-[#43606E] border-[#C8D4C8] hover:text-[#0C2A3A]'
@@ -703,7 +697,7 @@ export default function Shipments() {
                 </div>
               </div>
 
-              <span className="px-3.5 py-1 bg-[#0C2A3A] text-[#E2E9E2] rounded-full text-xs font-semibold tabular-nums">
+              <span className="px-3 py-1 bg-[#0C2A3A] text-[#E2E9E2] rounded-md text-xs font-mono font-semibold tabular-nums">
                 {selectedShipment?.status === 'DELIVERED' ? 'Arrived' : `${selectedShipment?.progress}% Complete`}
               </span>
 
@@ -798,7 +792,7 @@ export default function Shipments() {
 
       {!isMapVisible && (
         <div className="flex justify-center">
-          <button type="button" onClick={() => setIsMapVisible(true)} className="inline-flex items-center gap-2 bg-[#0C2A3A] text-[#F7FAF7] px-5 h-9 rounded-full text-xs font-semibold hover:bg-[#16445C] transition-colors">
+          <button type="button" onClick={() => setIsMapVisible(true)} className="inline-flex items-center gap-2 bg-[#0C2A3A] text-[#F7FAF7] px-5 h-9 rounded-lg text-xs font-semibold hover:bg-[#16445C] transition-colors">
             <MapIcon size={15} /> Restore Visual Tracking Interface
           </button>
         </div>
@@ -837,7 +831,7 @@ export default function Shipments() {
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-sm font-semibold text-[#0C2A3A]">{s.shipmentCode}</span>
                           {s.version !== undefined && s.version !== null && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">v{s.version}</span>
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">v{s.version}</span>
                           )}
                         </div>
                       )}
@@ -890,7 +884,7 @@ export default function Shipments() {
                     <td className="px-5 py-3.5">
                       <div className="relative inline-block">
                         {isCustomer ? (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-mono uppercase bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
                             {s.status}
                           </span>
                         ) : (
@@ -905,7 +899,7 @@ export default function Shipments() {
                                 }
                               }}
                               disabled={updatingStatus[s.id]}
-                              className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full px-3 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
+                              className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
                             >
                               {STATUS_OPTIONS.map(option => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -927,7 +921,7 @@ export default function Shipments() {
                             <a
                               href={`/track/${s.publicTrackingToken}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                              className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
                               title="Public receiver tracking link"
                             >
                               Track
@@ -939,7 +933,7 @@ export default function Shipments() {
                                 const url = `${window.location.origin}/track/${s.publicTrackingToken}`;
                                 navigator.clipboard?.writeText(url).catch(() => {});
                               }}
-                              className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                              className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
                               title="Copy receiver tracking URL"
                             >
                               Copy Link
@@ -948,13 +942,13 @@ export default function Shipments() {
                         )}
                         {editingShipment === s.id ? (
                           <>
-                            <button type="button" onClick={saveEdit} className="p-1.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
-                            <button type="button" onClick={cancelEdit} className="p-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
+                            <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
+                            <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
                           </>
                         ) : !isCustomer ? (
                           <>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                           </>
                         ) : null}
                       </div>

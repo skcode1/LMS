@@ -125,7 +125,7 @@ export default function SecuritySettings() {
             <p className="text-xs text-[#43606E] mt-0.5 flex items-center gap-2">
               <span className="font-mono">{user?.email}</span>
               {user?.role && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]">
                   {user.role}
                 </span>
               )}
@@ -133,7 +133,7 @@ export default function SecuritySettings() {
           </div>
         </div>
 
-        <span className={`px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide border self-start sm:self-center ${
+        <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border self-start sm:self-center ${
           mfaEnabled
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
             : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -176,7 +176,7 @@ export default function SecuritySettings() {
                   Protect privileged portal access using an RFC 6238 authenticator app and single-use backup codes.
                 </p>
               </div>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide border shrink-0 ${
+              <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border shrink-0 ${
                 mfaEnabled
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -189,7 +189,7 @@ export default function SecuritySettings() {
               <button
                 type="button"
                 onClick={handleStartSetup}
-                className="w-full h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 rounded-full text-xs font-semibold transition-colors"
+                className="w-full h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 rounded-lg text-xs font-semibold transition-colors"
               >
                 Enroll TOTP Authenticator
               </button>
@@ -220,7 +220,7 @@ export default function SecuritySettings() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full h-9 bg-[#0C2A3A] text-[#F7FAF7] px-4 rounded-full text-xs font-semibold hover:bg-[#16445C] transition-colors"
+                  className="w-full h-9 bg-[#0C2A3A] text-[#F7FAF7] px-4 rounded-lg text-xs font-semibold hover:bg-[#16445C] transition-colors"
                 >
                   Verify & Enable MFA
                 </button>
@@ -268,7 +268,7 @@ export default function SecuritySettings() {
                 />
                 <button
                   type="submit"
-                  className="w-full h-9 bg-rose-600 text-white px-4 rounded-full text-xs font-semibold hover:bg-rose-700 transition-colors"
+                  className="w-full h-9 bg-rose-600 text-white px-4 rounded-lg text-xs font-semibold hover:bg-rose-700 transition-colors"
                 >
                   Disable MFA
                 </button>
@@ -284,7 +284,7 @@ export default function SecuritySettings() {
             <button
               type="button"
               onClick={logoutAll}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-semibold text-rose-700 border border-rose-200 bg-rose-50/70 hover:bg-rose-100 rounded-full transition-colors"
+              className="w-full h-9 inline-flex items-center justify-center gap-2 text-xs font-semibold text-rose-700 border border-rose-200 bg-rose-50/70 hover:bg-rose-100 rounded-lg transition-colors"
             >
               <LogOut size={14} />
               Revoke All Active Sessions
@@ -370,7 +370,7 @@ export default function SecuritySettings() {
               <button
                 type="submit"
                 disabled={passwordLoading}
-                className="w-full sm:w-auto bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-full text-xs font-semibold transition-colors disabled:opacity-60"
+                className="w-full sm:w-auto bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-lg text-xs font-semibold transition-colors disabled:opacity-60"
               >
                 {passwordLoading ? 'Updating Password...' : 'Update Password'}
               </button>
