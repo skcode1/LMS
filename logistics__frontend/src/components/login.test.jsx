@@ -61,7 +61,7 @@ describe('Login', () => {
     renderLogin();
     const portalSelect = screen.getByLabelText(/login portal/i);
     expect(portalSelect).toHaveValue('CUSTOMER');
-    expect(screen.getByPlaceholderText(/e.g. admin@virex.com/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/name@company\.com/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/••••/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /authorize access/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /need an account\? create account/i })).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/login portal/i), {
       target: { value: 'ADMIN' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'a@b.com' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {
@@ -127,7 +127,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/login portal/i), {
       target: { value: 'ADMIN' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'cust@virex.com' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {
@@ -160,7 +160,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/login portal/i), {
       target: { value: 'OPERATOR' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'op@virex.com' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {
@@ -202,7 +202,7 @@ describe('Login', () => {
     api.post.mockRejectedValueOnce(lockedErr);
 
     renderLogin();
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'a@b.com' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {
@@ -228,7 +228,7 @@ describe('Login', () => {
 
     expect(screen.getByLabelText(/login portal/i)).toHaveValue('CUSTOMER');
     expect(screen.getByText(/12–128 characters/i)).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'cust@virex.com' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {
@@ -256,7 +256,7 @@ describe('Login', () => {
     fireEvent.change(screen.getByLabelText(/login portal/i), {
       target: { value: 'OPERATOR' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/e.g. admin@virex.com/i), {
+    fireEvent.change(screen.getByPlaceholderText(/name@company\.com/i), {
       target: { value: 'new-op@acme.org' },
     });
     fireEvent.change(screen.getByPlaceholderText(/••••/), {

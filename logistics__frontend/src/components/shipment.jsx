@@ -179,6 +179,7 @@ function RoutingEngine({ source, dest, onRouteUpdate, onRouteLoading, onRouteLoa
 
 export default function Shipments() {
   const { user } = useOptionalAuth();
+  const isCustomer = user?.role === 'CUSTOMER';
   const canImportMasterData = user?.role === 'ADMIN' || user?.role === 'OPERATOR';
   const [shipments, setShipments] = useState([]);
   const [vehicles, setVehicles] = useState([]);
@@ -232,9 +233,14 @@ export default function Shipments() {
   }, []);
 
   useEffect(() => {
+    if (isCustomer) {
+      setLocationsLoading(false);
+      setVehiclesLoaded(true);
+      return;
+    }
     loadLocations();
     loadVehicles();
-  }, [loadLocations, loadVehicles]);
+  }, [isCustomer, loadLocations, loadVehicles]);
 
   const loadShipments = useCallback(async (autoSelectNewest = false) => {
     try {
@@ -532,14 +538,16 @@ export default function Shipments() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setShowForm(!showForm)}
-            className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shrink-0 shadow-xs"
-          >
-            <PlusCircle size={15} />
-            <span>{showForm ? "Close Form" : "New Dispatch"}</span>
-          </button>
+          {!isCustomer && (
+            <button
+              type="button"
+              onClick={() => setShowForm(!showForm)}
+              className="inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-4 h-9 rounded-full text-xs font-semibold transition-colors shrink-0 shadow-xs"
+            >
+              <PlusCircle size={15} />
+              <span>{showForm ? "Close Form" : "New Dispatch"}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -881,42 +889,60 @@ export default function Shipments() {
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="relative inline-block">
-                        <select
-                          value={editingShipment === s.id ? editForm.status : s.status}
-                          onChange={(e) => {
-                            if (editingShipment === s.id) {
-                              setEditForm({...editForm, status: e.target.value});
-                            } else {
-                              updateStatus(s, e.target.value);
-                            }
-                          }}
-                          disabled={updatingStatus[s.id]}
-                          className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full px-3 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
-                        >
-                          {STATUS_OPTIONS.map(option => (
-                            <option key={option.value} value={option.value}>{option.label}</option>
-                          ))}
-                        </select>
-                        {updatingStatus[s.id] && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-[#F7FAF7]/80 rounded-full">
-                            <div className="w-3.5 h-3.5 border-2 border-[#0C2A3A] border-t-transparent rounded-full animate-spin" />
-                          </div>
+                        {isCustomer ? (
+                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
+                            {s.status}
+                          </span>
+                        ) : (
+                          <>
+                            <select
+                              value={editingShipment === s.id ? editForm.status : s.status}
+                              onChange={(e) => {
+                                if (editingShipment === s.id) {
+                                  setEditForm({...editForm, status: e.target.value});
+                                } else {
+                                  updateStatus(s, e.target.value);
+                                }
+                              }}
+                              disabled={updatingStatus[s.id]}
+                              className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full px-3 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
+                            >
+                              {STATUS_OPTIONS.map(option => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                              ))}
+                            </select>
+                            {updatingStatus[s.id] && (
+                              <div className="absolute inset-0 flex items-center justify-center bg-[#F7FAF7]/80 rounded-full">
+                                <div className="w-3.5 h-3.5 border-2 border-[#0C2A3A] border-t-transparent rounded-full animate-spin" />
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex gap-1.5 justify-end">
+                        {s.publicTrackingToken && (
+                          <a
+                            href={`/track/${s.publicTrackingToken}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-2.5 py-1 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                            title="Public receiver tracking link"
+                          >
+                            Track
+                          </a>
+                        )}
                         {editingShipment === s.id ? (
                           <>
                             <button type="button" onClick={saveEdit} className="p-1.5 rounded-full bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
                             <button type="button" onClick={cancelEdit} className="p-1.5 rounded-full bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
                           </>
-                        ) : (
+                        ) : !isCustomer ? (
                           <>
                             <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
                             <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-full border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
                           </>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                   </tr>

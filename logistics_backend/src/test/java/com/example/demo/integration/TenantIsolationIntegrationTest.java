@@ -71,7 +71,7 @@ class TenantIsolationIntegrationTest {
 
         Vehicle acmeVehicle = new Vehicle("ACME-TRK-1", "Driver One", null);
         acmeVehicle.setOrganizationId("ACME");
-        vehicleRepository.saveAndFlush(acmeVehicle);
+        acmeVehicle = vehicleRepository.saveAndFlush(acmeVehicle);
 
         String acmeToken = jwtUtil.generateToken(
                 acmeOp.getEmail(), acmeOp.getRole().name(), acmeOp.getTokenVersion(), false, "ACME");

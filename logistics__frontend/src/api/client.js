@@ -63,7 +63,7 @@ export function onAuthExpired(listener) {
   };
 }
 
-function notifyAuthExpired() {
+export function notifyAuthExpired() {
   authExpiredListeners.forEach((listener) => {
     try {
       listener();
