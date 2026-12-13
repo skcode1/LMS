@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getPortalMeta } from '../utils/portalRoutes';
 import Dashboard from './dashboard';
 import OperationalAuditPanel from './OperationalAuditPanel';
+import MasterDataManager from './MasterDataManager';
 
 const PORTAL_ICON = {
   ADMIN: ShieldCheck,
@@ -61,6 +62,8 @@ export default function PortalDashboard({ portalRole }) {
       </div>
 
       <Dashboard />
+
+      {effectiveRole === 'ADMIN' && <MasterDataManager compact />}
 
       {canViewAuditHistory && (
         <OperationalAuditPanel isOpen={auditOpen} onClose={() => setAuditOpen(false)} />

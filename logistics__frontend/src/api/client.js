@@ -348,12 +348,22 @@ async function request(path, options = {}, retried = false) {
     let detail = '';
     let errorCode;
     let currentVersion;
+    let parsedBody = null;
     try {
       const body = await res.json();
+      parsedBody = body;
       errorCode = body?.code;
       currentVersion = body?.currentVersion;
-      if (body.validationErrors && typeof body.validationErrors === 'object') {
+      if (Array.isArray(body.rowErrors) && body.rowErrors.length > 0) {
+        detail = body.rowErrors
+          .map((r) => `Row ${r.row} (${r.field}): ${r.message}`)
+          .join(' | ');
+      } else if (body.validationErrors && typeof body.validationErrors === 'object') {
         detail = Object.values(body.validationErrors).join(', ');
+      } else if (body.errors && typeof body.errors === 'object') {
+        detail = Array.isArray(body.errors)
+          ? body.errors.join(', ')
+          : Object.values(body.errors).join(', ');
       } else if (body.message) {
         detail = body.message;
       } else if (body.error) {
@@ -379,6 +389,13 @@ async function request(path, options = {}, retried = false) {
     }
     const err = new Error(detail);
     err.status = res.status;
+    if (parsedBody) {
+      err.data = parsedBody;
+      err.response = { status: res.status, data: parsedBody };
+      if (parsedBody.validationErrors || parsedBody.errors || parsedBody.rowErrors) {
+        err.errors = parsedBody.errors || parsedBody.validationErrors || parsedBody.rowErrors;
+      }
+    }
     if (errorCode) {
       err.code = errorCode;
     }

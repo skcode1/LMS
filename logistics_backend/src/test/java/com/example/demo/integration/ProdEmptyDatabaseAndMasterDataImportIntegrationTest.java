@@ -347,6 +347,110 @@ class ProdEmptyDatabaseAndMasterDataImportIntegrationTest {
                 .andExpect(jsonPath("$.masterDataInitialized").value(true));
     }
 
+    @Test
+    void adminImportsHubsAndFleetThenOperatorListsAndDispatchesAssignedAndUnassignedShipments() throws Exception {
+        String hubsPayload = """
+                [
+                  {
+                    "code": "MUM-HUB-01",
+                    "name": "Mumbai Central Hub",
+                    "city": "Mumbai",
+                    "region": "Maharashtra",
+                    "country": "IN",
+                    "latitude": 19.0760,
+                    "longitude": 72.8777,
+                    "hubType": "DISTRIBUTION_CENTER"
+                  },
+                  {
+                    "code": "DEL-HUB-01",
+                    "name": "Delhi North Hub",
+                    "city": "Delhi",
+                    "region": "Delhi",
+                    "country": "IN",
+                    "latitude": 28.6139,
+                    "longitude": 77.2090,
+                    "hubType": "DISTRIBUTION_CENTER"
+                  }
+                ]
+                """;
+        mockMvc.perform(post("/api/admin/master-data/locations/import")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .header("Idempotency-Key", "e2e-hubs-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(hubsPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdCount").value(2));
+
+        String fleetPayload = """
+                [
+                  {
+                    "vehicleCode": "TRUCK-001",
+                    "registrationNumber": "MH01AB1234",
+                    "driverName": "Arjun Mehta",
+                    "vehicleClass": "HEAVY_TRUCK",
+                    "capacityKg": 12000,
+                    "homeHubCode": "MUM-HUB-01",
+                    "phone": "+919820011223",
+                    "status": "AVAILABLE"
+                  }
+                ]
+                """;
+        mockMvc.perform(post("/api/admin/master-data/vehicles/import")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .header("Idempotency-Key", "e2e-veh-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(fleetPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdCount").value(1));
+
+        // Operator reads GET /api/locations (no query param) and GET /api/vehicles
+        mockMvc.perform(get("/api/locations")
+                        .header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
+
+        mockMvc.perform(get("/api/vehicles")
+                        .header("Authorization", "Bearer " + operatorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].vehicleCode").value("TRUCK-001"));
+
+        // Operator dispatches assigned shipment SHP-127
+        String assignedDispatch = """
+                {
+                  "shipmentCode": "SHP-127",
+                  "origin": "Mumbai",
+                  "destination": "Delhi",
+                  "vehicleCode": "TRUCK-001"
+                }
+                """;
+        mockMvc.perform(post("/api/shipments")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .header("Idempotency-Key", "e2e-shp-127")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assignedDispatch))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shipmentCode").value("SHP-127"))
+                .andExpect(jsonPath("$.vehicleCode").value("TRUCK-001"));
+
+        // Operator dispatches unassigned shipment SHP-128
+        String unassignedDispatch = """
+                {
+                  "shipmentCode": "SHP-128",
+                  "origin": "Mumbai",
+                  "destination": "Delhi",
+                  "vehicleCode": null
+                }
+                """;
+        mockMvc.perform(post("/api/shipments")
+                        .header("Authorization", "Bearer " + operatorToken)
+                        .header("Idempotency-Key", "e2e-shp-128")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(unassignedDispatch))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shipmentCode").value("SHP-128"));
+    }
+
     private long queryCount(Statement stmt, String sql) throws Exception {
         try (ResultSet rs = stmt.executeQuery(sql)) {
             assertTrue(rs.next());

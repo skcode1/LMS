@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import L from 'leaflet';
 import Shipments from './shipment';
 import { api } from '../api/client';
@@ -59,7 +59,13 @@ describe('Shipments routing fallback visibility', () => {
 
   const setupShipmentsMock = (routeResponse, shipmentCode, coords) => {
     api.get.mockImplementation((path) => {
-      if (path === '/api/locations/all') {
+      if (path === '/api/locations' || path === '/api/locations/all') {
+        return Promise.resolve([
+          { code: 'MUM-HUB-01', city: 'Mumbai', latitude: 19.076, longitude: 72.8777 },
+          { code: 'DEL-HUB-01', city: 'Delhi', latitude: 28.6139, longitude: 77.209 },
+        ]);
+      }
+      if (path === '/api/vehicles') {
         return Promise.resolve([]);
       }
       if (path.startsWith('/api/shipments')) {
@@ -147,5 +153,86 @@ describe('Shipments routing fallback visibility', () => {
       expect.any(Array),
       expect.objectContaining({ color: '#1e40af' })
     );
+  });
+
+  it('populates Vehicle Code dropdown from /api/vehicles, allows unassigned dispatch, and surfaces 404/400 backend errors', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/api/locations') {
+        return Promise.resolve([
+          { code: 'MUM-HUB-01', city: 'Mumbai', latitude: 19.076, longitude: 72.8777 },
+          { code: 'DEL-HUB-01', city: 'Delhi', latitude: 28.6139, longitude: 77.209 },
+        ]);
+      }
+      if (path === '/api/vehicles') {
+        return Promise.resolve([
+          { vehicleCode: 'TRUCK-001', driverName: 'Arjun Mehta', status: 'AVAILABLE' },
+        ]);
+      }
+      if (path.startsWith('/api/shipments')) {
+        return Promise.resolve({ content: [] });
+      }
+      return Promise.resolve({});
+    });
+
+    const err404 = new Error('Vehicle not found');
+    err404.status = 404;
+    err404.response = {
+      status: 404,
+      data: {
+        message: 'Vehicle not found',
+        errors: ['Vehicle TRUCK-404 does not exist in organization'],
+      },
+    };
+    api.post.mockRejectedValueOnce(err404);
+
+    render(<Shipments />);
+
+    const newBtn = await screen.findByRole('button', { name: /New Dispatch/i });
+    fireEvent.click(newBtn);
+
+    const vehicleSelect = screen.getByLabelText(/Vehicle Code/i);
+    expect(screen.getByRole('option', { name: 'Unassigned / Assign Later' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /TRUCK-001 — Arjun Mehta/ })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. SHP-900'), { target: { value: 'SHP-127' } });
+    fireEvent.change(screen.getByLabelText(/Origin City/i), { target: { value: 'Mumbai' } });
+    fireEvent.change(screen.getByLabelText(/Destination City/i), { target: { value: 'Delhi' } });
+    fireEvent.change(vehicleSelect, { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Deploy Dispatch/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/api/shipments',
+        expect.objectContaining({
+          shipmentCode: 'SHP-127',
+          origin: 'Mumbai',
+          destination: 'Delhi',
+          vehicleCode: null,
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Vehicle not found')).toBeInTheDocument();
+      expect(screen.getByText('Vehicle TRUCK-404 does not exist in organization')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Validation Failed')).toBeNull();
+  });
+
+  it('shows link to Hubs & Fleet when no vehicles are registered', async () => {
+    setupShipmentsMock(
+      { coordinates: [[77.209, 28.6139], [72.8777, 19.076]], distanceKm: 1410.5, durationMinutes: 1200, fallback: false },
+      'SHP-EMPTY-1',
+      { sourceLat: 28.6139, sourceLng: 77.209, destLat: 19.076, destLng: 72.8777 }
+    );
+
+    render(<Shipments />);
+
+    const newBtn = await screen.findByRole('button', { name: /New Dispatch/i });
+    fireEvent.click(newBtn);
+
+    const link = await screen.findByRole('link', { name: /Register trucks in Hubs & Fleet/i });
+    expect(link).toHaveAttribute('href', '/master-data');
   });
 });

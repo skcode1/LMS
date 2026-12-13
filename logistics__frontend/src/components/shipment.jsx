@@ -210,7 +210,7 @@ export default function Shipments() {
   const loadLocations = useCallback(async () => {
     try {
       setLocationsLoading(true);
-      const data = await api.get('/api/locations/all');
+      const data = await api.get('/api/locations');
       const map = {};
       (data || []).forEach(l => { map[l.city.toLowerCase()] = l; });
       setLocations(map);
@@ -315,13 +315,14 @@ export default function Shipments() {
   const handleCreate = async (e) => {
     e.preventDefault();
     setFormLoading(true);
+    setValidationErrors([]);
     const oCoords = getCoords(newShipment.origin);
     const dCoords = getCoords(newShipment.destination);
     const payload = {
       shipmentCode: newShipment.shipmentCode,
       origin: newShipment.origin,
       destination: newShipment.destination,
-      vehicleCode: newShipment.driverId,
+      vehicleCode: newShipment.driverId ? newShipment.driverId.trim() : null,
       sourceLat: oCoords ? oCoords[0] : 13.08,
       sourceLng: oCoords ? oCoords[1] : 80.27,
       destLat: dCoords ? dCoords[0] : 19.07,
@@ -333,8 +334,16 @@ export default function Shipments() {
       setNewShipment({ shipmentCode: '', origin: '', destination: '', driverId: '', status: 'PENDING', progress: 0 });
       await loadShipments(true);
     } catch (err) {
-      const body = err.status === 400 ? err.message : "Validation Failed";
-      setValidationErrors([body]);
+      const respData = err.response?.data || err.data || {};
+      const rawErrors = respData.errors || respData.validationErrors;
+      const extraErrors = Array.isArray(rawErrors)
+        ? rawErrors
+        : rawErrors && typeof rawErrors === 'object'
+          ? Object.values(rawErrors).filter(Boolean)
+          : [];
+      const mainMsg = respData.message || err.message || 'Validation Failed';
+      const combined = [mainMsg, ...extraErrors.filter((m) => m && m !== mainMsg)];
+      setValidationErrors(combined.length > 0 ? combined : ['Validation Failed']);
     }
     finally { setFormLoading(false); }
   };
@@ -581,18 +590,46 @@ export default function Shipments() {
             <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. SHP-900" value={newShipment.shipmentCode} onChange={e => setNewShipment({...newShipment, shipmentCode: e.target.value})} required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#0C2A3A]">Origin City *</label>
-            <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Delhi" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})} required />
+            <label htmlFor="shipment-origin-input" className="text-xs font-medium text-[#0C2A3A]">Origin City *</label>
+            <input id="shipment-origin-input" list="shipment-hub-cities" className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Mumbai" value={newShipment.origin} onChange={e => setNewShipment({...newShipment, origin: e.target.value})} required />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#0C2A3A]">Destination City *</label>
-            <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Jaipur" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})} required />
+            <label htmlFor="shipment-destination-input" className="text-xs font-medium text-[#0C2A3A]">Destination City *</label>
+            <input id="shipment-destination-input" list="shipment-hub-cities" className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. Delhi" value={newShipment.destination} onChange={e => setNewShipment({...newShipment, destination: e.target.value})} required />
           </div>
+          <datalist id="shipment-hub-cities">
+            {Object.values(locations).map((loc) => (
+              <option key={loc.code || loc.city} value={loc.city}>
+                {loc.code ? `${loc.city} (${loc.code})` : loc.city}
+              </option>
+            ))}
+          </datalist>
           <div className="space-y-1">
-            <label className="text-xs font-medium text-[#0C2A3A] flex items-center gap-1">
+            <label htmlFor="shipment-vehicle-select" className="text-xs font-medium text-[#0C2A3A] flex items-center gap-1">
               <User size={12} /> Vehicle Code
             </label>
-            <input className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]" placeholder="e.g. TRUCK-001" value={newShipment.driverId} onChange={e => setNewShipment({...newShipment, driverId: e.target.value})} />
+            <select
+              id="shipment-vehicle-select"
+              aria-label="Vehicle Code"
+              className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl font-mono text-sm text-[#0C2A3A] outline-none focus:bg-white focus:border-[#0C2A3A]"
+              value={newShipment.driverId}
+              onChange={e => setNewShipment({...newShipment, driverId: e.target.value})}
+            >
+              <option value="">Unassigned / Assign Later</option>
+              {vehicles.map((v) => (
+                <option key={v.vehicleCode} value={v.vehicleCode}>
+                  {v.vehicleCode}{v.driverName ? ` — ${v.driverName}` : ''}{v.status ? ` (${v.status})` : ''}
+                </option>
+              ))}
+            </select>
+            {vehiclesLoaded && vehicles.length === 0 && (
+              <a
+                href="/master-data"
+                className="inline-block text-[11px] font-medium text-[#0C2A3A] underline hover:text-[#16445C] pt-0.5"
+              >
+                Register trucks in Hubs &amp; Fleet →
+              </a>
+            )}
           </div>
           {validationErrors.length > 0 && (
             <div className="col-span-full bg-rose-50 p-3 rounded-2xl border border-rose-200">

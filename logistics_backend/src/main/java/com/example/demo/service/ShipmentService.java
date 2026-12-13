@@ -184,8 +184,12 @@ public class ShipmentService {
         if (shipmentRepository.existsByShipmentCodeAndOrganizationId(request.getShipmentCode(), orgId)) {
             throw new IllegalArgumentException("Shipment code already exists: " + request.getShipmentCode());
         }
-        Vehicle vehicle = vehicleRepository.findByVehicleCodeAndOrganizationIdForUpdate(request.getVehicleCode(), orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found: " + request.getVehicleCode()));
+        Vehicle vehicle = null;
+        if (request.getVehicleCode() != null && !request.getVehicleCode().isBlank()) {
+            vehicle = vehicleRepository.findByVehicleCodeAndOrganizationIdForUpdate(
+                            request.getVehicleCode().trim(), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found: " + request.getVehicleCode()));
+        }
         Shipment shipment = new Shipment(request.getShipmentCode(), request.getOrigin(), request.getDestination());
         shipment.setOrganizationId(orgId);
         shipment.setVehicle(vehicle);
@@ -220,7 +224,8 @@ public class ShipmentService {
                 snapshot(shipment),
                 "status: NONE -> " + shipment.getStatus().name() + ", progress: 0 -> 0",
                 shipment.getShipmentCode(),
-                "Shipment created: " + shipment.getShipmentCode() + " assigned to " + vehicle.getVehicleCode()
+                "Shipment created: " + shipment.getShipmentCode()
+                        + (vehicle != null ? " assigned to " + vehicle.getVehicleCode() : " (unassigned)")
         );
         return toDto(shipment);
     }

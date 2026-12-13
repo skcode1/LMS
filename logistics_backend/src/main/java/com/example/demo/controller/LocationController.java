@@ -28,9 +28,12 @@ public class LocationController {
     }
 
     @GetMapping
-    @Operation(summary = "Look up a location by city (geocoding)")
+    @Operation(summary = "List all locations or look up a location by city (geocoding)")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
-    public ResponseEntity<LocationDto> findByCity(@RequestParam String city) {
+    public ResponseEntity<?> findByCity(@RequestParam(required = false) String city) {
+        if (city == null || city.isBlank()) {
+            return listAll();
+        }
         String orgId = TenantContext.resolveCurrentOrganizationId();
         Location loc = locationRepository.findByCityIgnoreCaseAndOrganizationId(city, orgId)
                 .orElseThrow(() -> new IllegalArgumentException("Location not found: " + city));

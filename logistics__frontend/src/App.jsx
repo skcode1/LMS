@@ -12,6 +12,7 @@ import SecuritySettings from './components/SecuritySettings';
 import LandingHome from './components/LandingHome';
 import PublicTrack from './components/PublicTrack';
 import ErrorBoundary from './components/ErrorBoundary';
+import MasterDataManager from './components/MasterDataManager';
 import { PORTAL_ROLES, getPortalDashboardPath } from './utils/portalRoutes';
 
 function PortalHomeRedirect() {
@@ -75,6 +76,7 @@ function AppShell() {
                 path="admin/dashboard"
                 element={<PortalDashboard portalRole={PORTAL_ROLES.ADMIN} />}
               />
+              <Route path="master-data" element={<MasterDataManager />} />
             </Route>
 
             <Route element={<ProtectedRoute allowWhenPasswordExpired />}>

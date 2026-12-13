@@ -15,7 +15,6 @@ public class ShipmentCreateRequest {
     @NotBlank
     private String destination;
 
-    @NotBlank
     private String vehicleCode;
 
     private Long orderId;
