@@ -19,7 +19,7 @@ import java.util.UUID;
 public class Shipment extends AuditableEntity {
 
     public enum Status {
-        PENDING, IN_TRANSIT, DELIVERED, CANCELLED
+        PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
     }
 
     @Id
@@ -74,6 +74,21 @@ public class Shipment extends AuditableEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "delivery_partner_id")
     private DeliveryPartner deliveryPartner;
+
+    @Column(name = "rto_reason", length = 500)
+    private String rtoReason;
+
+    @Column(name = "rto_requested_at")
+    private Instant rtoRequestedAt;
+
+    @Column(name = "rto_completed_at")
+    private Instant rtoCompletedAt;
+
+    @Column(name = "pod_notes", length = 500)
+    private String podNotes;
+
+    @Column(name = "delivered_by_role", length = 30)
+    private String deliveredByRole;
 
     public Shipment() {
     }
@@ -196,6 +211,46 @@ public class Shipment extends AuditableEntity {
 
     public void setDeliveryPartner(DeliveryPartner deliveryPartner) {
         this.deliveryPartner = deliveryPartner;
+    }
+
+    public String getRtoReason() {
+        return rtoReason;
+    }
+
+    public void setRtoReason(String rtoReason) {
+        this.rtoReason = rtoReason;
+    }
+
+    public Instant getRtoRequestedAt() {
+        return rtoRequestedAt;
+    }
+
+    public void setRtoRequestedAt(Instant rtoRequestedAt) {
+        this.rtoRequestedAt = rtoRequestedAt;
+    }
+
+    public Instant getRtoCompletedAt() {
+        return rtoCompletedAt;
+    }
+
+    public void setRtoCompletedAt(Instant rtoCompletedAt) {
+        this.rtoCompletedAt = rtoCompletedAt;
+    }
+
+    public String getPodNotes() {
+        return podNotes;
+    }
+
+    public void setPodNotes(String podNotes) {
+        this.podNotes = podNotes;
+    }
+
+    public String getDeliveredByRole() {
+        return deliveredByRole;
+    }
+
+    public void setDeliveredByRole(String deliveredByRole) {
+        this.deliveredByRole = deliveredByRole;
     }
 
     public Long getOwnerUserId() {

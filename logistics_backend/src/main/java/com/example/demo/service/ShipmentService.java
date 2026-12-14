@@ -784,110 +784,114 @@ public class ShipmentService {
         return map;
     }
 
-    private void recordOperation(String entityId,
-                                 String action,
-                                 Long previousVersion,
-                                 Long newVersion,
-                                 Object previousState,
-                                 Object newState,
-                                 String deltaSummary,
-                                 String referenceCode,
-                                 String summary) {
-        if (operationalAuditService != null) {
-            operationalAuditService.recordOperation(
-                    "SHIPMENT", entityId, action, previousVersion, newVersion,
-                    previousState, newState, deltaSummary, referenceCode, summary);
+    // ==================== POD & RTO completion ====================
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ShipmentDto completePod(Long shipmentId, String podNotes) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Shipment shipment = shipmentRepository.findByIdAndOrganizationIdForUpdate(shipmentId, orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + shipmentId));
+
+        if (shipment.getStatus() == Shipment.Status.PENDING
+                || shipment.getStatus() == Shipment.Status.CANCELLED
+                || shipment.getStatus() == Shipment.Status.RTO_REQUESTED
+                || shipment.getStatus() == Shipment.Status.RTO_COMPLETED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot complete POD for shipment in status " + shipment.getStatus().name(),
+                    shipment.getStatus().name(),
+                    Shipment.Status.DELIVERED.name());
         }
+
+        Long prevVersion = shipment.getVersion();
+        Map<String, Object> prevState = snapshot(shipment);
+        Status prevStatus = shipment.getStatus();
+
+        shipment.setStatus(Status.DELIVERED);
+        shipment.setProgress(100);
+        shipment.setPodNotes(podNotes != null ? podNotes.trim() : null);
+        shipment.setDeliveredByRole("OPERATOR");
+        shipment = shipmentRepository.saveAndFlush(shipment);
+
+        releaseVehicleIfAssigned(shipment);
+
+        Order linkedOrder = shipment.getOrder();
+        if (linkedOrder != null && orderService != null && orderRepository != null) {
+            String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
+            lockedOrderById(linkedOrder.getId(), shipOrg);
+            linkedOrder.setStatus(Order.Status.DELIVERED);
+            linkedOrder.setDeliveredByRole("OPERATOR");
+            orderRepository.saveAndFlush(linkedOrder);
+        }
+
+        recordOperation(
+                String.valueOf(shipment.getId()),
+                "SHIPMENT_POD_COMPLETED",
+                prevVersion,
+                shipment.getVersion(),
+                prevState,
+                snapshot(shipment),
+                "status: " + prevStatus.name() + " -> DELIVERED (POD completed)",
+                shipment.getShipmentCode(),
+                "POD completed for shipment " + shipment.getShipmentCode() + " by OPERATOR"
+        );
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_POD_COMPLETED");
+        return toDto(shipment);
     }
 
-    private ShipmentDto toDto(Shipment shipment) {
-        ShipmentDto dto = modelMapper.map(shipment, ShipmentDto.class);
-        if (dto.getVersion() == null) {
-            dto.setVersion(shipment.getVersion());
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ShipmentDto completeRto(Long shipmentId) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Shipment shipment = shipmentRepository.findByIdAndOrganizationIdForUpdate(shipmentId, orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + shipmentId));
+
+        if (shipment.getStatus() != Shipment.Status.RTO_REQUESTED) {
+            throw new InvalidStateTransitionException(
+                    "Cannot complete RTO for shipment in status " + shipment.getStatus().name(),
+                    shipment.getStatus().name(),
+                    Shipment.Status.RTO_COMPLETED.name());
         }
-        dto.setPublicTrackingToken(shipment.getPublicTrackingToken());
-        boolean isCustomer = resolveCustomerOwnerIdOrNull() != null;
-        if (shipment.getVehicle() != null && !isCustomer) {
-            dto.setVehicleCode(shipment.getVehicle().getVehicleCode());
-            dto.setDriverName(shipment.getVehicle().getDriverName());
-        } else if (isCustomer) {
-            dto.setVehicleCode(null);
-            dto.setDriverName(null);
+
+        Long prevVersion = shipment.getVersion();
+        Map<String, Object> prevState = snapshot(shipment);
+        Status prevStatus = shipment.getStatus();
+
+        shipment.setStatus(Status.RTO_COMPLETED);
+        shipment.setRtoCompletedAt(Instant.now());
+        shipment = shipmentRepository.saveAndFlush(shipment);
+
+        releaseVehicleIfAssigned(shipment);
+
+        Order linkedOrder = shipment.getOrder();
+        if (linkedOrder != null && orderService != null && orderRepository != null) {
+            String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
+            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(linkedOrder.getId(), shipOrg)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + linkedOrder.getId()));
+            linkedOrder.setStatus(Order.Status.RTO_COMPLETED);
+            linkedOrder.setRtoCompletedAt(Instant.now());
+            linkedOrder = orderRepository.saveAndFlush(linkedOrder);
+
+            orderService.restoreOrReleaseStockForOrder(linkedOrder, linkedOrder.getOrderReference());
         }
-        if (shipment.getOrder() != null) {
-            dto.setOrderId(shipment.getOrder().getId());
-            dto.setOrderReference(shipment.getOrder().getOrderReference());
-        }
-        if (shipment.getDeliveryPartner() != null) {
-            dto.setDeliveryPartnerId(shipment.getDeliveryPartner().getId());
-            dto.setDeliveryPartnerCode(shipment.getDeliveryPartner().getPartnerCode());
-            dto.setDeliveryPartnerName(shipment.getDeliveryPartner().getName());
-        }
-        return dto;
+
+        recordOperation(
+                String.valueOf(shipment.getId()),
+                "SHIPMENT_RTO_COMPLETED",
+                prevVersion,
+                shipment.getVersion(),
+                prevState,
+                snapshot(shipment),
+                "status: " + prevStatus.name() + " -> RTO_COMPLETED",
+                shipment.getShipmentCode(),
+                "RTO completed for shipment " + shipment.getShipmentCode()
+        );
+        publishShipmentBroadcast(shipment, linkedOrder, "SHIPMENT_RTO_COMPLETED");
+        return toDto(shipment);
     }
 
-    private DeliveryPartner resolveDeliveryPartner(Long partnerId, String partnerCode, String orgId) {
-        if (deliveryPartnerRepository == null) {
+    private Order lockedOrderById(Long orderId, String orgId) {
+        if (orderRepository == null) {
             return null;
         }
-        if (partnerId != null) {
-            return deliveryPartnerRepository.findByIdAndOrganizationId(partnerId, orgId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerId));
-        }
-        if (partnerCode != null && !partnerCode.isBlank()) {
-            return deliveryPartnerRepository.findByPartnerCodeAndOrganizationId(
-                            partnerCode.trim().toUpperCase(java.util.Locale.ROOT), orgId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerCode));
-        }
-        return null;
-    }
-
-    private void applyCoordinates(Shipment shipment,
-                                  Double sourceLat, Double sourceLng,
-                                  Double destLat, Double destLng,
-                                  String orgId) {
-        Double sLat = sourceLat;
-        Double sLng = sourceLng;
-        Double dLat = destLat;
-        Double dLng = destLng;
-        if (locationRepository != null) {
-            if ((sLat == null || sLng == null) && shipment.getOrigin() != null) {
-                Location originLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
-                        shipment.getOrigin().trim(), orgId).orElse(null);
-                if (originLoc != null) {
-                    sLat = originLoc.getLatitude();
-                    sLng = originLoc.getLongitude();
-                }
-            }
-            if ((dLat == null || dLng == null) && shipment.getDestination() != null) {
-                Location destLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
-                        shipment.getDestination().trim(), orgId).orElse(null);
-                if (destLoc != null) {
-                    dLat = destLoc.getLatitude();
-                    dLng = destLoc.getLongitude();
-                }
-            }
-        }
-        if (sLat != null) shipment.setSourceLat(sLat);
-        if (sLng != null) shipment.setSourceLng(sLng);
-        if (dLat != null) shipment.setDestLat(dLat);
-        if (dLng != null) shipment.setDestLng(dLng);
-    }
-
-    private Long resolveCustomerOwnerIdOrNull() {
-        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
-        if (currentUser != null && currentUser.getUser() != null
-                && currentUser.getUser().getRole() == User.Role.CUSTOMER) {
-            return currentUser.getId() != null ? currentUser.getId() : -1L;
-        }
-        return null;
-    }
-
-    private PageResponse<ShipmentDto> mapPage(Page<Shipment> page) {
-        List<ShipmentDto> content = page.getContent().stream()
-                .map(this::toDto)
-                .collect(Collectors.toList());
-        return new PageResponse<>(content, page.getNumber(), page.getSize(),
-                page.getTotalElements(), page.getTotalPages(), page.isLast());
+        return orderRepository.findByIdAndOrganizationId(orderId, orgId).orElse(null);
     }
 }

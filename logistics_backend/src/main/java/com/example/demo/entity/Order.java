@@ -19,7 +19,7 @@ import java.util.List;
 public class Order extends AuditableEntity {
 
     public enum Status {
-        PENDING, CONFIRMED, IN_TRANSIT, DELIVERED, CANCELLED
+        PENDING, CONFIRMED, IN_TRANSIT, OUT_FOR_DELIVERY, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
     }
 
     public enum ReservationState {
@@ -94,6 +94,15 @@ public class Order extends AuditableEntity {
 
     @Column(name = "shipment_id")
     private Long shipmentId;
+
+    @Column(name = "rto_reason", length = 500)
+    private String rtoReason;
+
+    @Column(name = "rto_requested_at")
+    private Instant rtoRequestedAt;
+
+    @Column(name = "rto_completed_at")
+    private Instant rtoCompletedAt;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
@@ -293,6 +302,31 @@ public class Order extends AuditableEntity {
     public void setCancelledAt(Instant cancelledAt) {
         this.cancelledAt = cancelledAt;
     }
+
+    public String getRtoReason() {
+        return rtoReason;
+    }
+
+    public void setRtoReason(String rtoReason) {
+        this.rtoReason = rtoReason;
+    }
+
+    public Instant getRtoRequestedAt() {
+        return rtoRequestedAt;
+    }
+
+    public void setRtoRequestedAt(Instant rtoRequestedAt) {
+        this.rtoRequestedAt = rtoRequestedAt;
+    }
+
+    public Instant getRtoCompletedAt() {
+        return rtoCompletedAt;
+    }
+
+    public void setRtoCompletedAt(Instant rtoCompletedAt) {
+        this.rtoCompletedAt = rtoCompletedAt;
+    }
+}
 
     public Long getShipmentId() {
         return shipmentId;

@@ -38,6 +38,8 @@ function StatusBadge({ status }) {
     Pending: "bg-rose-50 text-rose-700 border-rose-200",
     CANCELLED: "bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]",
     Cancelled: "bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]",
+    RTO_REQUESTED: "bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30",
+    RTO_COMPLETED: "bg-rose-50 text-rose-700 border-rose-200",
   };
   return (
     <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border ${styles[status] || 'bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]'}`}>
@@ -232,7 +234,30 @@ export default function Orders() {
     }
   };
 
-  const handleCancelSubmit = async (e) => {
+  const completeRto = async (order) => {
+  const shipmentId = order.shipmentId;
+  if (!shipmentId) return;
+  setActionLoading(true);
+  try {
+    setMutationAlert(null);
+    const res = await api.post(`/api/shipments/${shipmentId}/rto/complete`, null, {
+      params: order.version !== undefined && order.version !== null ? { version: order.version } : {},
+    });
+    await loadOrders();
+    if (res && res.data) {
+      setSelectedOrder(res.data);
+    }
+  } catch (err) {
+    setMutationAlert({
+      isConflict: err?.status === 409,
+      message: err?.message || 'Failed to complete RTO.',
+    });
+  } finally {
+    setActionLoading(false);
+  }
+};
+
+const handleCancelSubmit = async (e) => {
     e.preventDefault();
     if (!cancelTarget) return;
     setActionLoading(true);
@@ -334,6 +359,8 @@ export default function Orders() {
     delivered: orders.filter(o => o.status === "DELIVERED").length,
     transit: orders.filter(o => o.status === "IN_TRANSIT").length,
     pending: orders.filter(o => o.status === "PENDING").length,
+    rtoRequested: orders.filter(o => o.status === "RTO_REQUESTED").length,
+    rtoCompleted: orders.filter(o => o.status === "RTO_COMPLETED").length,
   }), [orders]);
 
   const filteredOrders = useMemo(() => orders.filter(o =>
@@ -389,6 +416,7 @@ export default function Orders() {
         <StatCard title="Successful" value={stats.delivered} color="green" icon={<CheckCircle2 size={16} className="text-emerald-600"/>} />
         <StatCard title="On Route" value={stats.transit} color="amber" icon={<Clock size={16} className="text-amber-600"/>} />
         <StatCard title="Awaiting" value={stats.pending} color="red" icon={<X size={16} className="text-rose-600"/>} />
+        <StatCard title="RTO Requested" value={stats.rtoRequested} color="amber" icon={<Truck size={16} className="text-amber-600"/>} />
       </div>
 
       {isCustomer && catalogItems.length > 0 && (
@@ -573,6 +601,11 @@ export default function Orders() {
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex justify-end flex-wrap gap-1.5">
+{order.shipmentId && order.status === 'RTO_REQUESTED' && (
+  <button type="button" onClick={(e) => { e.stopPropagation(); completeRto(order); }} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] shadow-xs text-xs font-medium transition-colors" title="Complete RTO">
+    <Truck size={14} className="-rotate-90" /> Complete RTO
+  </button>
+)}
                       {editingId === order.id ? (
                         <>
                           <button type="button" onClick={saveEdit} className="p-1.5 bg-[#0C2A3A] text-[#F7FAF7] rounded-lg hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15}/></button>

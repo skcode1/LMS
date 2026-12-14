@@ -1,7 +1,10 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.CustomerShipmentStatusRequest;
 import com.example.demo.dto.EtaResult;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.dto.PodCompletionRequest;
+import com.example.demo.dto.RtoCompleteRequest;
 import com.example.demo.dto.ShipmentCreateRequest;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentUpdateRequest;
@@ -198,5 +201,52 @@ public class ShipmentController {
         }
         shipmentService.delete(id, version);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/pod")
+    @Operation(summary = "Operator/Operator complete Proof-of-Delivery (POD) for a shipment")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<ShipmentDto> completePod(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) PodCompletionRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        PodCompletionRequest safeRequest = request != null ? request : new PodCompletionRequest();
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("podNotes", safeRequest.getPodNotes());
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "POST",
+                    "/api/shipments/" + id + "/pod",
+                    payload,
+                    ShipmentDto.class,
+                    () -> shipmentService.completePod(id, safeRequest.getPodNotes()));
+        }
+        return ResponseEntity.ok(shipmentService.completePod(id, safeRequest.getPodNotes()));
+    }
+
+    @PostMapping("/{id}/rto/complete")
+    @Operation(summary = "Operator/Operator complete Return-to-Origin (RTO) for a shipment")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<ShipmentDto> completeRto(
+            @PathVariable Long id,
+            @RequestParam(required = false) Long version,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        IdempotencyService idempotencyService = idempotencyServiceProvider.getIfAvailable();
+        if (idempotencyService != null) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("id", id);
+            payload.put("version", version);
+            return idempotencyService.executeIdempotent(
+                    idempotencyKey,
+                    "POST",
+                    "/api/shipments/" + id + "/rto/complete",
+                    payload,
+                    ShipmentDto.class,
+                    () -> shipmentService.completeRto(id));
+        }
+        return ResponseEntity.ok(shipmentService.completeRto(id));
     }
 }

@@ -29,8 +29,11 @@ const CANCELLATION_REASONS = [
 function computeDisplayStatus(order, linkedShipment) {
   const raw = linkedShipment?.status || order?.status || 'PENDING';
   if (raw === 'IN_TRANSIT') return 'IN_TRANSIT';
+  if (raw === 'OUT_FOR_DELIVERY') return 'OUT_FOR_DELIVERY';
   if (raw === 'DELIVERED') return 'DELIVERED';
   if (raw === 'CANCELLED') return 'CANCELLED';
+  if (raw === 'RTO_REQUESTED') return 'RTO_REQUESTED';
+  if (raw === 'RTO_COMPLETED') return 'RTO_COMPLETED';
   return 'PENDING';
 }
 
@@ -38,14 +41,20 @@ function StatusPill({ status }) {
   const styles = {
     PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
     IN_TRANSIT: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
+    OUT_FOR_DELIVERY: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
     DELIVERED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
+    RTO_REQUESTED: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
+    RTO_COMPLETED: 'bg-rose-50 text-rose-700 border-rose-200',
   };
   const labelMap = {
     PENDING: 'Pending',
     IN_TRANSIT: 'In Transit',
+    OUT_FOR_DELIVERY: 'Out For Delivery',
     DELIVERED: 'Delivered',
     CANCELLED: 'Cancelled',
+    RTO_REQUESTED: 'RTO Requested',
+    RTO_COMPLETED: 'Return Complete',
   };
   return (
     <span
@@ -312,8 +321,11 @@ export default function CustomerPortal() {
     return {
       total: orders.length,
       pending: orders.filter((o) => o.status === 'PENDING' || o.status === 'CONFIRMED').length,
-      inTransit: orders.filter((o) => o.status === 'IN_TRANSIT').length,
+      inTransit: orders.filter((o) => o.status === 'IN_TRANSIT' || o.status === 'OUT_FOR_DELIVERY').length,
+      rtoRequested: orders.filter((o) => o.status === 'RTO_REQUESTED').length,
       delivered: orders.filter((o) => o.status === 'DELIVERED').length,
+      cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
+      rtoCompleted: orders.filter((o) => o.status === 'RTO_COMPLETED').length,
     };
   }, [orders]);
 
@@ -380,6 +392,10 @@ export default function CustomerPortal() {
         <div className="bento-panel p-4 flex flex-col justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">In Transit</span>
           <span className="text-2xl font-bold text-[#0C2A3A] tabular-nums">{orderStats.inTransit}</span>
+        </div>
+        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">RTO Requested</span>
+          <span className="text-2xl font-bold text-[#0C2A3A] tabular-nums">{orderStats.rtoRequested}</span>
         </div>
         <div className="bento-panel p-4 flex flex-col justify-between gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">Delivered</span>
@@ -502,7 +518,7 @@ export default function CustomerPortal() {
                 const eta = shipmentId ? etaByShipment[shipmentId] : null;
                 const progress = linkedShipment?.progress ?? order.shipmentProgress ?? 0;
                 const partnerName = linkedShipment?.deliveryPartnerName || order.deliveryPartnerName;
-                const isTerminal = effectiveStatus === 'DELIVERED' || effectiveStatus === 'CANCELLED';
+                const isTerminal = effectiveStatus === 'DELIVERED' || effectiveStatus === 'CANCELLED' || effectiveStatus === 'RTO_COMPLETED';
                 const canConfirmDelivery =
                   effectiveStatus === 'IN_TRANSIT' ||
                   (effectiveStatus === 'PENDING' && Boolean(shipmentId));
@@ -570,7 +586,7 @@ export default function CustomerPortal() {
                         {trackingToken && (
                           <a
                             href={`/track/${trackingToken}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-xs font-medium transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] text-[#0C2A3A] hover:bg-[#E2E9E2] text-[11px] font-semibold transition-colors"
                           >
                             <ExternalLink size={12} /> Track Shipment
                           </a>
@@ -585,7 +601,7 @@ export default function CustomerPortal() {
                             <CheckCircle2 size={12} /> Confirm Delivery
                           </button>
                         )}
-                        {!isTerminal && (
+                        {!isTerminal && linkedShipment && (effectiveStatus === 'IN_TRANSIT' || effectiveStatus === 'OUT_FOR_DELIVERY') && (
                           <button
                             type="button"
                             disabled={mutatingOrderId === order.id}
@@ -595,7 +611,22 @@ export default function CustomerPortal() {
                               setCancelReasonDetails('');
                               setCancelItemConfirmed(true);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-medium transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#0C2A3A] bg-[#F7FAF7] text-[#0C2A3A] text-xs font-semibold hover:bg-[#0C2A3A]/10 transition-colors disabled:opacity-50"
+                          >
+                            <Ban size={12} /> Request Return (RTO)
+                          </button>
+                        )}
+                        {!isTerminal && !linkedShipment && (
+                          <button
+                            type="button"
+                            disabled={mutatingOrderId === order.id}
+                            onClick={() => {
+                              setCancelModalOrder({ order, linkedShipment });
+                              setCancelReasonType(CANCELLATION_REASONS[0]);
+                              setCancelReasonDetails('');
+                              setCancelItemConfirmed(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors disabled:opacity-50"
                           >
                             <Ban size={12} /> Cancel Order
                           </button>

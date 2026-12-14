@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+import java.time.Instant;
+
 public class ShipmentDto {
 
     private Long id;
@@ -49,6 +51,16 @@ public class ShipmentDto {
 
     private String deliveryPartnerName;
 
+    private String rtoReason;
+
+    private Instant rtoRequestedAt;
+
+    private Instant rtoCompletedAt;
+
+    private String podNotes;
+
+    private String deliveredByRole;
+
     public ShipmentDto() {
     }
 
@@ -90,4 +102,14 @@ public class ShipmentDto {
     public void setDeliveryPartnerCode(String deliveryPartnerCode) { this.deliveryPartnerCode = deliveryPartnerCode; }
     public String getDeliveryPartnerName() { return deliveryPartnerName; }
     public void setDeliveryPartnerName(String deliveryPartnerName) { this.deliveryPartnerName = deliveryPartnerName; }
+    public String getRtoReason() { return rtoReason; }
+    public void setRtoReason(String rtoReason) { this.rtoReason = rtoReason; }
+    public Instant getRtoRequestedAt() { return rtoRequestedAt; }
+    public void setRtoRequestedAt(Instant rtoRequestedAt) { this.rtoRequestedAt = rtoRequestedAt; }
+    public Instant getRtoCompletedAt() { return rtoCompletedAt; }
+    public void setRtoCompletedAt(Instant rtoCompletedAt) { this.rtoCompletedAt = rtoCompletedAt; }
+    public String getPodNotes() { return podNotes; }
+    public void setPodNotes(String podNotes) { this.podNotes = podNotes; }
+    public String getDeliveredByRole() { return deliveredByRole; }
+    public void setDeliveredByRole(String deliveredByRole) { this.deliveredByRole = deliveredByRole; }
 }

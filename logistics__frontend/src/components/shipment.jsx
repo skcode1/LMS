@@ -37,6 +37,9 @@ const TruckIcon = L.divIcon({
 const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_TRANSIT', label: 'In Transit' },
+  { value: 'OUT_FOR_DELIVERY', label: 'Out For Delivery' },
+  { value: 'RTO_REQUESTED', label: 'RTO Requested' },
+  { value: 'RTO_COMPLETED', label: 'Return Complete' },
   { value: 'DELIVERED', label: 'Delivered' },
   { value: 'CANCELLED', label: 'Cancelled' }
 ];
@@ -433,8 +436,52 @@ export default function Shipments() {
         isConflict: err?.status === 409,
         message:
           err?.status === 409
-            ? err.message || 'Shipment status was updated concurrently. Refresh and retry.'
+            ? err.message || 'Shipment status was updated concurrently. Refresh the latest state and retry.'
             : err?.message || 'Failed to update shipment status.',
+      });
+    } finally {
+      setUpdatingStatus(prev => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const completePod = async (shipment) => {
+    const id = shipment.id;
+    setUpdatingStatus(prev => ({ ...prev, [id]: true }));
+    try {
+      setMutationAlert(null);
+      const res = await api.post(`/api/shipments/${id}/pod`, null, {
+        params: shipment.version !== undefined && shipment.version !== null ? { version: shipment.version } : {},
+      });
+      await loadShipments();
+      if (res && res.data) {
+        setSelectedShipment(res.data);
+      }
+    } catch (err) {
+      setMutationAlert({
+        isConflict: err?.status === 409,
+        message: err?.message || 'Failed to complete POD.',
+      });
+    } finally {
+      setUpdatingStatus(prev => ({ ...prev, [id]: false }));
+    }
+  };
+
+  const completeRto = async (shipment) => {
+    const id = shipment.id;
+    setUpdatingStatus(prev => ({ ...prev, [id]: true }));
+    try {
+      setMutationAlert(null);
+      const res = await api.post(`/api/shipments/${id}/rto/complete`, null, {
+        params: shipment.version !== undefined && shipment.version !== null ? { version: shipment.version } : {},
+      });
+      await loadShipments();
+      if (res && res.data) {
+        setSelectedShipment(res.data);
+      }
+    } catch (err) {
+      setMutationAlert({
+        isConflict: err?.status === 409,
+        message: err?.message || 'Failed to complete RTO.',
       });
     } finally {
       setUpdatingStatus(prev => ({ ...prev, [id]: false }));
@@ -1043,45 +1090,67 @@ export default function Shipments() {
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="flex gap-1.5 justify-end">
-                        {s.publicTrackingToken && (
-                          <>
-                            <a
-                              href={`/track/${s.publicTrackingToken}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
-                              title="Public receiver tracking link"
-                            >
-                              Track
-                            </a>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const url = `${window.location.origin}/track/${s.publicTrackingToken}`;
-                                navigator.clipboard?.writeText(url).catch(() => {});
-                              }}
-                              className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
-                              title="Copy receiver tracking URL"
-                            >
-                              Copy Link
-                            </button>
-                          </>
-                        )}
-                        {editingShipment === s.id ? (
-                          <>
-                            <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
-                            <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
-                          </>
-                        ) : !isCustomer ? (
-                          <>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
-                            <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s, e); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
-                          </>
-                        ) : null}
-                      </div>
-                    </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex gap-1.5 justify-end">
+                          {s.publicTrackingToken && (
+                            <>
+                              <a
+                                href={`/track/${s.publicTrackingToken}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                                title="Public receiver tracking link"
+                              >
+                                Track
+                              </a>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const url = `${window.location.origin}/track/${s.publicTrackingToken}`;
+                                  navigator.clipboard?.writeText(url).catch(() => {});
+                                }}
+                                className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
+                                title="Copy receiver tracking URL"
+                              >
+                                Copy Link
+                              </button>
+                            </>
+                          )}
+                          {editingShipment === s.id ? (
+                            <>
+                              <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
+                              <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
+                            </>
+                          ) : !isCustomer ? (
+                            <>
+                              <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
+                              <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s.id, e); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
+                              {!isCustomer && (
+                                <>
+                                  {!isCustomer && (s.status === 'IN_TRANSIT' || s.status === 'OUT_FOR_DELIVERY') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => { e.stopPropagation(); handleCompletePod(s); }}
+                                      className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] shadow-xs text-xs font-medium transition-colors" title="Complete POD"
+                                    >
+                                      <CheckCircle2 size={14} className="mr-1" /> Mark Delivered
+                                    </button>
+                                  )}
+                                  {(s.status === 'RTO_REQUESTED') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => { e.stopPropagation(); handleCompleteRto(s); }}
+                                      className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] shadow-xs text-xs font-medium transition-colors" title="Complete RTO"
+                                    >
+                                      <Truck size={14} className="-rotate-90" /> Complete RTO
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      </td>
                   </tr>
                 ))}
               </tbody>
