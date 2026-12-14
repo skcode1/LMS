@@ -840,8 +840,6 @@ public class OrderService {
         Status prevStatus = order.getStatus();
 
         order.setStatus(Status.DELIVERED);
-        order.setProgress(100);
-        order.setDeliveredByRole("CUSTOMER");
         order = orderRepository.saveAndFlush(order);
 
         Shipment linkedShipment = findLockedShipmentForOrder(order);
@@ -964,7 +962,7 @@ public class OrderService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public OrderDto operatorCompletePod(Long shipmentId, String podNotes, String deliveredByRole) {
+    public ShipmentDto operatorCompletePod(Long shipmentId, String podNotes, String deliveredByRole) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         Shipment shipment = shipmentRepository.findByIdAndOrganizationIdForUpdate(shipmentId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + shipmentId));
@@ -994,7 +992,6 @@ public class OrderService {
         Order order = shipment.getOrder();
         if (order != null) {
             order.setStatus(Status.DELIVERED);
-            order.setDeliveredByRole(deliveredByRole);
             order = orderRepository.saveAndFlush(order);
         }
 
@@ -1016,7 +1013,7 @@ public class OrderService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public OrderDto operatorCompleteRto(Long shipmentId, String completedByRole) {
+    public ShipmentDto operatorCompleteRto(Long shipmentId, String completedByRole) {
         String orgId = TenantContext.resolveCurrentOrganizationId();
         Shipment shipment = shipmentRepository.findByIdAndOrganizationIdForUpdate(shipmentId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + shipmentId));
@@ -1240,7 +1237,7 @@ public class OrderService {
         payload.put("type", eventType);
         payload.put("shipmentId", shipment.getId());
         payload.put("shipmentCode", shipment.getShipmentCode());
-        payload.put("orderId", shipment.getOrderId());
+        payload.put("orderId", shipment.getOrder() != null ? shipment.getOrder().getId() : null);
         payload.put("status", shipment.getStatus() != null ? shipment.getStatus().name() : null);
         payload.put("progress", shipment.getProgress());
         payload.put("organizationId", orgId);
@@ -1260,6 +1257,22 @@ public class OrderService {
         if (operationalAuditService != null) {
             operationalAuditService.recordOperation(
                     "ORDER", entityId, action, previousVersion, newVersion,
+                    previousState, newState, deltaSummary, referenceCode, summary);
+        }
+    }
+
+    private void recordShipmentOperation(String entityId,
+                                         String action,
+                                         Long previousVersion,
+                                         Long newVersion,
+                                         Object previousState,
+                                         Object newState,
+                                         String deltaSummary,
+                                         String referenceCode,
+                                         String summary) {
+        if (operationalAuditService != null) {
+            operationalAuditService.recordOperation(
+                    "SHIPMENT", entityId, action, previousVersion, newVersion,
                     previousState, newState, deltaSummary, referenceCode, summary);
         }
     }

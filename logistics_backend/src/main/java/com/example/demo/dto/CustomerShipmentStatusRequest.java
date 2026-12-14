@@ -1,6 +1,5 @@
 package com.example.demo.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 public class CustomerShipmentStatusRequest {
@@ -8,8 +7,11 @@ public class CustomerShipmentStatusRequest {
     @NotNull
     private String status;
 
-    @NotBlank
     private String reason;
+
+    private Long version;
+
+    private String itemConfirmation;
 
     public CustomerShipmentStatusRequest() {
     }

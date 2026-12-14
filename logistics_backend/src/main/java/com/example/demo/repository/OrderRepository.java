@@ -92,4 +92,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             @Param("organizationId") String organizationId,
             @Param("ownerUserId") Long ownerUserId,
             Pageable pageable);
+
+    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items oi LEFT JOIN FETCH oi.inventoryItem "
+           + "WHERE o.organizationId = :organizationId AND o.ownerUserId = :ownerUserId "
+           + "ORDER BY o.createdAt DESC")
+    List<Order> findAllByOrganizationIdAndOwnerUserIdWithItems(
+            @Param("organizationId") String organizationId,
+            @Param("ownerUserId") Long ownerUserId);
 }

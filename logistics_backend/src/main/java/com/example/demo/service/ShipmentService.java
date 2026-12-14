@@ -819,7 +819,6 @@ public class ShipmentService {
             String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
             lockedOrderById(linkedOrder.getId(), shipOrg);
             linkedOrder.setStatus(Order.Status.DELIVERED);
-            linkedOrder.setDeliveredByRole("OPERATOR");
             orderRepository.saveAndFlush(linkedOrder);
         }
 
@@ -864,8 +863,9 @@ public class ShipmentService {
         Order linkedOrder = shipment.getOrder();
         if (linkedOrder != null && orderService != null && orderRepository != null) {
             String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
-            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(linkedOrder.getId(), shipOrg)
-                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + linkedOrder.getId()));
+            Long linkedOrderId = linkedOrder.getId();
+            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(linkedOrderId, shipOrg)
+                    .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + linkedOrderId));
             linkedOrder.setStatus(Order.Status.RTO_COMPLETED);
             linkedOrder.setRtoCompletedAt(Instant.now());
             linkedOrder = orderRepository.saveAndFlush(linkedOrder);

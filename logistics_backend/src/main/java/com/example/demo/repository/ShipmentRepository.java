@@ -104,4 +104,10 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
             @Param("organizationId") String organizationId,
             @Param("ownerUserId") Long ownerUserId,
             Pageable pageable);
+
+    @Query("SELECT s FROM Shipment s LEFT JOIN FETCH s.order "
+           + "WHERE s.organizationId = :organizationId AND s.ownerUserId = :ownerUserId")
+    List<Shipment> findAllByOrganizationIdAndOwnerUserIdWithOrder(
+            @Param("organizationId") String organizationId,
+            @Param("ownerUserId") Long ownerUserId);
 }

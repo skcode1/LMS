@@ -17,6 +17,14 @@ import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from '../components/ConflictBanner';
+import KpiStrip from '../components/customer-dashboard/KpiStrip';
+import DeliveryStatusDonut from '../components/customer-dashboard/DeliveryStatusDonut';
+import MonthlyFulfillmentBarChart from '../components/customer-dashboard/MonthlyFulfillmentBarChart';
+import DeliverySpeedCard from '../components/customer-dashboard/DeliverySpeedCard';
+import PlacedVsDeliveredTrend from '../components/customer-dashboard/PlacedVsDeliveredTrend';
+import CorridorDistributionCard from '../components/customer-dashboard/CorridorDistributionCard';
+
+const ANALYTICS_RANGES = ['30D', '6M', 'ALL'];
 
 const CANCELLATION_REASONS = [
   'Schedule Changed — Delivery window no longer needed',
@@ -76,6 +84,8 @@ export default function CustomerPortal() {
   const [orders, setOrders] = useState([]);
   const [shipmentsByOrder, setShipmentsByOrder] = useState({});
   const [etaByShipment, setEtaByShipment] = useState({});
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsRange, setAnalyticsRange] = useState('6M');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -97,18 +107,21 @@ export default function CustomerPortal() {
   const [cancelItemConfirmed, setCancelItemConfirmed] = useState(true);
   const [mutatingOrderId, setMutatingOrderId] = useState(null);
 
-  const loadAll = useCallback(async (silent = false) => {
+  const loadAll = useCallback(async (silent = false, targetRange = analyticsRange) => {
     if (silent) {
       setRefreshing(true);
     } else {
       setLoading(true);
     }
     try {
-      const [catRes, hubRes, ordRes, shpRes] = await Promise.all([
+      const [catRes, hubRes, ordRes, shpRes, analyticsRes] = await Promise.all([
         api.get('/api/customer/catalog').catch(() => []),
         api.get('/api/customer/hubs').catch(() => []),
         api.get('/api/orders', { params: { page: 0, size: 50 } }).catch(() => ({ content: [] })),
         api.get('/api/shipments', { params: { page: 0, size: 50 } }).catch(() => ({ content: [] })),
+        api
+          .get('/api/customer/dashboard/analytics', { params: { range: targetRange } })
+          .catch(() => null),
       ]);
 
       const catalogList = Array.isArray(catRes) ? catRes : [];
@@ -119,6 +132,11 @@ export default function CustomerPortal() {
       setCatalog(catalogList);
       setHubs(hubList);
       setOrders(orderList);
+      if (analyticsRes && !Array.isArray(analyticsRes) && typeof analyticsRes === 'object') {
+        setAnalytics(analyticsRes);
+      } else {
+        setAnalytics(null);
+      }
 
       const mapByOrderId = {};
       shipmentList.forEach((s) => {
@@ -155,11 +173,15 @@ export default function CustomerPortal() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [analyticsRange]);
 
   useEffect(() => {
-    loadAll(false);
-  }, [loadAll]);
+    loadAll(false, analyticsRange);
+  }, [loadAll, analyticsRange]);
+
+  const handleRangeChange = (nextRange) => {
+    setAnalyticsRange(nextRange);
+  };
 
   const handleRealtimeEvent = useCallback(() => {
     loadAll(true);
@@ -317,20 +339,8 @@ export default function CustomerPortal() {
     );
   }, [catalog, searchTerm]);
 
-  const orderStats = useMemo(() => {
-    return {
-      total: orders.length,
-      pending: orders.filter((o) => o.status === 'PENDING' || o.status === 'CONFIRMED').length,
-      inTransit: orders.filter((o) => o.status === 'IN_TRANSIT' || o.status === 'OUT_FOR_DELIVERY').length,
-      rtoRequested: orders.filter((o) => o.status === 'RTO_REQUESTED').length,
-      delivered: orders.filter((o) => o.status === 'DELIVERED').length,
-      cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
-      rtoCompleted: orders.filter((o) => o.status === 'RTO_COMPLETED').length,
-    };
-  }, [orders]);
-
   return (
-    <div className="w-full space-y-3">
+    <div className="w-full space-y-4">
       <ConflictBanner
         alert={alert}
         onReload={() => {
@@ -340,21 +350,19 @@ export default function CustomerPortal() {
         onDismiss={() => setAlert(null)}
       />
 
-      <div className="bento-panel p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Compact Executive Header Bar */}
+      <div className="bg-[#F7FAF7] border border-[#C8D4C8] rounded-2xl p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_1px_4px_rgba(12,42,58,0.04)]">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
-            <ShoppingBag size={19} />
+          <div className="w-10 h-10 rounded-xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0">
+            <ShoppingBag size={18} />
           </div>
           <div>
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A]">
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#43606E]">
               Customer Portal
             </span>
-            <h1 className="text-xl font-semibold tracking-tight text-[#0C2A3A] mt-1">
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#0C2A3A] leading-tight">
               Catalog Ordering &amp; Shipment Tracking
             </h1>
-            <p className="text-xs text-[#43606E] mt-0.5">
-              Browse live warehouse inventory, place orders, track active shipments, and manage delivery confirmation
-            </p>
           </div>
         </div>
 
@@ -368,6 +376,32 @@ export default function CustomerPortal() {
           >
             {catalogWsStatus === 'connected' ? 'Catalog Live Sync' : 'Auto Polling'}
           </span>
+
+          <div
+            role="group"
+            aria-label="Analytics timeframe"
+            className="inline-flex items-center rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] p-0.5"
+          >
+            {ANALYTICS_RANGES.map((rangeOption) => {
+              const active = analyticsRange === rangeOption;
+              return (
+                <button
+                  key={rangeOption}
+                  type="button"
+                  onClick={() => handleRangeChange(rangeOption)}
+                  aria-pressed={active}
+                  className={`h-8 px-2.5 rounded-md text-[11px] font-mono font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#0C2A3A] text-[#F7FAF7]'
+                      : 'text-[#43606E] hover:text-[#0C2A3A]'
+                  }`}
+                >
+                  {rangeOption}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={() => loadAll(true)}
@@ -380,26 +414,29 @@ export default function CustomerPortal() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">Total Orders</span>
-          <span className="text-2xl font-bold text-[#0C2A3A] tabular-nums">{orderStats.total}</span>
+      {/* Row 1 — 5-Column Executive KPI Strip */}
+      <KpiStrip kpis={analytics?.kpis} />
+
+      {/* Row 2 — Primary Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-5">
+          <DeliveryStatusDonut statusBreakdown={analytics?.statusBreakdown} />
         </div>
-        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">Pending Dispatch</span>
-          <span className="text-2xl font-bold text-amber-700 tabular-nums">{orderStats.pending}</span>
+        <div className="lg:col-span-7">
+          <MonthlyFulfillmentBarChart monthlyActivity={analytics?.monthlyActivity} />
         </div>
-        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">In Transit</span>
-          <span className="text-2xl font-bold text-[#0C2A3A] tabular-nums">{orderStats.inTransit}</span>
+      </div>
+
+      {/* Row 3 — Secondary Operational Telemetry */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-3">
+          <DeliverySpeedCard deliverySpeedTiers={analytics?.deliverySpeedTiers} />
         </div>
-        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">RTO Requested</span>
-          <span className="text-2xl font-bold text-[#0C2A3A] tabular-nums">{orderStats.rtoRequested}</span>
+        <div className="lg:col-span-5">
+          <PlacedVsDeliveredTrend monthlyActivity={analytics?.monthlyActivity} />
         </div>
-        <div className="bento-panel p-4 flex flex-col justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#43606E]">Delivered</span>
-          <span className="text-2xl font-bold text-emerald-700 tabular-nums">{orderStats.delivered}</span>
+        <div className="lg:col-span-4">
+          <CorridorDistributionCard corridorBreakdown={analytics?.corridorBreakdown} />
         </div>
       </div>
 

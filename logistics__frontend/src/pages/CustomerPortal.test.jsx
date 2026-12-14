@@ -98,6 +98,45 @@ describe('CustomerPortal', () => {
       if (path === '/api/shipments/701/eta') {
         return Promise.resolve({ p50Hours: 4.2, p95Hours: 6.1 });
       }
+      if (path === '/api/customer/dashboard/analytics') {
+        return Promise.resolve({
+          range: '6M',
+          kpis: {
+            totalOrders: 4,
+            ordersDeltaPercent: 33.3,
+            totalSpendInr: 45000,
+            spendDeltaPercent: null,
+            fulfillmentRatePct: 75.0,
+            activeInTransitCount: 1,
+            avgDeliveryDays: 1.42,
+          },
+          statusBreakdown: {
+            total: 4,
+            deliveredCount: 3,
+            deliveredPct: 75.0,
+            inProgressCount: 1,
+            inProgressPct: 25.0,
+            cancelledOrRtoCount: 0,
+            cancelledOrRtoPct: 0.0,
+          },
+          monthlyActivity: [
+            { monthLabel: 'Jul', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Aug', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Sep', orderCount: 1, deliveredCount: 1, fulfillmentRatePct: 100 },
+            { monthLabel: 'Oct', orderCount: 1, deliveredCount: 1, fulfillmentRatePct: 100 },
+            { monthLabel: 'Nov', orderCount: 1, deliveredCount: 1, fulfillmentRatePct: 100 },
+            { monthLabel: 'Dec', orderCount: 1, deliveredCount: 0, fulfillmentRatePct: 0 },
+          ],
+          deliverySpeedTiers: {
+            sameDayCount: 1,
+            nextDayCount: 2,
+            twoPlusDaysCount: 0,
+          },
+          corridorBreakdown: [
+            { hubName: 'MUM-HUB-01', orderCount: 4, activeCount: 1, availableStockUnits: 45 },
+          ],
+        });
+      }
       return Promise.resolve([]);
     });
   });
@@ -162,5 +201,70 @@ describe('CustomerPortal', () => {
         })
       );
     });
+  });
+
+  it('renders executive bento analytics from backend telemetry and supports timeframe switching', async () => {
+    render(<CustomerPortal />);
+
+    expect(await screen.findByText('INR 45,000')).toBeInTheDocument();
+    expect(screen.getAllByText('75.0%').length).toBeGreaterThan(0);
+    expect(screen.getByText('1.42 Days')).toBeInTheDocument();
+    expect(screen.getByText('MUM-HUB-01')).toBeInTheDocument();
+    expect(screen.getByText('45 live units at hub')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '30D' }));
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/api/customer/dashboard/analytics', {
+        params: { range: '30D' },
+      });
+    });
+  });
+
+  it('renders zeroed empty-state metrics when customer has no orders', async () => {
+    api.get.mockImplementation((path) => {
+      if (path === '/api/customer/dashboard/analytics') {
+        return Promise.resolve({
+          range: '6M',
+          kpis: {
+            totalOrders: 0,
+            ordersDeltaPercent: null,
+            totalSpendInr: 0,
+            spendDeltaPercent: null,
+            fulfillmentRatePct: null,
+            activeInTransitCount: 0,
+            avgDeliveryDays: null,
+          },
+          statusBreakdown: {
+            total: 0,
+            deliveredCount: 0,
+            deliveredPct: 0,
+            inProgressCount: 0,
+            inProgressPct: 0,
+            cancelledOrRtoCount: 0,
+            cancelledOrRtoPct: 0,
+          },
+          monthlyActivity: [
+            { monthLabel: 'Jul', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Aug', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Sep', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Oct', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Nov', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+            { monthLabel: 'Dec', orderCount: 0, deliveredCount: 0, fulfillmentRatePct: 0 },
+          ],
+          deliverySpeedTiers: { sameDayCount: 0, nextDayCount: 0, twoPlusDaysCount: 0 },
+          corridorBreakdown: [],
+        });
+      }
+      if (path === '/api/orders' || path === '/api/shipments') {
+        return Promise.resolve({ content: [] });
+      }
+      return Promise.resolve([]);
+    });
+
+    render(<CustomerPortal />);
+
+    expect(await screen.findByText('No order history in this window yet.')).toBeInTheDocument();
+    expect(screen.getByText('No corridor activity yet. Place an order to view hub distribution.')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
   });
 });
