@@ -269,6 +269,27 @@ Include `--profile observability` for the full observability stack.
 
 ---
 
+## Security, Auditability & Multi-Portal Engineering Decisions
+
+### Core Security & Operational Integrity Principles
+- **MFA Enforcement (TOTP Second Factor):** Protects fleet dispatches and warehouse reservations against compromised passwords by enforcing TOTP enrollment and verification for privileged `ADMIN` and `OPERATOR` accounts prior to accessing mutation workflows.
+- **Immutable Operational Logs (`OperationalAuditHistory`):** Records every inventory adjustment, order reservation, shipment dispatch, Proof-of-Delivery (POD) completion, and Return-to-Origin (RTO) reconciliation in an append-only ledger so stock reductions and dispatch edits cannot be silently altered or erased.
+- **Tamper-Evident Audit Trails:** Protects operational and security audit entries with HMAC/SHA-256 verification, actor attribution (`actorEmail`, `actorRole`), client IP resolution, and request correlation IDs, supporting handoff accountability across shippers, hubs, and external delivery partners.
+- **Role-Scoped & Multi-Tenant Access Control (`RBAC` + `BOLA/IDOR` Isolation):** Enforces organization (`organizationId`) and ownership (`ownerUserId`) boundaries across REST controllers, JPA queries, and STOMP WebSocket subscriptions for `ADMIN`, `OPERATOR`, `CUSTOMER`, and unauthenticated `PUBLIC_RECEIVER` tracking views.
+- **Verified Manifest & Dispatch State Machine:** Ties every cargo reservation, vehicle assignment, and partner handoff to an authenticated actor and JPA `@Version` optimistic lock, enforcing controlled transitions (`PENDING` → `IN_TRANSIT` / `OUT_FOR_DELIVERY` → `DELIVERED` via customer receipt confirmation or Operator POD, alongside pre-dispatch cancellation and post-dispatch `RTO_REQUESTED` → `RTO_COMPLETED` stock reconciliation).
+
+### Authentication, OAuth2 & Session Engineering Decisions
+- **Hybrid Stateless Access + Rotating Refresh Tokens:** Uses short-lived in-memory `HS256` access JWTs (15-minute TTL, `kid` key rotation, and `jti` + `tokenVersion` revocation) paired with SHA-256 hashed `HttpOnly`, `SameSite=Strict` refresh cookies featuring token-family reuse detection.
+- **Hardened Google OAuth2 (`CUSTOMER` Scoped):** Enforces `email_verified == true`, blocks auto-linking of privileged `ADMIN`/`OPERATOR` accounts to prevent MFA/password bypass, eliminates raw JWTs from redirect query strings via `HttpOnly` refresh/exchange flows, and persists OAuth2 authorization requests in Redis using safe JSON serialization.
+- **Named Privileged Provisioning:** Eliminates shared static production credentials; `ADMIN` users provision named `OPERATOR` accounts with forced initial password rotation (`mustChangePassword = true`) and mandatory TOTP MFA enrollment.
+
+### Multi-Portal & Receiver Tracking Architecture
+- **Admin Portal (`ADMIN`):** Organization-scoped master data onboarding (Hub Locations, Fleet Trucks, and Delivery Partners via form or bulk JSON/CSV import), named operator provisioning, executive telemetry, and immutable security/operational audit logs.
+- **Operator Portal (`OPERATOR`):** Organization-scoped SKU inventory ledger management, live order fulfillment, fleet and partner shipment dispatch, POD completion, and RTO warehouse reconciliation.
+- **Customer Portal (`CUSTOMER`) & Public Receiver Tracking (`/track/:trackingToken`):** Live STOMP-synchronized catalog ordering, customer-isolated order telemetry and shipment history, structured cancellation/RTO requests, post-dispatch delivery confirmation, and zero-PII public waybill tracking backed by 128-bit UUID tracking tokens.
+
+---
+
 ## License
 
 Internal use only.
