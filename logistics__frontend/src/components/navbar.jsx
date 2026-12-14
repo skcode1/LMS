@@ -1,34 +1,60 @@
-import React, { useState, useMemo } from 'react';
-import { NavLink, useLocation } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import { getPortalDashboardPath } from "../utils/portalRoutes";
-import {
-  LogOut,
-  LayoutDashboard,
-  Menu,
-} from "lucide-react";
+import React, { useEffect, useMemo, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { getPortalDashboardPath } from '../utils/portalRoutes';
+
+const PORTAL_LABELS = {
+  ADMIN: 'ADMIN PORTAL',
+  OPERATOR: 'OPERATOR PORTAL',
+  CUSTOMER: 'CUSTOMER PORTAL',
+};
 
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
-  const dashboardPath = user ? getPortalDashboardPath(user.role) : "/dashboard";
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
 
-  const isAdmin = user?.role === "ADMIN";
-  const isPrivileged = isAdmin || user?.role === "OPERATOR";
+  const role = user?.role ? String(user.role).toUpperCase() : null;
+  const dashboardPath = user ? getPortalDashboardPath(role) : '/dashboard';
+  const portalLabel = PORTAL_LABELS[role] || 'CUSTOMER PORTAL';
 
-  const navLinks = useMemo(
-    () => [
-      { label: "Home", path: "/" },
-      { icon: <LayoutDashboard size={16} />, label: "Dashboard", path: dashboardPath },
-      ...(isPrivileged ? [{ label: "Inventory", path: "/inventory" }] : []),
-      ...(isAdmin ? [{ label: "Hubs & Fleet", path: "/master-data" }] : []),
-      { label: "Orders", path: "/orders" },
-      { label: "Shipments", path: "/shipments" },
-      { label: "Security", path: "/security" },
-    ],
-    [dashboardPath, isAdmin, isPrivileged]
-  );
+  const navLinks = useMemo(() => {
+    if (!user) return [];
+    if (role === 'ADMIN') {
+      return [
+        { label: 'Home', path: '/' },
+        { label: 'Dashboard', path: dashboardPath },
+        { label: 'Inventory', path: '/inventory' },
+        { label: 'Hubs & Fleet', path: '/master-data' },
+        { label: 'Orders', path: '/orders' },
+        { label: 'Shipments', path: '/shipments' },
+        { label: 'Security', path: '/security' },
+      ];
+    }
+    if (role === 'OPERATOR') {
+      return [
+        { label: 'Home', path: '/' },
+        { label: 'Dashboard', path: dashboardPath },
+        { label: 'Inventory', path: '/inventory' },
+        { label: 'Orders', path: '/orders' },
+        { label: 'Shipments', path: '/shipments' },
+        { label: 'Security', path: '/security' },
+      ];
+    }
+    return [
+      { label: 'Home', path: '/' },
+      { label: 'Customer Portal', path: dashboardPath },
+      { label: 'My Orders', path: '/orders' },
+      { label: 'Track Shipment', path: '/track' },
+      { label: 'Security', path: '/security' },
+    ];
+  }, [user, role, dashboardPath]);
 
   const userInitials = useMemo(() => {
     if (!user?.email) return 'VL';
@@ -36,125 +62,200 @@ export default function Navbar() {
     return local.slice(0, 2).toUpperCase();
   }, [user?.email]);
 
-  const { pathname } = useLocation();
   const isDashboardRoute =
-    pathname === "/dashboard" || pathname.endsWith("/dashboard");
+    pathname === '/dashboard' || pathname.endsWith('/dashboard');
+
+  const getDesktopLinkClass = (link, isActive) => {
+    const active =
+      link.label === 'Dashboard' || link.label === 'Customer Portal'
+        ? isActive || isDashboardRoute
+        : isActive;
+    return active
+      ? 'rounded-lg border border-[#0C2A3A]/25 bg-[#EDF2ED] px-3 py-1.5 text-xs font-semibold text-[#0C2A3A] whitespace-nowrap'
+      : 'rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-[#0C2A3A]/75 hover:text-[#0C2A3A] hover:bg-[#EDF2ED]/70 transition-colors whitespace-nowrap';
+  };
+
+  const getMobileLinkClass = (link, isActive) => {
+    const active =
+      link.label === 'Dashboard' || link.label === 'Customer Portal'
+        ? isActive || isDashboardRoute
+        : isActive;
+    return active
+      ? 'block w-full rounded-lg border border-[#0C2A3A]/25 bg-[#EDF2ED] px-3.5 py-2.5 text-sm font-semibold text-[#0C2A3A]'
+      : 'block w-full rounded-lg border border-transparent px-3.5 py-2.5 text-sm font-medium text-[#0C2A3A]/80 hover:text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors';
+  };
 
   return (
-    <>
-      <header className="sticky top-0 z-40 w-full border-b border-[#C8D4C8] bg-[#F7FAF7]/95 backdrop-blur-md">
-        <nav className="max-w-[1200px] mx-auto px-[clamp(1rem,4vw,3rem)] h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <NavLink to="/" className="flex items-center gap-2 select-none">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0C2A3A] text-[#E2E9E2] text-xs font-bold tracking-tight shadow-sm">
-                VL
-              </span>
-              <span className="text-base font-bold text-[#0C2A3A] tracking-tight uppercase block">
-                VIREX LOGI
-              </span>
-            </NavLink>
-          </div>
+    <header className="sticky top-0 z-40 w-full border-b border-[#C8D4C8] bg-[#F7FAF7]/95 backdrop-blur-sm">
+      <nav className="max-w-[1280px] mx-auto px-[clamp(1rem,4vw,3rem)] h-16 flex items-center justify-between gap-4">
+        <NavLink to="/" className="flex items-center gap-2.5 select-none shrink-0">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-bold tracking-tight shadow-xs">
+            VL
+          </span>
+          <span className="text-base font-bold text-[#0C2A3A] tracking-tight uppercase whitespace-nowrap">
+            VIREX LOGI
+          </span>
+        </NavLink>
 
-          {user && (
-            <div className="hidden min-[960px]:flex items-center gap-2.5">
-              {navLinks.map((link) => (
-                <NavLink
-                  key={link.path}
-                  to={link.path}
-                  end={link.path === "/"}
-                  className={({ isActive }) => {
-                    const active = link.label === "Dashboard" ? isActive || isDashboardRoute : isActive;
-                    return active
-                      ? "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-[#0C2A3A] font-semibold border-b-2 border-[#0C2A3A]"
-                      : "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#EDF2ED]";
-                  }}
-                >
-                  {link.label}
-                </NavLink>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            {!user ? (
-              <>
-                <button type="button" onClick={() => window.location.href = "/track"} className="px-4 h-9 rounded-lg bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
-                  Track Shipment
-                </button>
-                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-lg bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold transition-colors shadow-xs">
-                  Dispatch Order
-                </button>
-                <button type="button" onClick={() => window.location.href = "/login"} className="px-4 h-9 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] text-xs font-medium hover:bg-[#E2E9E2] transition-colors">
-                  Portal Login
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
-                  <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-md flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
-                    {userInitials}
-                  </div>
-                  <div className="hidden sm:flex flex-col leading-tight">
-                    <span className="font-semibold text-[#0C2A3A]">{user.email}</span>
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-[#43606E]">
-                      {user.role} Portal
-                    </span>
-                  </div>
-                </div>
-                <button type="button" onClick={logout} className="px-4 h-9 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs">
-                  Logout
-                </button>
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            className="hidden min-[960px]:block p-2.5 rounded-lg text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            {isMobileMenuOpen ? <LogOut size={18} /> : <Menu size={18} />}
-          </button>
-        </nav>
-      </header>
-
-      {user && isMobileMenuOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#E2E9E2]/95 backdrop-blur-md" onClick={() => setIsMobileMenuOpen(false)}>
-          <nav className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 rounded-2xl bg-[#F7FAF7] border border-[#C8D4C8] shadow-[0_24px_60px_rgba(6,22,32,0.3)] flex flex-col items-center gap-2">
-            <button type="button" onClick={() => setIsMobileMenuOpen(false)} className="absolute top-4 right-4 p-2 rounded-lg text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors">
-              <Menu size={18} />
-            </button>
+        {user && (
+          <div className="hidden min-[960px]:flex items-center gap-1 lg:gap-1.5">
             {navLinks.map((link) => (
               <NavLink
                 key={link.path}
                 to={link.path}
-                onClick={() => setIsMobileMenuOpen(false)}
-                end={link.path === "/"}
-                className={({ isActive }) => {
-                  const active = link.label === "Dashboard" ? isActive || isDashboardRoute : isActive;
-                  return active
-                    ? "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors text-[#0C2A3A] font-semibold bg-[#EDF2ED]"
-                    : "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors text-[#43606E] hover:text-[#0C2A3A] hover:bg-[#E2E9E2]";
-                }}
+                end={link.path === '/'}
+                className={({ isActive }) => getDesktopLinkClass(link, isActive)}
               >
                 {link.label}
               </NavLink>
             ))}
-            <div className="mt-4 flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-xs text-[#0C2A3A]">
-              <div className="w-7 h-7 bg-[#0C2A3A] text-[#E2E9E2] rounded-md flex items-center justify-center text-[11px] font-bold tracking-tight shrink-0">
-                {userInitials}
+          </div>
+        )}
+
+        <div className="hidden min-[960px]:flex items-center gap-2.5 shrink-0">
+          {!user ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('/track')}
+                className="h-10 px-4 rounded-xl border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] text-xs font-semibold hover:bg-[#EDF2ED] transition-colors whitespace-nowrap"
+              >
+                Track Shipment
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="h-10 px-4 rounded-xl border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] text-xs font-semibold hover:bg-[#E2E9E2] transition-colors whitespace-nowrap"
+              >
+                Dispatch Order
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="h-10 px-4 rounded-xl bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold tracking-wide hover:bg-[#0C2A3A]/90 transition-colors shrink-0 whitespace-nowrap"
+              >
+                Portal Login
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#C8D4C8] bg-[#F7FAF7] px-3 py-1.5">
+                <div className="h-7 w-7 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold flex items-center justify-center shrink-0">
+                  {userInitials}
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="block text-xs font-semibold text-[#0C2A3A] truncate max-w-[150px] xl:max-w-[220px]">
+                    {user.email}
+                  </span>
+                  <span className="block text-[10px] font-medium tracking-[0.08em] uppercase text-[#0C2A3A]/65">
+                    {portalLabel}
+                  </span>
+                </div>
               </div>
-              <div className="hidden sm:flex flex-col leading-tight">
-                <span className="font-semibold text-[#0C2A3A]">{user.email}</span>
-                <span className="text-[10px] font-medium uppercase tracking-wider text-[#43606E]">{user.role} Portal</span>
-              </div>
-            </div>
-            <button type="button" onClick={logout} className="w-full px-4 h-9 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold hover:bg-[#16445C] transition-colors shadow-xs mt-3">
-              Logout
-            </button>
-          </nav>
+              <button
+                type="button"
+                onClick={logout}
+                className="h-10 px-4 rounded-xl bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold tracking-wide hover:bg-[#0C2A3A]/90 transition-colors shrink-0 whitespace-nowrap"
+              >
+                Logout
+              </button>
+            </>
+          )}
         </div>
-      ) : null}
-    </>
+
+        <button
+          type="button"
+          aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={isMobileMenuOpen}
+          onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+          className="flex items-center justify-center min-[960px]:hidden h-10 w-10 rounded-xl border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] hover:bg-[#EDF2ED] transition-colors shrink-0"
+        >
+          {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </nav>
+
+      {isMobileMenuOpen && (
+        <div
+          data-testid="mobile-nav-drawer"
+          className="min-[960px]:hidden border-t border-[#C8D4C8] bg-[#F7FAF7] px-[clamp(1rem,4vw,3rem)] py-4 space-y-3"
+        >
+          {user ? (
+            <>
+              <div className="space-y-1">
+                {navLinks.map((link) => (
+                  <NavLink
+                    key={link.path}
+                    to={link.path}
+                    end={link.path === '/'}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={({ isActive }) => getMobileLinkClass(link, isActive)}
+                  >
+                    {link.label}
+                  </NavLink>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#C8D4C8] bg-[#EDF2ED] px-3 py-2">
+                <div className="h-8 w-8 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold flex items-center justify-center shrink-0">
+                  {userInitials}
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <span className="block text-xs font-semibold text-[#0C2A3A] truncate">
+                    {user.email}
+                  </span>
+                  <span className="block text-[10px] font-medium tracking-[0.08em] uppercase text-[#0C2A3A]/65">
+                    {portalLabel}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  logout();
+                }}
+                className="w-full h-10 px-4 rounded-xl bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold tracking-wide hover:bg-[#0C2A3A]/90 transition-colors"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  navigate('/track');
+                }}
+                className="w-full h-10 px-4 rounded-xl border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] text-xs font-semibold"
+              >
+                Track Shipment
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  navigate('/login');
+                }}
+                className="w-full h-10 px-4 rounded-xl border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] text-xs font-semibold"
+              >
+                Dispatch Order
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  navigate('/login');
+                }}
+                className="w-full h-10 px-4 rounded-xl bg-[#0C2A3A] text-[#F7FAF7] text-xs font-semibold"
+              >
+                Portal Login
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </header>
   );
 }

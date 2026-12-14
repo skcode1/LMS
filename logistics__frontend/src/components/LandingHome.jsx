@@ -90,7 +90,7 @@ export default function LandingHome() {
 
       {/* Section 1 — Split Hero & Live Telemetry Registry */}
       <section className="px-[clamp(1rem,4vw,3rem)] min-h-[calc(100svh-64px)] flex items-center">
-        <div className="max-w-[1200px] mx-auto">
+        <div className="max-w-[1280px] mx-auto w-full">
           <div className="grid grid-cols-1 min-[960px]:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-[clamp(1.5rem,4vw,4rem)] items-center">
             {/* Left Column — Editorial Headline */}
             <div className="space-y-6">

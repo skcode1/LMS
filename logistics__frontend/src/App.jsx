@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import Login from './components/login';
@@ -40,17 +40,21 @@ function RequireGuest({ children }) {
 }
 
 function AppShell() {
-  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const isFullBleedPage =
+    pathname === '/' || pathname === '/track' || pathname.startsWith('/track/');
 
   return (
-    <div className="relative min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans">
+    <div className="relative min-h-screen bg-[#E2E9E2] text-[#0C2A3A] font-sans overflow-x-hidden">
       <Navbar />
-      <main
-        className={`w-full px-3 sm:px-6 pt-3 pb-20 lg:pb-8 ${
-          user ? "lg:pl-24 lg:pr-8" : ""
-        }`}
-      >
-        <div className="max-w-[1320px] mx-auto w-full">
+      <main className={isFullBleedPage ? 'w-full' : 'w-full pt-4 pb-16'}>
+        <div
+          className={
+            isFullBleedPage
+              ? 'w-full'
+              : 'max-w-[1280px] mx-auto px-[clamp(1rem,4vw,3rem)] w-full'
+          }
+        >
           <Routes>
           <Route path="/" element={<LandingHome />} />
           <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />

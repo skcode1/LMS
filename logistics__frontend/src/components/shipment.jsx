@@ -309,6 +309,17 @@ export default function Shipments() {
 
   useEffect(() => { loadShipments(); }, [loadShipments]);
 
+  const orgId = (user?.organizationId || 'DEFAULT').toUpperCase();
+  const handleShipmentStream = useCallback(() => {
+    loadShipments();
+  }, [loadShipments]);
+  useStompSubscription(`/topic/org/${orgId}/shipments`, handleShipmentStream, {
+    enabled: Boolean(user && !isCustomer),
+  });
+  useStompSubscription('/user/queue/orders', handleShipmentStream, {
+    enabled: Boolean(user && isCustomer),
+  });
+
   const getCoords = (city) => {
     if (!city || !locations[city.toLowerCase()]) return null;
     const l = locations[city.toLowerCase()];
