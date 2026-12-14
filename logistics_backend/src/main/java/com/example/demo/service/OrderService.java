@@ -11,6 +11,7 @@ import com.example.demo.dto.OrderItemDto;
 import com.example.demo.dto.OrderItemRequest;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
+import com.example.demo.dto.ShipmentDto;
 import com.example.demo.entity.DeliveryPartner;
 import com.example.demo.entity.InventoryItem;
 import com.example.demo.entity.Location;
@@ -1177,22 +1178,6 @@ public class OrderService {
         return map;
     }
 
-    private void recordOperation(String entityId,
-                                 String action,
-                                 Long previousVersion,
-                                 Long newVersion,
-                                 Object previousState,
-                                 Object newState,
-                                 String deltaSummary,
-                                 String referenceCode,
-                                 String summary) {
-        if (operationalAuditService != null) {
-            operationalAuditService.recordOperation(
-                    "ORDER", entityId, action, previousVersion, newVersion,
-                    previousState, newState, deltaSummary, referenceCode, summary);
-        }
-    }
-
     // ==================== Shipment snapshot & DTO helpers ====================
 
     private Map<String, Object> snapshotShipment(Shipment shipment) {
@@ -1262,7 +1247,6 @@ public class OrderService {
         payload.put("timestamp", Instant.now().toString());
         webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", payload);
     }
-}
 
     private void recordOperation(String entityId,
                                  String action,

@@ -894,4 +894,116 @@ public class ShipmentService {
         }
         return orderRepository.findByIdAndOrganizationId(orderId, orgId).orElse(null);
     }
+
+    private void recordOperation(String entityId,
+                                 String action,
+                                 Long previousVersion,
+                                 Long newVersion,
+                                 Object previousState,
+                                 Object newState,
+                                 String deltaSummary,
+                                 String referenceCode,
+                                 String summary) {
+        if (operationalAuditService != null) {
+            operationalAuditService.recordOperation(
+                    "SHIPMENT", entityId, action, previousVersion, newVersion,
+                    previousState, newState, deltaSummary, referenceCode, summary);
+        }
+    }
+
+    private Long resolveCustomerOwnerIdOrNull() {
+        CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+        if (currentUser != null && currentUser.getUser() != null
+                && currentUser.getUser().getRole() == User.Role.CUSTOMER) {
+            return currentUser.getId() != null ? currentUser.getId() : -1L;
+        }
+        return null;
+    }
+
+    private PageResponse<ShipmentDto> mapPage(Page<Shipment> page) {
+        List<ShipmentDto> content = page.getContent().stream()
+                .map(this::toDto)
+                .collect(Collectors.toList());
+        return new PageResponse<>(content, page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages(), page.isLast());
+    }
+
+    private DeliveryPartner resolveDeliveryPartner(Long partnerId, String partnerCode, String orgId) {
+        if (deliveryPartnerRepository == null) {
+            return null;
+        }
+        if (partnerId != null) {
+            return deliveryPartnerRepository.findByIdAndOrganizationId(partnerId, orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerId));
+        }
+        if (partnerCode != null && !partnerCode.isBlank()) {
+            return deliveryPartnerRepository.findByPartnerCodeAndOrganizationId(
+                    partnerCode.trim().toUpperCase(Locale.ROOT), orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Delivery partner not found: " + partnerCode));
+        }
+        return null;
+    }
+
+    private void applyCoordinates(Shipment shipment,
+                                  Double sourceLat, Double sourceLng,
+                                  Double destLat, Double destLng,
+                                  String orgId) {
+        Double sLat = sourceLat;
+        Double sLng = sourceLng;
+        Double dLat = destLat;
+        Double dLng = destLng;
+        if (locationRepository != null) {
+            if ((sLat == null || sLng == null) && shipment.getOrigin() != null) {
+                Location originLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
+                        shipment.getOrigin().trim(), orgId).orElse(null);
+                if (originLoc != null) {
+                    sLat = originLoc.getLatitude();
+                    sLng = originLoc.getLongitude();
+                }
+            }
+            if ((dLat == null || dLng == null) && shipment.getDestination() != null) {
+                Location destLoc = locationRepository.findByCityIgnoreCaseAndOrganizationId(
+                        shipment.getDestination().trim(), orgId).orElse(null);
+                if (destLoc != null) {
+                    dLat = destLoc.getLatitude();
+                    dLng = destLoc.getLongitude();
+                }
+            }
+        }
+        if (sLat != null) shipment.setSourceLat(sLat);
+        if (sLng != null) shipment.setSourceLng(sLng);
+        if (dLat != null) shipment.setDestLat(dLat);
+        if (dLng != null) shipment.setDestLng(dLng);
+    }
+
+    private ShipmentDto toDto(Shipment shipment) {
+        ShipmentDto dto = modelMapper.map(shipment, ShipmentDto.class);
+        if (dto.getVersion() == null) {
+            dto.setVersion(shipment.getVersion());
+        }
+        dto.setPublicTrackingToken(shipment.getPublicTrackingToken());
+        boolean isCustomer = resolveCustomerOwnerIdOrNull() != null;
+        if (shipment.getVehicle() != null && !isCustomer) {
+            dto.setVehicleCode(shipment.getVehicle().getVehicleCode());
+            dto.setDriverName(shipment.getVehicle().getDriverName());
+        } else if (isCustomer) {
+            dto.setVehicleCode(null);
+            dto.setDriverName(null);
+        }
+        if (shipment.getOrder() != null) {
+            dto.setOrderId(shipment.getOrder().getId());
+            dto.setOrderReference(shipment.getOrder().getOrderReference());
+        }
+        if (shipment.getDeliveryPartner() != null) {
+            dto.setDeliveryPartnerId(shipment.getDeliveryPartner().getId());
+            dto.setDeliveryPartnerCode(shipment.getDeliveryPartner().getPartnerCode());
+            dto.setDeliveryPartnerName(shipment.getDeliveryPartner().getName());
+        }
+        dto.setRtoReason(shipment.getRtoReason());
+        dto.setRtoRequestedAt(shipment.getRtoRequestedAt());
+        dto.setRtoCompletedAt(shipment.getRtoCompletedAt());
+        dto.setPodNotes(shipment.getPodNotes());
+        dto.setDeliveredByRole(shipment.getDeliveredByRole());
+        return dto;
+    }
 }

@@ -46,6 +46,15 @@ public class DeliveryPartnerController {
         return ResponseEntity.status(HttpStatus.CREATED).body(deliveryPartnerService.create(request));
     }
 
+    @PostMapping("/import")
+    @Operation(summary = "Bulk import delivery partners from JSON array")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<List<DeliveryPartnerDto>> importPartners(
+            @Valid @RequestBody List<DeliveryPartnerRequest> requests) {
+        List<DeliveryPartnerDto> imported = deliveryPartnerService.importPartners(requests);
+        return ResponseEntity.status(HttpStatus.CREATED).body(imported);
+    }
+
     @PutMapping("/{id}")
     @Operation(summary = "Update an existing delivery partner")
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")

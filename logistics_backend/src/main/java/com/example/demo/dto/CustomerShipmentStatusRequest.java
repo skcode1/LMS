@@ -29,4 +29,20 @@ public class CustomerShipmentStatusRequest {
     public void setReason(String reason) {
         this.reason = reason;
     }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public String getItemConfirmation() {
+        return itemConfirmation;
+    }
+
+    public void setItemConfirmation(String itemConfirmation) {
+        this.itemConfirmation = itemConfirmation;
+    }
 }

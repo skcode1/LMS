@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -63,6 +64,63 @@ public class DeliveryPartnerService {
                 null, snapshot(partner), "created partner " + partner.getPartnerCode(),
                 partner.getPartnerCode(), "Delivery partner registered: " + partner.getName());
         return toDto(partner);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<DeliveryPartnerDto> importPartners(List<DeliveryPartnerRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            throw new IllegalArgumentException("Request body must contain at least one delivery partner");
+        }
+        if (requests.size() > 500) {
+            throw new IllegalArgumentException("Batch import cannot exceed 500 delivery partners per request");
+        }
+
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        List<DeliveryPartnerDto> results = new java.util.ArrayList<>(requests.size());
+
+        // Validate duplicate partner codes within the same batch
+        Set<String> seenCodes = new java.util.HashSet<>();
+        for (int i = 0; i < requests.size(); i++) {
+            DeliveryPartnerRequest req = requests.get(i);
+            String code = (req.getPartnerCode() != null ? req.getPartnerCode().trim() : "").toUpperCase(Locale.ROOT);
+            if (code.isBlank()) {
+                throw new IllegalArgumentException("Partner code at index " + i + " is required");
+            }
+            if (!seenCodes.add(code)) {
+                throw new IllegalArgumentException("Duplicate partner code within batch: " + code);
+            }
+        }
+
+        for (int i = 0; i < requests.size(); i++) {
+            DeliveryPartnerRequest req = requests.get(i);
+            String code = req.getPartnerCode().trim().toUpperCase(Locale.ROOT);
+
+            DeliveryPartner partner = deliveryPartnerRepository.findByPartnerCodeAndOrganizationId(code, orgId)
+                    .orElseGet(() -> {
+                        DeliveryPartner newPartner = new DeliveryPartner();
+                        newPartner.setOrganizationId(orgId);
+                        newPartner.setPartnerCode(code);
+                        return newPartner;
+                    });
+
+            partner.setName(req.getName().trim());
+            partner.setContactEmail(trimOrNull(req.getContactEmail()));
+            partner.setContactPhone(trimOrNull(req.getContactPhone()));
+            partner.setServiceTier(parseTier(req.getServiceTier()));
+            if (req.getActive() != null) {
+                partner.setActive(req.getActive());
+            }
+            partner = deliveryPartnerRepository.saveAndFlush(partner);
+
+            recordAudit(String.valueOf(partner.getId()),
+                    partner.getId() == null ? "DELIVERY_PARTNER_CREATED" : "DELIVERY_PARTNER_UPDATED",
+                    null, partner.getVersion(), null, snapshot(partner),
+                    "imported partner " + partner.getPartnerCode(),
+                    partner.getPartnerCode(), "Bulk imported partner: " + partner.getName());
+            results.add(toDto(partner));
+        }
+
+        return results;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

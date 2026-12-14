@@ -43,6 +43,15 @@ const BULK_TEMPLATES = {
     "status": "AVAILABLE"
   }
 ]`,
+  partners: `[
+  {
+    "partnerCode": "PARTNER-DTDC",
+    "name": "DTDC Express Cargo",
+    "serviceTier": "EXPRESS",
+    "contactEmail": "ops@dtdc-partner.example.com",
+    "contactPhone": "+919820040001"
+  }
+]`,
 };
 
 function extractApiError(err, fallback) {
@@ -345,7 +354,9 @@ export default function MasterDataManager({ compact = false }) {
       const endpoint =
         activeTab === 'locations'
           ? '/api/admin/master-data/locations/import'
-          : '/api/admin/master-data/vehicles/import';
+          : activeTab === 'vehicles'
+            ? '/api/admin/master-data/vehicles/import'
+            : '/api/delivery-partners/import';
 
       let res;
       if (bulkMode === 'csv') {
@@ -370,7 +381,7 @@ export default function MasterDataManager({ compact = false }) {
 
       setBanner({
         type: 'success',
-        message: `Imported ${res?.processedCount ?? 0} ${activeTab} record(s) (created: ${res?.createdCount ?? 0}, updated: ${res?.updatedCount ?? 0}).`,
+        message: `Imported ${res?.processedCount ?? 0} ${activeTab === 'partners' ? 'partners' : activeTab === 'locations' ? 'locations' : 'vehicles'} record(s) (created: ${res?.createdCount ?? 0}, updated: ${res?.updatedCount ?? 0}).`,
       });
       setShowBulkImport(false);
       await loadMasterData();
@@ -441,16 +452,14 @@ export default function MasterDataManager({ compact = false }) {
             </button>
           </div>
 
-          {activeTab !== 'partners' && (
-            <button
-              type="button"
-              onClick={() => setShowBulkImport((prev) => !prev)}
-              className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Upload size={13} />
-              {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowBulkImport((prev) => !prev)}
+            className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <Upload size={13} />
+            {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
+          </button>
 
           <button
             type="button"
@@ -484,10 +493,15 @@ export default function MasterDataManager({ compact = false }) {
 
       {showBulkImport && isAdmin && (
         <form onSubmit={handleBulkImport} className="bento-panel p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DCE5DC]">
-            <h3 className="text-sm font-semibold text-[#0C2A3A]">
-              Bulk Import — {activeTab === 'locations' ? 'Hub Locations' : 'Fleet Trucks'}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#DCE5DC]">
+              <h3 className="text-sm font-semibold text-[#0C2A3A]">
+                Bulk Import —
+                {activeTab === 'locations'
+                  ? 'Hub Locations'
+                  : activeTab === 'vehicles'
+                    ? 'Fleet Trucks'
+                    : 'Delivery Partners'}
+              </h3>
             <div className="flex bg-[#EDF2ED] border border-[#C8D4C8] p-0.5 rounded-lg">
               <button
                 type="button"

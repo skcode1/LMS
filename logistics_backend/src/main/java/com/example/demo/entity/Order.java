@@ -326,7 +326,6 @@ public class Order extends AuditableEntity {
     public void setRtoCompletedAt(Instant rtoCompletedAt) {
         this.rtoCompletedAt = rtoCompletedAt;
     }
-}
 
     public Long getShipmentId() {
         return shipmentId;
