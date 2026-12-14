@@ -4,6 +4,7 @@ import com.example.demo.dto.OrderCancelRequest;
 import com.example.demo.dto.OrderCreateRequest;
 import com.example.demo.dto.OrderDispatchRequest;
 import com.example.demo.dto.OrderDto;
+import com.example.demo.dto.OrderRadialTelemetryResponse;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.entity.User;
@@ -70,6 +71,13 @@ public class OrderController {
                 validated.getPageSize(),
                 primaryOrder.getProperty(),
                 primaryOrder.getDirection().name().toLowerCase()));
+    }
+
+    @GetMapping("/telemetry")
+    @Operation(summary = "Get real-time order radial telemetry for the current organization")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<OrderRadialTelemetryResponse> getTelemetry() {
+        return ResponseEntity.ok(orderService.getOrderRadialTelemetry(false));
     }
 
     @GetMapping("/{id}")

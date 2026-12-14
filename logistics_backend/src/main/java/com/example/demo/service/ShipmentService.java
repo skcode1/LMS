@@ -47,6 +47,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ShipmentService {
@@ -696,24 +698,51 @@ public class ShipmentService {
         payload.put("publicTrackingToken", shipment.getPublicTrackingToken());
         payload.put("organizationId", orgId);
         payload.put("timestamp", Instant.now().toString());
-        webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", payload);
 
+        Map<String, Object> orderPayload = null;
         if (linkedOrder != null) {
-            Map<String, Object> orderPayload = new LinkedHashMap<>(payload);
+            orderPayload = new LinkedHashMap<>(payload);
             orderPayload.put("orderReference", linkedOrder.getOrderReference());
             orderPayload.put("orderStatus", linkedOrder.getStatus() != null ? linkedOrder.getStatus().name() : null);
-            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/orders", orderPayload);
         }
 
         Long targetUserId = shipment.getOwnerUserId() != null
                 ? shipment.getOwnerUserId()
                 : (linkedOrder != null ? linkedOrder.getOwnerUserId() : null);
+        String ownerEmail = null;
         if (targetUserId != null && userRepository != null) {
-            userRepository.findById(targetUserId).ifPresent(owner -> {
-                if (owner.getEmail() != null && !owner.getEmail().isBlank()) {
-                    webSocketBridge.sendToUser(owner.getEmail(), "/queue/orders", payload);
+            ownerEmail = userRepository.findById(targetUserId)
+                    .map(User::getEmail)
+                    .filter(email -> email != null && !email.isBlank())
+                    .orElse(null);
+        }
+
+        final Long shipmentId = shipment.getId();
+        final Map<String, Object> finalOrderPayload = orderPayload;
+        final String finalOwnerEmail = ownerEmail;
+        Runnable emit = () -> {
+            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", payload);
+            if (shipmentId != null) {
+                webSocketBridge.broadcastToOrganization(
+                        orgId, "/topic/org/" + orgId + "/shipments/" + shipmentId, payload);
+            }
+            if (finalOrderPayload != null) {
+                webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/orders", finalOrderPayload);
+            }
+            if (finalOwnerEmail != null) {
+                webSocketBridge.sendToUser(finalOwnerEmail, "/queue/orders", payload);
+            }
+        };
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    emit.run();
                 }
             });
+        } else {
+            emit.run();
         }
     }
 

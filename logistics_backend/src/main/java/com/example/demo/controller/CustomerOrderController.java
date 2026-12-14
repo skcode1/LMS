@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.CustomerOrderRequest;
 import com.example.demo.dto.OrderCancelRequest;
 import com.example.demo.dto.OrderDto;
+import com.example.demo.dto.OrderRadialTelemetryResponse;
 import com.example.demo.service.IdempotencyService;
 import com.example.demo.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +34,13 @@ public class CustomerOrderController {
                                    ObjectProvider<IdempotencyService> idempotencyServiceProvider) {
         this.orderService = orderService;
         this.idempotencyServiceProvider = idempotencyServiceProvider;
+    }
+
+    @GetMapping("/telemetry")
+    @Operation(summary = "Get real-time radial order telemetry scoped to the authenticated customer")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<OrderRadialTelemetryResponse> getCustomerTelemetry() {
+        return ResponseEntity.ok(orderService.getOrderRadialTelemetry(true));
     }
 
     @PostMapping

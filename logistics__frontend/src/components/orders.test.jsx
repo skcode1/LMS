@@ -177,4 +177,35 @@ describe('Orders end-to-end lifecycle UI', () => {
       );
     });
   });
+
+  it('renders OrderRadialTelemetry backed by /api/orders/telemetry for admin and operator portals', async () => {
+    mockRole = 'ADMIN';
+    api.get.mockImplementation((path) => {
+      if (path === '/api/orders/telemetry') {
+        return Promise.resolve({
+          totalOrders: 10,
+          deliveredCount: 6,
+          deliveredPct: 60.0,
+          inTransitCount: 2,
+          inTransitPct: 20.0,
+          pendingCount: 1,
+          pendingPct: 10.0,
+          rtoOrCancelledCount: 1,
+          rtoOrCancelledPct: 10.0,
+          fulfillmentCompletionRate: 85.7,
+          activeReserveUnits: 14,
+        });
+      }
+      if (path.startsWith('/api/orders')) return Promise.resolve({ content: [] });
+      if (path.startsWith('/api/inventory')) return Promise.resolve({ content: [] });
+      return Promise.resolve([]);
+    });
+
+    render(<Orders />);
+
+    expect(await screen.findByLabelText('Order Radial Telemetry')).toBeInTheDocument();
+    expect(screen.getByText('Total Volume')).toBeInTheDocument();
+    expect(screen.getByText('85.7%')).toBeInTheDocument();
+    expect(screen.getByText('14 units reserved')).toBeInTheDocument();
+  });
 });

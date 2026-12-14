@@ -17,6 +17,7 @@ import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from '../components/ConflictBanner';
+import OrderRadialTelemetry from '../components/OrderRadialTelemetry';
 import KpiStrip from '../components/customer-dashboard/KpiStrip';
 import DeliveryStatusDonut from '../components/customer-dashboard/DeliveryStatusDonut';
 import MonthlyFulfillmentBarChart from '../components/customer-dashboard/MonthlyFulfillmentBarChart';
@@ -85,6 +86,7 @@ export default function CustomerPortal() {
   const [shipmentsByOrder, setShipmentsByOrder] = useState({});
   const [etaByShipment, setEtaByShipment] = useState({});
   const [analytics, setAnalytics] = useState(null);
+  const [orderTelemetry, setOrderTelemetry] = useState(null);
   const [analyticsRange, setAnalyticsRange] = useState('6M');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -114,7 +116,7 @@ export default function CustomerPortal() {
       setLoading(true);
     }
     try {
-      const [catRes, hubRes, ordRes, shpRes, analyticsRes] = await Promise.all([
+      const [catRes, hubRes, ordRes, shpRes, analyticsRes, telemetryRes] = await Promise.all([
         api.get('/api/customer/catalog').catch(() => []),
         api.get('/api/customer/hubs').catch(() => []),
         api.get('/api/orders', { params: { page: 0, size: 50 } }).catch(() => ({ content: [] })),
@@ -122,6 +124,7 @@ export default function CustomerPortal() {
         api
           .get('/api/customer/dashboard/analytics', { params: { range: targetRange } })
           .catch(() => null),
+        api.get('/api/customer/orders/telemetry').catch(() => null),
       ]);
 
       const catalogList = Array.isArray(catRes) ? catRes : [];
@@ -136,6 +139,11 @@ export default function CustomerPortal() {
         setAnalytics(analyticsRes);
       } else {
         setAnalytics(null);
+      }
+      if (telemetryRes && !Array.isArray(telemetryRes) && typeof telemetryRes === 'object') {
+        setOrderTelemetry(telemetryRes);
+      } else {
+        setOrderTelemetry(null);
       }
 
       const mapByOrderId = {};
@@ -416,6 +424,9 @@ export default function CustomerPortal() {
 
       {/* Row 1 — 5-Column Executive KPI Strip */}
       <KpiStrip kpis={analytics?.kpis} />
+
+      {/* Order Lifecycle Radial Telemetry */}
+      <OrderRadialTelemetry telemetry={orderTelemetry} orders={orders} scope="CUSTOMER" />
 
       {/* Row 2 — Primary Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

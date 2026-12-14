@@ -9,24 +9,7 @@ import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from './ConflictBanner';
-
-function StatCard({ title, value, color, icon }) {
-  const accent = {
-    slate: "text-[#0C2A3A]",
-    green: "text-emerald-700",
-    amber: "text-amber-700",
-    red: "text-rose-700",
-  };
-  return (
-    <div className="bento-panel p-4 sm:p-5 hover:border-[#9EB2A0] transition-colors flex flex-col justify-between gap-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[#43606E] text-xs font-semibold uppercase tracking-wider">{title}</p>
-        <div className="p-2 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl">{icon}</div>
-      </div>
-      <h2 className={`text-2xl font-bold tabular-nums tracking-tight ${accent[color]}`}>{value}</h2>
-    </div>
-  );
-}
+import OrderRadialTelemetry from './OrderRadialTelemetry';
 
 function StatusBadge({ status }) {
   const styles = {
@@ -75,6 +58,7 @@ export default function Orders() {
   const { user } = useOptionalAuth();
   const isCustomer = user?.role === 'CUSTOMER';
   const [orders, setOrders] = useState([]);
+  const [orderTelemetry, setOrderTelemetry] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -132,14 +116,23 @@ export default function Orders() {
   const loadOrders = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await api.get('/api/orders?page=0&size=100');
-      setOrders(data.content || []);
+      const telemetryPath = isCustomer ? '/api/customer/orders/telemetry' : '/api/orders/telemetry';
+      const [data, telemetryRes] = await Promise.all([
+        api.get('/api/orders?page=0&size=100'),
+        api.get(telemetryPath).catch(() => null),
+      ]);
+      setOrders(data?.content || []);
+      if (telemetryRes && !Array.isArray(telemetryRes) && typeof telemetryRes === 'object') {
+        setOrderTelemetry(telemetryRes);
+      } else {
+        setOrderTelemetry(null);
+      }
     } catch (e) {
       console.error('Failed to load orders', e);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isCustomer]);
 
   const orgId = (user?.organizationId || 'DEFAULT').toUpperCase();
   const handleOrderStream = useCallback(() => {
@@ -354,15 +347,6 @@ const handleCancelSubmit = async (e) => {
     }
   };
 
-  const stats = useMemo(() => ({
-    total: orders.length,
-    delivered: orders.filter(o => o.status === "DELIVERED").length,
-    transit: orders.filter(o => o.status === "IN_TRANSIT").length,
-    pending: orders.filter(o => o.status === "PENDING").length,
-    rtoRequested: orders.filter(o => o.status === "RTO_REQUESTED").length,
-    rtoCompleted: orders.filter(o => o.status === "RTO_COMPLETED").length,
-  }), [orders]);
-
   const filteredOrders = useMemo(() => orders.filter(o =>
     o.orderReference?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     o.customer?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -411,13 +395,11 @@ const handleCancelSubmit = async (e) => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard title="Total Volume" value={stats.total} color="slate" icon={<Package size={16} className="text-[#0C2A3A]"/>} />
-        <StatCard title="Successful" value={stats.delivered} color="green" icon={<CheckCircle2 size={16} className="text-emerald-600"/>} />
-        <StatCard title="On Route" value={stats.transit} color="amber" icon={<Clock size={16} className="text-amber-600"/>} />
-        <StatCard title="Awaiting" value={stats.pending} color="red" icon={<X size={16} className="text-rose-600"/>} />
-        <StatCard title="RTO Requested" value={stats.rtoRequested} color="amber" icon={<Truck size={16} className="text-amber-600"/>} />
-      </div>
+      <OrderRadialTelemetry
+        telemetry={orderTelemetry}
+        orders={orders}
+        scope={user?.role || 'OPERATOR'}
+      />
 
       {isCustomer && catalogItems.length > 0 && (
         <div className="bento-panel p-4 sm:p-5 space-y-3">

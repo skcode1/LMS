@@ -99,4 +99,16 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findAllByOrganizationIdAndOwnerUserIdWithItems(
             @Param("organizationId") String organizationId,
             @Param("ownerUserId") Long ownerUserId);
+
+    @Query("SELECT o.status, COUNT(o), COALESCE(SUM(o.quantity), 0) "
+           + "FROM Order o WHERE o.organizationId = :organizationId "
+           + "GROUP BY o.status")
+    List<Object[]> summarizeByStatusForOrganization(@Param("organizationId") String organizationId);
+
+    @Query("SELECT o.status, COUNT(o), COALESCE(SUM(o.quantity), 0) "
+           + "FROM Order o WHERE o.organizationId = :organizationId AND o.ownerUserId = :ownerUserId "
+           + "GROUP BY o.status")
+    List<Object[]> summarizeByStatusForCustomer(
+            @Param("organizationId") String organizationId,
+            @Param("ownerUserId") Long ownerUserId);
 }

@@ -266,5 +266,6 @@ describe('CustomerPortal', () => {
     expect(await screen.findByText('No order history in this window yet.')).toBeInTheDocument();
     expect(screen.getByText('No corridor activity yet. Place an order to view hub distribution.')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByLabelText('Order Radial Telemetry')).toBeInTheDocument();
   });
 });

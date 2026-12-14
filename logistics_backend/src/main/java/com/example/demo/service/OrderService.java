@@ -9,6 +9,7 @@ import com.example.demo.dto.OrderDispatchRequest;
 import com.example.demo.dto.OrderDto;
 import com.example.demo.dto.OrderItemDto;
 import com.example.demo.dto.OrderItemRequest;
+import com.example.demo.dto.OrderRadialTelemetryResponse;
 import com.example.demo.dto.OrderStatusUpdateRequest;
 import com.example.demo.dto.PageResponse;
 import com.example.demo.dto.ShipmentDto;
@@ -57,6 +58,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class OrderService {
@@ -177,7 +180,9 @@ public class OrderService {
                 ? orderRepository.findByIdAndOrganizationIdAndOwnerUserId(id, orgId, customerOwnerId)
                 : orderRepository.findByIdAndOrganizationId(id, orgId))
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
-        return toDto(order);
+        OrderDto dto = toDto(order);
+        publishOrderBroadcast(order, dto, null, "ORDER_STATUS_UPDATED");
+        return dto;
     }
 
     @Transactional(readOnly = true)
@@ -436,7 +441,9 @@ public class OrderService {
                 order.getOrderReference(),
                 "Order " + order.getOrderReference() + " status changed from " + previous + " to " + next
         );
-        return toDto(order);
+        OrderDto dto = toDto(order);
+        publishOrderBroadcast(order, dto, null, "ORDER_STATUS_UPDATED");
+        return dto;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -718,6 +725,74 @@ public class OrderService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public OrderRadialTelemetryResponse getOrderRadialTelemetry(boolean customerScoped) {
+        String orgId = TenantContext.resolveCurrentOrganizationId();
+        Long customerOwnerId = resolveCustomerOwnerIdOrNull();
+        List<Object[]> rows;
+        if (customerScoped || customerOwnerId != null) {
+            if (customerOwnerId == null) {
+                CustomUserDetails currentUser = TenantContext.resolveCurrentUser();
+                customerOwnerId = currentUser != null ? currentUser.getId() : null;
+            }
+            if (customerOwnerId == null) {
+                throw new org.springframework.security.access.AccessDeniedException("Authenticated customer required");
+            }
+            rows = orderRepository.summarizeByStatusForCustomer(orgId, customerOwnerId);
+        } else {
+            rows = orderRepository.summarizeByStatusForOrganization(orgId);
+        }
+
+        long delivered = 0L;
+        long inTransit = 0L;
+        long pending = 0L;
+        long rtoOrCancelled = 0L;
+        long activeReserveUnits = 0L;
+
+        if (rows != null) {
+            for (Object[] row : rows) {
+                if (row == null || row.length < 3 || !(row[0] instanceof Status status)) {
+                    continue;
+                }
+                long count = row[1] instanceof Number n ? n.longValue() : 0L;
+                long qtySum = row[2] instanceof Number n ? n.longValue() : 0L;
+                switch (status) {
+                    case DELIVERED -> delivered += count;
+                    case IN_TRANSIT, OUT_FOR_DELIVERY -> {
+                        inTransit += count;
+                        activeReserveUnits += Math.max(0L, qtySum);
+                    }
+                    case PENDING, CONFIRMED -> {
+                        pending += count;
+                        activeReserveUnits += Math.max(0L, qtySum);
+                    }
+                    case RTO_REQUESTED, RTO_COMPLETED, CANCELLED -> rtoOrCancelled += count;
+                }
+            }
+        }
+
+        long totalOrders = delivered + inTransit + pending + rtoOrCancelled;
+        double deliveredPct = totalOrders == 0 ? 0.0 : Math.round((delivered * 1000.0) / totalOrders) / 10.0;
+        double inTransitPct = totalOrders == 0 ? 0.0 : Math.round((inTransit * 1000.0) / totalOrders) / 10.0;
+        double pendingPct = totalOrders == 0 ? 0.0 : Math.round((pending * 1000.0) / totalOrders) / 10.0;
+        double rtoOrCancelledPct = totalOrders == 0 ? 0.0 : Math.round((rtoOrCancelled * 1000.0) / totalOrders) / 10.0;
+        long resolved = delivered + rtoOrCancelled;
+        double completionRate = resolved == 0 ? 0.0 : Math.round((delivered * 1000.0) / resolved) / 10.0;
+
+        return new OrderRadialTelemetryResponse(
+                totalOrders,
+                delivered,
+                deliveredPct,
+                inTransit,
+                inTransitPct,
+                pending,
+                pendingPct,
+                rtoOrCancelled,
+                rtoOrCancelledPct,
+                completionRate,
+                activeReserveUnits);
+    }
+
     public void publishOrderBroadcast(Order order, OrderDto orderDto, Shipment linkedShipment, String eventType) {
         if (webSocketBridge == null || order == null) {
             return;
@@ -732,10 +807,12 @@ public class OrderService {
         payload.put("shipmentCode", orderDto != null ? orderDto.getShipmentCode() : null);
         payload.put("organizationId", orgId);
         payload.put("timestamp", Instant.now().toString());
-        webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/orders", payload);
 
+        Map<String, Object> shipPayload = null;
+        Long linkedShipmentId = null;
         if (linkedShipment != null) {
-            Map<String, Object> shipPayload = new LinkedHashMap<>();
+            linkedShipmentId = linkedShipment.getId();
+            shipPayload = new LinkedHashMap<>();
             shipPayload.put("type", eventType);
             shipPayload.put("shipmentId", linkedShipment.getId());
             shipPayload.put("shipmentCode", linkedShipment.getShipmentCode());
@@ -744,15 +821,44 @@ public class OrderService {
             shipPayload.put("progress", linkedShipment.getProgress());
             shipPayload.put("organizationId", orgId);
             shipPayload.put("timestamp", Instant.now().toString());
-            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", shipPayload);
         }
 
+        String ownerEmail = null;
         if (order.getOwnerUserId() != null && userRepository != null) {
-            userRepository.findById(order.getOwnerUserId()).ifPresent(owner -> {
-                if (owner.getEmail() != null && !owner.getEmail().isBlank()) {
-                    webSocketBridge.sendToUser(owner.getEmail(), "/queue/orders", payload);
+            ownerEmail = userRepository.findById(order.getOwnerUserId())
+                    .map(com.example.demo.entity.User::getEmail)
+                    .filter(email -> email != null && !email.isBlank())
+                    .orElse(null);
+        }
+
+        final Map<String, Object> finalShipPayload = shipPayload;
+        final Long finalLinkedShipmentId = linkedShipmentId;
+        final String finalOwnerEmail = ownerEmail;
+        runAfterCommit(() -> {
+            webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/orders", payload);
+            if (finalShipPayload != null) {
+                webSocketBridge.broadcastToOrganization(orgId, "/topic/org/" + orgId + "/shipments", finalShipPayload);
+                if (finalLinkedShipmentId != null) {
+                    webSocketBridge.broadcastToOrganization(
+                            orgId, "/topic/org/" + orgId + "/shipments/" + finalLinkedShipmentId, finalShipPayload);
+                }
+            }
+            if (finalOwnerEmail != null) {
+                webSocketBridge.sendToUser(finalOwnerEmail, "/queue/orders", payload);
+            }
+        });
+    }
+
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
                 }
             });
+        } else {
+            task.run();
         }
     }
 
@@ -1100,6 +1206,7 @@ public class OrderService {
                 ref,
                 "Order deleted: " + ref
         );
+        publishOrderBroadcast(order, null, null, "ORDER_DELETED");
     }
 
     private void assertValidOrderTransition(Status previous, Status next) {
