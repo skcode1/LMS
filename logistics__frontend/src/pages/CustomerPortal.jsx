@@ -24,6 +24,8 @@ import MonthlyFulfillmentBarChart from '../components/customer-dashboard/Monthly
 import DeliverySpeedCard from '../components/customer-dashboard/DeliverySpeedCard';
 import PlacedVsDeliveredTrend from '../components/customer-dashboard/PlacedVsDeliveredTrend';
 import CorridorDistributionCard from '../components/customer-dashboard/CorridorDistributionCard';
+import { buildMutationAlert } from '../utils/apiError';
+import { getStatusLabel } from '../constants/statusTransitions';
 
 const ANALYTICS_RANGES = ['30D', '6M', 'ALL'];
 
@@ -39,6 +41,7 @@ function computeDisplayStatus(order, linkedShipment) {
   const raw = linkedShipment?.status || order?.status || 'PENDING';
   if (raw === 'IN_TRANSIT') return 'IN_TRANSIT';
   if (raw === 'OUT_FOR_DELIVERY') return 'OUT_FOR_DELIVERY';
+  if (raw === 'DELAYED') return 'DELAYED';
   if (raw === 'DELIVERED') return 'DELIVERED';
   if (raw === 'CANCELLED') return 'CANCELLED';
   if (raw === 'RTO_REQUESTED') return 'RTO_REQUESTED';
@@ -51,19 +54,11 @@ function StatusPill({ status }) {
     PENDING: 'bg-amber-50 text-amber-800 border-amber-200',
     IN_TRANSIT: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
     OUT_FOR_DELIVERY: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
+    DELAYED: 'bg-amber-50 text-amber-800 border-amber-300',
     DELIVERED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
     RTO_REQUESTED: 'bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30',
     RTO_COMPLETED: 'bg-rose-50 text-rose-700 border-rose-200',
-  };
-  const labelMap = {
-    PENDING: 'Pending',
-    IN_TRANSIT: 'In Transit',
-    OUT_FOR_DELIVERY: 'Out For Delivery',
-    DELIVERED: 'Delivered',
-    CANCELLED: 'Cancelled',
-    RTO_REQUESTED: 'RTO Requested',
-    RTO_COMPLETED: 'Return Complete',
   };
   return (
     <span
@@ -71,7 +66,7 @@ function StatusPill({ status }) {
         styles[status] || 'bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]'
       }`}
     >
-      {labelMap[status] || status}
+      {getStatusLabel(status)}
     </span>
   );
 }
@@ -247,10 +242,7 @@ export default function CustomerPortal() {
       setSelectedCatalogItem(null);
       await loadAll(true);
     } catch (err) {
-      setAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Unable to place order.',
-      });
+      setAlert(buildMutationAlert(err, 'Unable to place order.'));
     } finally {
       setSubmittingOrder(false);
     }
@@ -273,10 +265,7 @@ export default function CustomerPortal() {
       }
       await loadAll(true);
     } catch (err) {
-      setAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Unable to confirm delivery.',
-      });
+      setAlert(buildMutationAlert(err, 'Unable to confirm delivery.'));
     } finally {
       setMutatingOrderId(null);
     }
@@ -325,10 +314,7 @@ export default function CustomerPortal() {
       setCancelReasonDetails('');
       await loadAll(true);
     } catch (err) {
-      setAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Unable to cancel order.',
-      });
+      setAlert(buildMutationAlert(err, 'Unable to cancel order.'));
     } finally {
       setMutatingOrderId(null);
     }
@@ -568,6 +554,8 @@ export default function CustomerPortal() {
                 const isTerminal = effectiveStatus === 'DELIVERED' || effectiveStatus === 'CANCELLED' || effectiveStatus === 'RTO_COMPLETED';
                 const canConfirmDelivery =
                   effectiveStatus === 'IN_TRANSIT' ||
+                  effectiveStatus === 'OUT_FOR_DELIVERY' ||
+                  effectiveStatus === 'DELAYED' ||
                   (effectiveStatus === 'PENDING' && Boolean(shipmentId));
 
                 return (
@@ -640,7 +628,7 @@ export default function CustomerPortal() {
                             <CheckCircle2 size={12} /> Confirm Delivery
                           </button>
                         )}
-                        {!isTerminal && linkedShipment && (effectiveStatus === 'IN_TRANSIT' || effectiveStatus === 'OUT_FOR_DELIVERY') && (
+                        {!isTerminal && linkedShipment && (effectiveStatus === 'IN_TRANSIT' || effectiveStatus === 'OUT_FOR_DELIVERY' || effectiveStatus === 'DELAYED') && (
                           <button
                             type="button"
                             disabled={mutatingOrderId === order.id}

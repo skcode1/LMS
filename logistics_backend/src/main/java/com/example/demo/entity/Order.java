@@ -13,13 +13,15 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
+@BatchSize(size = 50)
 @Table(name = "orders")
 public class Order extends AuditableEntity {
 
     public enum Status {
-        PENDING, CONFIRMED, IN_TRANSIT, OUT_FOR_DELIVERY, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
+        PENDING, CONFIRMED, IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
     }
 
     public enum ReservationState {
@@ -104,6 +106,7 @@ public class Order extends AuditableEntity {
     @Column(name = "rto_completed_at")
     private Instant rtoCompletedAt;
 
+    @BatchSize(size = 50)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 

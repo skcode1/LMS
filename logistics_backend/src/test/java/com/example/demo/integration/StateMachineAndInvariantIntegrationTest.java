@@ -23,7 +23,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -113,5 +115,88 @@ class StateMachineAndInvariantIntegrationTest {
                 new BigDecimal("12.00"), "Main", "A1");
         inv.reserve(4);
         inventoryRepository.saveAndFlush(inv);
+    }
+
+    @Test
+    void shipmentDelayedAndRtoLifecycleEnforcesTransitionsAndSideEffects() throws Exception {
+        User op = new User("sm-rto-op@virex.test", passwordEncoder.encode("Strong!Pass#2026"), User.Role.OPERATOR);
+        userRepository.saveAndFlush(op);
+        String token = jwtUtil.generateToken(op.getEmail(), op.getRole().name(), op.getTokenVersion());
+
+        InventoryItem inv = new InventoryItem(
+                "INV-RTO-1", "Valve", InventoryItem.Category.ELECTRONICS, 20,
+                new BigDecimal("50.00"), "Main", "A2");
+        inv.reserve(5);
+        inv.commitReserved(5);
+        inv = inventoryRepository.saveAndFlush(inv);
+
+        Vehicle v = new Vehicle("SM-RTO-TRK", "Driver Two", null);
+        v.setStatus(Vehicle.Status.ON_ROUTE);
+        v = vehicleRepository.saveAndFlush(v);
+
+        Order order = new Order("SM-RTO-ORD", "Buyer", "Austin", Instant.now());
+        order.setStatus(Order.Status.IN_TRANSIT);
+        order.setReservationState(Order.ReservationState.COMMITTED);
+        order.setInventoryItemId(inv.getId());
+        order.setQuantity(5);
+        order = orderRepository.saveAndFlush(order);
+
+        Shipment shipment = new Shipment("SM-RTO-SHP", "Austin", "Dallas");
+        shipment.setVehicle(v);
+        shipment.setOrder(order);
+        shipment.setStatus(Shipment.Status.IN_TRANSIT);
+        shipment.setProgress(35);
+        shipment = shipmentRepository.saveAndFlush(shipment);
+
+        // IN_TRANSIT -> DELAYED keeps vehicle ON_ROUTE and syncs Order to DELAYED
+        mockMvc.perform(patch("/api/shipments/" + shipment.getId() + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("status", "DELAYED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELAYED"));
+
+        assertEquals(Order.Status.DELAYED, orderRepository.findById(order.getId()).orElseThrow().getStatus());
+        assertEquals(Vehicle.Status.ON_ROUTE, vehicleRepository.findById(v.getId()).orElseThrow().getStatus());
+
+        // DELAYED -> OUT_FOR_DELIVERY -> RTO_REQUESTED (stock not restored yet, vehicle still ON_ROUTE)
+        mockMvc.perform(patch("/api/shipments/" + shipment.getId() + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("status", "OUT_FOR_DELIVERY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OUT_FOR_DELIVERY"));
+
+        mockMvc.perform(patch("/api/shipments/" + shipment.getId() + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("status", "RTO_REQUESTED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RTO_REQUESTED"));
+
+        assertEquals(15, inventoryRepository.findById(inv.getId()).orElseThrow().getAvailableQuantity());
+        assertEquals(Vehicle.Status.ON_ROUTE, vehicleRepository.findById(v.getId()).orElseThrow().getStatus());
+
+        // RTO_REQUESTED -> RTO_COMPLETED restores stock (15 + 5 = 20) and frees vehicle to AVAILABLE
+        mockMvc.perform(patch("/api/shipments/" + shipment.getId() + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("status", "RTO_COMPLETED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RTO_COMPLETED"));
+
+        assertEquals(20, inventoryRepository.findById(inv.getId()).orElseThrow().getAvailableQuantity());
+        assertEquals(Order.Status.RTO_COMPLETED, orderRepository.findById(order.getId()).orElseThrow().getStatus());
+        assertEquals(Vehicle.Status.AVAILABLE, vehicleRepository.findById(v.getId()).orElseThrow().getStatus());
+
+        // Terminal RTO_COMPLETED -> IN_TRANSIT rejected with 409 INVALID_STATE_TRANSITION
+        mockMvc.perform(patch("/api/shipments/" + shipment.getId() + "/status")
+                        .header("Authorization", "Bearer " + token)
+                        .param("status", "IN_TRANSIT"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATE_TRANSITION"));
+
+        // Missing vehicle fields return 400 BAD_REQUEST cleanly instead of 500 NPE
+        mockMvc.perform(post("/api/vehicles")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"driverName\":\"Test\"}"))
+                .andExpect(status().isBadRequest());
     }
 }

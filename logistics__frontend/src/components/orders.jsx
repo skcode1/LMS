@@ -10,6 +10,12 @@ import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from './ConflictBanner';
 import OrderRadialTelemetry from './OrderRadialTelemetry';
+import {
+  getAllowedOrderTransitions,
+  getStatusLabel,
+  isTerminalStatus,
+} from '../constants/statusTransitions';
+import { buildMutationAlert } from '../utils/apiError';
 
 function StatusBadge({ status }) {
   const styles = {
@@ -17,6 +23,9 @@ function StatusBadge({ status }) {
     Delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
     IN_TRANSIT: "bg-amber-50 text-amber-700 border-amber-200",
     "In Transit": "bg-amber-50 text-amber-700 border-amber-200",
+    OUT_FOR_DELIVERY: "bg-[#EDF2ED] text-[#0C2A3A] border-[#0C2A3A]/30",
+    DELAYED: "bg-amber-50 text-amber-800 border-amber-300",
+    CONFIRMED: "bg-[#EDF2ED] text-[#0C2A3A] border-[#C8D4C8]",
     PENDING: "bg-rose-50 text-rose-700 border-rose-200",
     Pending: "bg-rose-50 text-rose-700 border-rose-200",
     CANCELLED: "bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]",
@@ -26,7 +35,7 @@ function StatusBadge({ status }) {
   };
   return (
     <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono uppercase tracking-wide border ${styles[status] || 'bg-[#EDF2ED] text-[#43606E] border-[#C8D4C8]'}`}>
-      {status}
+      {getStatusLabel(status)}
     </span>
   );
 }
@@ -128,7 +137,7 @@ export default function Orders() {
         setOrderTelemetry(null);
       }
     } catch (e) {
-      console.error('Failed to load orders', e);
+      setMutationAlert(buildMutationAlert(e, 'Failed to load orders.'));
     } finally {
       setLoading(false);
     }
@@ -147,6 +156,8 @@ export default function Orders() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (actionLoading) return;
+    setActionLoading(true);
     try {
       setMutationAlert(null);
       const dispatchDateIso = newOrder.dispatchDate
@@ -179,10 +190,9 @@ export default function Orders() {
       });
       await Promise.all([loadOrders(), loadCatalogAndHubs()]);
     } catch (e) {
-      setMutationAlert({
-        isConflict: e?.status === 409,
-        message: e?.response?.data?.message || e?.message || 'Failed to create order.',
-      });
+      setMutationAlert(buildMutationAlert(e, 'Failed to create order.'));
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -218,10 +228,7 @@ export default function Orders() {
       setDispatchForm({ vehicleCode: '', deliveryPartnerId: '', shipmentCode: '' });
       await loadOrders();
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Failed to dispatch order.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to dispatch order.'));
     } finally {
       setActionLoading(false);
     }
@@ -229,22 +236,14 @@ export default function Orders() {
 
   const completeRto = async (order) => {
   const shipmentId = order.shipmentId;
-  if (!shipmentId) return;
+  if (!shipmentId || actionLoading) return;
   setActionLoading(true);
   try {
     setMutationAlert(null);
-    const res = await api.post(`/api/shipments/${shipmentId}/rto/complete`, null, {
-      params: order.version !== undefined && order.version !== null ? { version: order.version } : {},
-    });
+    await api.post(`/api/shipments/${shipmentId}/rto/complete`, null);
     await loadOrders();
-    if (res && res.data) {
-      setSelectedOrder(res.data);
-    }
   } catch (err) {
-    setMutationAlert({
-      isConflict: err?.status === 409,
-      message: err?.message || 'Failed to complete RTO.',
-    });
+    setMutationAlert(buildMutationAlert(err, 'Failed to complete RTO.'));
   } finally {
     setActionLoading(false);
   }
@@ -267,10 +266,7 @@ const handleCancelSubmit = async (e) => {
       setCancelReason('');
       await Promise.all([loadOrders(), loadCatalogAndHubs()]);
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Failed to cancel order.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to cancel order.'));
     } finally {
       setActionLoading(false);
     }
@@ -288,10 +284,7 @@ const handleCancelSubmit = async (e) => {
       });
       await loadOrders();
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message: err?.response?.data?.message || err?.message || 'Failed to confirm delivery.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to confirm delivery.'));
     } finally {
       setActionLoading(false);
     }
@@ -308,6 +301,8 @@ const handleCancelSubmit = async (e) => {
   };
 
   const saveEdit = async () => {
+    if (!editingId || actionLoading) return;
+    setActionLoading(true);
     try {
       setMutationAlert(null);
       await api.patch(`/api/orders/${editingId}/status`, {
@@ -320,13 +315,9 @@ const handleCancelSubmit = async (e) => {
       setEditForm({});
       await loadOrders();
     } catch (e) {
-      setMutationAlert({
-        isConflict: e?.status === 409,
-        message:
-          e?.status === 409
-            ? e.message || 'Order was modified concurrently. Refresh latest state and retry.'
-            : e?.message || 'Failed to update order.',
-      });
+      setMutationAlert(buildMutationAlert(e, 'Failed to update order.'));
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -339,10 +330,7 @@ const handleCancelSubmit = async (e) => {
         });
         await loadOrders();
       } catch (e) {
-        setMutationAlert({
-          isConflict: e?.status === 409,
-          message: e?.message || 'Failed to delete order.',
-        });
+        setMutationAlert(buildMutationAlert(e, 'Failed to delete order.'));
       }
     }
   };
@@ -544,11 +532,18 @@ const handleCancelSubmit = async (e) => {
                   </td>
                   <td className="px-5 py-3.5">
                     {editingId === order.id ? (
-                      <select value={editForm.status} onChange={e => setEditForm({...editForm, status: e.target.value})} className="h-8 px-2.5 border border-[#0C2A3A]/40 rounded-lg bg-white text-xs text-[#0C2A3A] font-medium">
-                        <option>PENDING</option>
-                        <option>IN_TRANSIT</option>
-                        <option>DELIVERED</option>
-                        <option>CANCELLED</option>
+                      <select
+                        aria-label={`Order status for ${order.orderReference}`}
+                        value={editForm.status}
+                        disabled={isTerminalStatus(order.status) || actionLoading}
+                        onChange={e => setEditForm({...editForm, status: e.target.value})}
+                        className="h-8 px-2.5 border border-[#0C2A3A]/40 rounded-lg bg-white text-xs text-[#0C2A3A] font-medium disabled:opacity-60"
+                      >
+                        {getAllowedOrderTransitions(order.status).map((st) => (
+                          <option key={st} value={st}>
+                            {getStatusLabel(st)}
+                          </option>
+                        ))}
                       </select>
                     ) : (
                       <div className="space-y-1">
@@ -620,7 +615,7 @@ const handleCancelSubmit = async (e) => {
                               </a>
                             </>
                           )}
-                          {(order.status === 'IN_TRANSIT' || order.status === 'CONFIRMED') && (
+                          {(order.status === 'IN_TRANSIT' || order.status === 'OUT_FOR_DELIVERY' || order.status === 'DELAYED' || order.status === 'CONFIRMED') && (
                             <button
                               type="button"
                               disabled={actionLoading}
@@ -630,7 +625,7 @@ const handleCancelSubmit = async (e) => {
                               <CheckCircle2 size={12} /> Confirm Delivery
                             </button>
                           )}
-                          {(order.status === 'PENDING' || order.status === 'CONFIRMED' || order.status === 'IN_TRANSIT') && (
+                          {(order.status === 'PENDING' || order.status === 'CONFIRMED' || order.status === 'IN_TRANSIT' || order.status === 'OUT_FOR_DELIVERY' || order.status === 'DELAYED') && (
                             <button
                               type="button"
                               onClick={() => {
@@ -760,7 +755,9 @@ const handleCancelSubmit = async (e) => {
               )}
               <div className="pt-2 flex justify-end gap-2 border-t border-[#C8D4C8]">
                 <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                <button type="submit" className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-lg font-semibold text-xs transition-colors">Deploy Transaction</button>
+                <button type="submit" disabled={actionLoading} className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-5 h-9 rounded-lg font-semibold text-xs transition-colors disabled:opacity-50">
+                  {actionLoading ? 'Deploying...' : 'Deploy Transaction'}
+                </button>
               </div>
             </form>
           </div>

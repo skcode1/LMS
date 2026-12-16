@@ -14,13 +14,15 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
+@BatchSize(size = 50)
 @Table(name = "shipments")
 public class Shipment extends AuditableEntity {
 
     public enum Status {
-        PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
+        PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED, RTO_REQUESTED, RTO_COMPLETED, DELIVERED, CANCELLED
     }
 
     @Id

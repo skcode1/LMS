@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
+import { extractApiError } from '../utils/apiError';
 
 const HUB_TYPES = ['WAREHOUSE', 'DISTRIBUTION_CENTER', 'PORT', 'TRANSIT_HUB'];
 const VEHICLE_CLASSES = ['HEAVY_TRUCK', 'MEDIUM_VAN', 'EXPRESS_COURIER'];
@@ -53,20 +54,6 @@ const BULK_TEMPLATES = {
   }
 ]`,
 };
-
-function extractApiError(err, fallback) {
-  const data = err?.response?.data || err?.data;
-  if (Array.isArray(data?.rowErrors) && data.rowErrors.length > 0) {
-    return data.rowErrors.map((r) => `Row ${r.row} (${r.field}): ${r.message}`).join(' | ');
-  }
-  if (data?.validationErrors && typeof data.validationErrors === 'object') {
-    return Object.values(data.validationErrors).join(', ');
-  }
-  if (data?.errors && typeof data.errors === 'object') {
-    return Array.isArray(data.errors) ? data.errors.join(', ') : Object.values(data.errors).join(', ');
-  }
-  return data?.message || err?.message || fallback;
-}
 
 export default function MasterDataManager({ compact = false }) {
   const { user } = useOptionalAuth();

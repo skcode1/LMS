@@ -67,6 +67,18 @@ public class VehicleController {
     @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     @Transactional
     public ResponseEntity<VehicleDto> create(@Valid @RequestBody VehicleUpsertRequest request) {
+        if (request.getVehicleCode() == null || request.getVehicleCode().isBlank()) {
+            throw new IllegalArgumentException("Vehicle code is required");
+        }
+        if (request.getRegistrationNumber() == null || request.getRegistrationNumber().isBlank()) {
+            throw new IllegalArgumentException("Registration number is required");
+        }
+        if (request.getDriverName() == null || request.getDriverName().isBlank()) {
+            throw new IllegalArgumentException("Driver name is required");
+        }
+        if (request.getCapacityKg() != null && request.getCapacityKg().signum() <= 0) {
+            throw new IllegalArgumentException("Capacity (kg) must be positive");
+        }
         String orgId = TenantContext.resolveCurrentOrganizationId();
         String code = request.getVehicleCode().trim().toUpperCase(Locale.ROOT);
         if (vehicleRepository.findByVehicleCodeIgnoreCaseAndOrganizationId(code, orgId).isPresent()) {
@@ -86,7 +98,10 @@ public class VehicleController {
                 request.getPhone() != null && !request.getPhone().isBlank() ? request.getPhone().trim() : null);
         v.setOrganizationId(orgId);
         v.setRegistrationNumber(regNo);
-        v.setVehicleClass(request.getVehicleClass().trim().toUpperCase(Locale.ROOT));
+        String vehicleClass = request.getVehicleClass() != null && !request.getVehicleClass().isBlank()
+                ? request.getVehicleClass().trim().toUpperCase(Locale.ROOT)
+                : "HEAVY_TRUCK";
+        v.setVehicleClass(vehicleClass);
         v.setCapacityKg(request.getCapacityKg());
         v.setHomeHubCode(homeHub);
         Vehicle.Status status = Vehicle.Status.AVAILABLE;

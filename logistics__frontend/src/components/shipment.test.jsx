@@ -260,4 +260,75 @@ describe('Shipments routing fallback visibility', () => {
       expect(api.post).toHaveBeenCalledWith('/api/shipments/1/pod', null, { params: {} });
     });
   });
+
+  it('restricts status options to legal transitions, disables terminal status edits, passes valid delete id, and shows distinct 409 state title', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    api.del.mockResolvedValueOnce(null);
+    const stateErr = new Error('Invalid shipment state transition');
+    stateErr.status = 409;
+    stateErr.code = 'INVALID_STATE_TRANSITION';
+    api.patch.mockRejectedValueOnce(stateErr);
+
+    api.get.mockImplementation((path) => {
+      if (path === '/api/locations' || path === '/api/locations/all') {
+        return Promise.resolve([]);
+      }
+      if (path === '/api/vehicles' || path.startsWith('/api/delivery-partners')) {
+        return Promise.resolve([]);
+      }
+      if (path.startsWith('/api/orders')) {
+        return Promise.resolve({ content: [] });
+      }
+      if (path.startsWith('/api/shipments')) {
+        return Promise.resolve({
+          content: [
+            {
+              id: 1,
+              version: 2,
+              shipmentCode: 'SHP-ACT-1',
+              origin: 'Chennai',
+              destination: 'Bengaluru',
+              status: 'IN_TRANSIT',
+              progress: 40,
+            },
+            {
+              id: 2,
+              version: 5,
+              shipmentCode: 'SHP-TERM-2',
+              origin: 'Delhi',
+              destination: 'Mumbai',
+              status: 'DELIVERED',
+              progress: 100,
+            },
+          ],
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    render(<Shipments />);
+
+    const activeSelect = await screen.findByLabelText('Status for SHP-ACT-1');
+    expect(activeSelect).not.toBeDisabled();
+    const activeOptionValues = Array.from(activeSelect.options).map((o) => o.value);
+    expect(activeOptionValues).toEqual([
+      'IN_TRANSIT',
+      'OUT_FOR_DELIVERY',
+      'DELAYED',
+      'RTO_REQUESTED',
+      'DELIVERED',
+    ]);
+
+    const terminalSelect = screen.getByLabelText('Status for SHP-TERM-2');
+    expect(terminalSelect).toBeDisabled();
+
+    fireEvent.change(activeSelect, { target: { value: 'DELAYED' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Invalid State Transition \(409\)/i);
+
+    fireEvent.click(screen.getByLabelText('Delete SHP-ACT-1'));
+    await waitFor(() => {
+      expect(api.del).toHaveBeenCalledWith('/api/shipments/1', { params: { version: 2 } });
+    });
+    confirmSpy.mockRestore();
+  });
 });

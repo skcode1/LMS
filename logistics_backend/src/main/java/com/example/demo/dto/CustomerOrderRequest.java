@@ -8,6 +8,7 @@ import java.util.List;
 
 public class CustomerOrderRequest {
 
+    @Size(max = 50)
     private String orderReference;
 
     @Size(max = 200)

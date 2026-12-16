@@ -48,12 +48,18 @@ public class GlobalExceptionHandler {
                 errors.put(error.getObjectName(), error.getDefaultMessage());
             }
         }
+        String detailedMessage = errors.isEmpty()
+                ? "Validation failed"
+                : String.join("; ", errors.values());
         ApiError apiError = new ApiError(
                 Instant.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 "Validation failed",
                 errors,
-                request.getDescription(false)
+                request.getDescription(false),
+                "VALIDATION_FAILED",
+                detailedMessage,
+                null
         );
         return ResponseEntity.badRequest().body(apiError);
     }
@@ -253,14 +259,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrityViolation(DataIntegrityViolationException ex,
                                                                  WebRequest request) {
-        String msg = "Operation rejected by database integrity or uniqueness constraints.";
+        Throwable root = ex.getMostSpecificCause();
+        String raw = (root != null && root.getMessage() != null ? root.getMessage() : ex.getMessage());
+        String lower = raw != null ? raw.toLowerCase(java.util.Locale.ROOT) : "";
+        boolean isDuplicate = lower.contains("duplicate")
+                || lower.contains("unique")
+                || lower.contains("uq_")
+                || lower.contains("23505");
+        String code = isDuplicate ? "DUPLICATE_RESOURCE" : "DATA_INTEGRITY_VIOLATION";
+        String msg = isDuplicate
+                ? "A record with that unique code or identifier already exists."
+                : "Operation rejected by database integrity or uniqueness constraints.";
         ApiError apiError = new ApiError(
                 Instant.now(),
                 HttpStatus.CONFLICT.value(),
                 msg,
                 null,
                 request.getDescription(false),
-                "DATA_INTEGRITY_VIOLATION",
+                code,
                 msg,
                 null
         );

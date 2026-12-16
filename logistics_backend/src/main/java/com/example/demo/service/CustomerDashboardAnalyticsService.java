@@ -298,7 +298,7 @@ public class CustomerDashboardAnalyticsService {
             return switch (linked.getStatus()) {
                 case DELIVERED -> EffectiveBucket.DELIVERED;
                 case CANCELLED, RTO_REQUESTED, RTO_COMPLETED -> EffectiveBucket.CANCELLED_OR_RTO;
-                case PENDING, IN_TRANSIT, OUT_FOR_DELIVERY -> EffectiveBucket.IN_PROGRESS;
+                case PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED -> EffectiveBucket.IN_PROGRESS;
             };
         }
         if (order.getStatus() == null) {
@@ -307,7 +307,7 @@ public class CustomerDashboardAnalyticsService {
         return switch (order.getStatus()) {
             case DELIVERED -> EffectiveBucket.DELIVERED;
             case CANCELLED, RTO_REQUESTED, RTO_COMPLETED -> EffectiveBucket.CANCELLED_OR_RTO;
-            case PENDING, CONFIRMED, IN_TRANSIT, OUT_FOR_DELIVERY -> EffectiveBucket.IN_PROGRESS;
+            case PENDING, CONFIRMED, IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED -> EffectiveBucket.IN_PROGRESS;
         };
     }
 

@@ -1,13 +1,20 @@
 package com.example.demo.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 public class ShipmentUpdateRequest {
 
+    @Size(max = 50)
     private String shipmentCode;
+    @Size(max = 100)
     private String origin;
+    @Size(max = 100)
     private String destination;
+    @Size(max = 50)
     private String vehicleCode;
     private String status;
 
@@ -15,9 +22,17 @@ public class ShipmentUpdateRequest {
     @Max(100)
     private Integer progress;
 
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double sourceLat;
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double sourceLng;
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double destLat;
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double destLng;
     private Long orderId;
     private Long deliveryPartnerId;

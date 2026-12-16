@@ -3,6 +3,7 @@ package com.example.demo.repository;
 import com.example.demo.entity.Shipment;
 import com.example.demo.entity.Shipment.Status;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -68,6 +69,10 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
             Pageable pageable);
 
     Optional<Shipment> findByOrderIdAndOrganizationId(Long orderId, String organizationId);
+
+    List<Shipment> findByOrganizationIdAndIdIn(String organizationId, Collection<Long> ids);
+
+    List<Shipment> findByOrganizationIdAndOrderIdIn(String organizationId, Collection<Long> orderIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Shipment s WHERE s.order.id = :orderId AND s.organizationId = :organizationId")

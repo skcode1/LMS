@@ -20,7 +20,7 @@ export default function ConflictBanner({ alert, onReload, onDismiss }) {
         />
         <div className="text-xs space-y-0.5">
           <p className="font-black uppercase tracking-wider">
-            {alert.isConflict ? 'Concurrent Modification Conflict (409)' : 'Operation Failed'}
+            {alert.title || (alert.isConflict ? 'Concurrent Modification Conflict (409)' : 'Operation Failed')}
           </p>
           <p className="font-semibold">{alert.message}</p>
         </div>

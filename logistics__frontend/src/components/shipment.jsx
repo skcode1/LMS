@@ -11,6 +11,12 @@ import { useOptionalAuth } from '../context/AuthContext';
 import { useStompSubscription } from '../hooks/useStompSubscription';
 import ConflictBanner from './ConflictBanner';
 import MasterDataImportModal from './MasterDataImportModal';
+import {
+  getAllowedShipmentTransitions,
+  getStatusLabel,
+  isTerminalStatus,
+} from '../constants/statusTransitions';
+import { buildMutationAlert } from '../utils/apiError';
 
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -300,12 +306,20 @@ export default function Shipments() {
       }));
       setShipments(formatted);
       if (formatted.length > 0) {
-        if (autoSelectNewest) setSelectedShipment(formatted[formatted.length - 1]);
-        else if (!selectedShipment) setSelectedShipment(formatted[0]);
+        if (autoSelectNewest) {
+          setSelectedShipment(formatted[formatted.length - 1]);
+        } else {
+          setSelectedShipment((prev) => {
+            if (!prev) return formatted[0];
+            return formatted.find((item) => item.id === prev.id) || formatted[0];
+          });
+        }
       }
-    } catch (err) { console.error(err); }
+    } catch (err) {
+      setMutationAlert(buildMutationAlert(err, 'Failed to load shipments.'));
+    }
     finally { setLoading(false); }
-  }, [searchTerm, selectedShipment]);
+  }, [searchTerm]);
 
   useEffect(() => { loadShipments(); }, [loadShipments]);
 
@@ -338,6 +352,8 @@ export default function Shipments() {
   };
 
   const saveEdit = async () => {
+    if (!editingShipment || updatingStatus[editingShipment]) return;
+    setUpdatingStatus((prev) => ({ ...prev, [editingShipment]: true }));
     try {
       setMutationAlert(null);
       const oCoords = getCoords(editForm.origin);
@@ -356,13 +372,9 @@ export default function Shipments() {
       setEditingShipment(null);
       await loadShipments();
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message:
-          err?.status === 409
-            ? err.message || 'Shipment was modified concurrently. Refresh the latest state and retry.'
-            : err?.message || 'Failed to save shipment changes.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to save shipment changes.'));
+    } finally {
+      setUpdatingStatus((prev) => ({ ...prev, [editingShipment]: false }));
     }
   };
 
@@ -405,7 +417,8 @@ export default function Shipments() {
   };
 
   const handleDelete = async (shipment, e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
+    if (!shipment?.id) return;
     if (window.confirm('Are you sure you want to delete this shipment?')) {
       try {
         setMutationAlert(null);
@@ -420,10 +433,7 @@ export default function Shipments() {
           setSelectedShipment(null);
         }
       } catch (err) {
-        setMutationAlert({
-          isConflict: err?.status === 409,
-          message: err?.message || 'Failed to delete shipment.',
-        });
+        setMutationAlert(buildMutationAlert(err, 'Failed to delete shipment.'));
       }
     }
   };
@@ -443,13 +453,7 @@ export default function Shipments() {
       });
       await loadShipments();
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message:
-          err?.status === 409
-            ? err.message || 'Shipment status was updated concurrently. Refresh the latest state and retry.'
-            : err?.message || 'Failed to update shipment status.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to update shipment status.'));
     } finally {
       setUpdatingStatus(prev => ({ ...prev, [id]: false }));
     }
@@ -464,14 +468,11 @@ export default function Shipments() {
         params: shipment.version !== undefined && shipment.version !== null ? { version: shipment.version } : {},
       });
       await loadShipments();
-      if (res && res.data) {
-        setSelectedShipment(res.data);
+      if (res?.id) {
+        setSelectedShipment((prev) => (prev?.id === res.id ? { ...prev, ...res } : prev));
       }
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message: err?.message || 'Failed to complete POD.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to complete POD.'));
     } finally {
       setUpdatingStatus(prev => ({ ...prev, [id]: false }));
     }
@@ -486,14 +487,11 @@ export default function Shipments() {
         params: shipment.version !== undefined && shipment.version !== null ? { version: shipment.version } : {},
       });
       await loadShipments();
-      if (res && res.data) {
-        setSelectedShipment(res.data);
+      if (res?.id) {
+        setSelectedShipment((prev) => (prev?.id === res.id ? { ...prev, ...res } : prev));
       }
     } catch (err) {
-      setMutationAlert({
-        isConflict: err?.status === 409,
-        message: err?.message || 'Failed to complete RTO.',
-      });
+      setMutationAlert(buildMutationAlert(err, 'Failed to complete RTO.'));
     } finally {
       setUpdatingStatus(prev => ({ ...prev, [id]: false }));
     }
@@ -1137,12 +1135,12 @@ export default function Shipments() {
                                   updateStatus(s, e.target.value);
                                 }
                               }}
-                              disabled={updatingStatus[s.id]}
-                              className="bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
+                              disabled={updatingStatus[s.id] || isTerminalStatus(s.status)}
+                              className="bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                              {STATUS_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
+                              {getAllowedShipmentTransitions(s.status).map((value) => (
+                                <option key={value} value={value}>
+                                  {getStatusLabel(value)}
                                 </option>
                               ))}
                             </select>
@@ -1191,7 +1189,7 @@ export default function Shipments() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleDelete(s.id, e);
+                                handleDelete(s, e);
                               }}
                               className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
                               title="Delete Shipment"
@@ -1199,7 +1197,7 @@ export default function Shipments() {
                             >
                               <Trash2 size={14} />
                             </button>
-                            {(s.status === 'IN_TRANSIT' || s.status === 'OUT_FOR_DELIVERY') && (
+                            {(s.status === 'IN_TRANSIT' || s.status === 'OUT_FOR_DELIVERY' || s.status === 'DELAYED') && (
                               <button
                                 type="button"
                                 onClick={(e) => {

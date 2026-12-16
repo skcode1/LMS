@@ -61,7 +61,14 @@ public class ShipmentService {
     static {
         Map<Status, Set<Status>> map = new EnumMap<>(Status.class);
         map.put(Status.PENDING, EnumSet.of(Status.PENDING, Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
-        map.put(Status.IN_TRANSIT, EnumSet.of(Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
+        map.put(Status.IN_TRANSIT, EnumSet.of(
+                Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY, Status.DELAYED, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.OUT_FOR_DELIVERY, EnumSet.of(
+                Status.OUT_FOR_DELIVERY, Status.DELAYED, Status.IN_TRANSIT, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.DELAYED, EnumSet.of(
+                Status.DELAYED, Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.RTO_REQUESTED, EnumSet.of(Status.RTO_REQUESTED, Status.RTO_COMPLETED));
+        map.put(Status.RTO_COMPLETED, EnumSet.of(Status.RTO_COMPLETED));
         map.put(Status.DELIVERED, EnumSet.of(Status.DELIVERED));
         map.put(Status.CANCELLED, EnumSet.of(Status.CANCELLED));
         ALLOWED_SHIPMENT_TRANSITIONS = Map.copyOf(map);
@@ -201,7 +208,9 @@ public class ShipmentService {
         if (request.getOrderId() != null && orderRepository != null) {
             linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(request.getOrderId(), orgId)
                     .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + request.getOrderId()));
-            if (linkedOrder.getStatus() == Order.Status.CANCELLED || linkedOrder.getStatus() == Order.Status.DELIVERED) {
+            if (linkedOrder.getStatus() == Order.Status.CANCELLED
+                    || linkedOrder.getStatus() == Order.Status.DELIVERED
+                    || linkedOrder.getStatus() == Order.Status.RTO_COMPLETED) {
                 throw new InvalidStateTransitionException(
                         "Cannot create shipment for order in terminal status " + linkedOrder.getStatus().name(),
                         linkedOrder.getStatus().name(),
@@ -262,7 +271,7 @@ public class ShipmentService {
         Integer prevProgress = shipment.getProgress();
         Status prevStatus = shipment.getStatus();
 
-        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED) {
+        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED || prevStatus == Status.RTO_COMPLETED) {
             throw new InvalidStateTransitionException(
                     "Cannot modify shipment in terminal status " + prevStatus.name(),
                     prevStatus.name(),
@@ -378,7 +387,7 @@ public class ShipmentService {
         Map<String, Object> prevState = snapshot(shipment);
         Integer prevProgress = shipment.getProgress();
         Status prevStatus = shipment.getStatus();
-        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED) {
+        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED || prevStatus == Status.RTO_COMPLETED) {
             throw new InvalidStateTransitionException(
                     "Cannot update progress for shipment in terminal status " + prevStatus.name(),
                     prevStatus.name(),
@@ -430,13 +439,17 @@ public class ShipmentService {
         Long prevVersion = shipment.getVersion();
         Map<String, Object> prevState = snapshot(shipment);
         Status prevStatus = shipment.getStatus();
-        Status nextStatus = Status.valueOf(status.toUpperCase());
+        Status nextStatus = Status.valueOf(status.toUpperCase(Locale.ROOT));
         assertValidShipmentTransition(prevStatus, nextStatus);
         shipment.setStatus(nextStatus);
         if (nextStatus == Status.DELIVERED) {
             shipment.setProgress(100);
         } else if (nextStatus == Status.PENDING) {
             shipment.setProgress(0);
+        } else if (nextStatus == Status.RTO_REQUESTED && shipment.getRtoRequestedAt() == null) {
+            shipment.setRtoRequestedAt(Instant.now());
+        } else if (nextStatus == Status.RTO_COMPLETED) {
+            shipment.setRtoCompletedAt(Instant.now());
         }
 
         Order linkedOrder = handleLinkedOrderStockLifecycle(shipment);
@@ -469,7 +482,11 @@ public class ShipmentService {
         Shipment shipment = shipmentRepository.findByIdAndOrganizationIdForUpdate(id, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + id));
         assertExpectedVersion(shipment, expectedVersion);
-        if (shipment.getStatus() == Status.DELIVERED || shipment.getStatus() == Status.IN_TRANSIT) {
+        if (shipment.getStatus() == Status.DELIVERED
+                || shipment.getStatus() == Status.IN_TRANSIT
+                || shipment.getStatus() == Status.OUT_FOR_DELIVERY
+                || shipment.getStatus() == Status.DELAYED
+                || shipment.getStatus() == Status.RTO_REQUESTED) {
             throw new InvalidStateTransitionException(
                     "Cannot delete shipment in status " + shipment.getStatus().name(),
                     shipment.getStatus().name(),
@@ -542,7 +559,7 @@ public class ShipmentService {
         Long prevVersion = shipment.getVersion();
         Map<String, Object> prevState = snapshot(shipment);
 
-        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED) {
+        if (prevStatus == Status.DELIVERED || prevStatus == Status.CANCELLED || prevStatus == Status.RTO_COMPLETED) {
             throw new InvalidStateTransitionException(
                     "Cannot transition shipment from terminal status " + prevStatus.name(),
                     prevStatus.name(),
@@ -708,9 +725,11 @@ public class ShipmentService {
     }
 
     private Order handleLinkedOrderStockLifecycle(Shipment shipment) {
-        if (shipment.getStatus() == Status.DELIVERED || shipment.getStatus() == Status.CANCELLED) {
+        Status status = shipment.getStatus();
+        if (status == Status.DELIVERED || status == Status.CANCELLED || status == Status.RTO_COMPLETED) {
             releaseVehicleIfAssigned(shipment);
-        } else if (shipment.getStatus() == Status.IN_TRANSIT && shipment.getVehicle() != null && vehicleRepository != null) {
+        } else if ((status == Status.IN_TRANSIT || status == Status.OUT_FOR_DELIVERY || status == Status.DELAYED)
+                && shipment.getVehicle() != null && vehicleRepository != null) {
             Vehicle vehicle = shipment.getVehicle();
             if (vehicle.getStatus() == Vehicle.Status.AVAILABLE) {
                 vehicle.setStatus(Vehicle.Status.ON_ROUTE);
@@ -726,20 +745,42 @@ public class ShipmentService {
         if (lockedOrder == null) {
             return null;
         }
-        Status status = shipment.getStatus();
-        if (status == Status.IN_TRANSIT || status == Status.DELIVERED) {
+        if (status == Status.IN_TRANSIT || status == Status.OUT_FOR_DELIVERY
+                || status == Status.DELAYED || status == Status.DELIVERED) {
             orderService.commitReservationForOrder(lockedOrder, shipment.getShipmentCode());
-            if (lockedOrder.getStatus() == Order.Status.PENDING || lockedOrder.getStatus() == Order.Status.CONFIRMED) {
-                lockedOrder.setStatus(status == Status.DELIVERED ? Order.Status.DELIVERED : Order.Status.IN_TRANSIT);
-                lockedOrder = orderRepository.save(lockedOrder);
-            } else if (status == Status.DELIVERED && lockedOrder.getStatus() == Order.Status.IN_TRANSIT) {
-                lockedOrder.setStatus(Order.Status.DELIVERED);
+            Order.Status targetOrderStatus = Order.Status.valueOf(status.name());
+            if (lockedOrder.getStatus() != targetOrderStatus
+                    && lockedOrder.getStatus() != Order.Status.DELIVERED
+                    && lockedOrder.getStatus() != Order.Status.CANCELLED
+                    && lockedOrder.getStatus() != Order.Status.RTO_COMPLETED) {
+                lockedOrder.setStatus(targetOrderStatus);
                 lockedOrder = orderRepository.save(lockedOrder);
             }
+        } else if (status == Status.RTO_REQUESTED) {
+            if (lockedOrder.getStatus() != Order.Status.RTO_REQUESTED
+                    && lockedOrder.getStatus() != Order.Status.RTO_COMPLETED
+                    && lockedOrder.getStatus() != Order.Status.DELIVERED
+                    && lockedOrder.getStatus() != Order.Status.CANCELLED) {
+                lockedOrder.setStatus(Order.Status.RTO_REQUESTED);
+                if (lockedOrder.getRtoRequestedAt() == null) {
+                    lockedOrder.setRtoRequestedAt(Instant.now());
+                }
+                lockedOrder = orderRepository.save(lockedOrder);
+            }
+        } else if (status == Status.RTO_COMPLETED) {
+            if (lockedOrder.getStatus() != Order.Status.RTO_COMPLETED) {
+                lockedOrder.setStatus(Order.Status.RTO_COMPLETED);
+                if (lockedOrder.getRtoCompletedAt() == null) {
+                    lockedOrder.setRtoCompletedAt(Instant.now());
+                }
+                lockedOrder = orderRepository.save(lockedOrder);
+            }
+            orderService.restoreOrReleaseStockForOrder(lockedOrder, shipment.getShipmentCode());
         } else if (status == Status.CANCELLED) {
             orderService.restoreOrReleaseStockForOrder(lockedOrder, shipment.getShipmentCode());
             if (lockedOrder.getStatus() != Order.Status.DELIVERED
-                    && lockedOrder.getStatus() != Order.Status.CANCELLED) {
+                    && lockedOrder.getStatus() != Order.Status.CANCELLED
+                    && lockedOrder.getStatus() != Order.Status.RTO_COMPLETED) {
                 lockedOrder.setStatus(Order.Status.CANCELLED);
                 if (lockedOrder.getCancellationReason() == null) {
                     lockedOrder.setCancellationReason("Linked shipment " + shipment.getShipmentCode() + " was cancelled");
@@ -807,9 +848,11 @@ public class ShipmentService {
         Order linkedOrder = shipment.getOrder();
         if (linkedOrder != null && orderService != null && orderRepository != null) {
             String shipOrg = TenantContext.normalizeOrganizationId(shipment.getOrganizationId());
-            lockedOrderById(linkedOrder.getId(), shipOrg);
+            linkedOrder = orderRepository.findByIdAndOrganizationIdForUpdate(linkedOrder.getId(), shipOrg)
+                    .orElse(linkedOrder);
+            orderService.commitReservationForOrder(linkedOrder, shipment.getShipmentCode());
             linkedOrder.setStatus(Order.Status.DELIVERED);
-            orderRepository.saveAndFlush(linkedOrder);
+            linkedOrder = orderRepository.saveAndFlush(linkedOrder);
         }
 
         recordOperation(

@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import { useOptionalAuth } from '../context/AuthContext';
 import ConflictBanner from './ConflictBanner';
 import MasterDataImportModal from './MasterDataImportModal';
+import { buildMutationAlert } from '../utils/apiError';
 
 function InventoryStat({ title, value, color, icon, onClick }) {
   const accent = {
@@ -57,24 +58,23 @@ export default function Inventory() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [mutationAlert, setMutationAlert] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [newItem, setNewItem] = useState({
     name: '', brand: '', variant: '', category: 'ELECTRONICS',
     sku: '', stock: 0, price: 0, warehouse: '', location: ''
   });
 
-  useEffect(() => {
-    loadInventory();
-  }, []);
-
-  const loadInventory = useCallback(async () => {
+  const loadInventory = useCallback(async (targetPage = page) => {
     try {
       setLoading(true);
-      let url = `/api/inventory?page=0&size=1000`;
+      let url = `/api/inventory?page=${targetPage}&size=100`;
       if (activeTab !== 'all') {
         if (activeTab === 'low-stock') {
-          url = `/api/inventory?stockStatus=LOW_STOCK&page=0&size=1000`;
+          url = `/api/inventory?stockStatus=LOW_STOCK&page=${targetPage}&size=100`;
         } else {
-          url = `/api/inventory?category=${activeTab}&page=0&size=1000`;
+          url = `/api/inventory?category=${activeTab}&page=${targetPage}&size=100`;
         }
       }
       if (searchQuery.trim()) {
@@ -82,12 +82,17 @@ export default function Inventory() {
       }
       const data = await api.get(url);
       setItemsList(data.content || []);
+      setTotalPages(Math.max(1, Number(data?.totalPages ?? 1)));
     } catch (e) {
-      console.error('Failed to load inventory', e);
+      setMutationAlert(buildMutationAlert(e, 'Failed to load inventory.'));
     } finally {
       setLoading(false);
     }
-  }, [activeTab, searchQuery]);
+  }, [activeTab, searchQuery, page]);
+
+  useEffect(() => {
+    loadInventory(page);
+  }, [loadInventory, page]);
 
   const startEdit = (item) => {
     setMutationAlert(null);
@@ -96,7 +101,8 @@ export default function Inventory() {
   };
 
   const handleUpdate = async () => {
-    if (!editingId) return;
+    if (!editingId || submitting) return;
+    setSubmitting(true);
     try {
       setMutationAlert(null);
       const original = itemsList.find((item) => item.id === editingId);
@@ -111,8 +117,8 @@ export default function Inventory() {
         await api.put(`/api/inventory/${editingId}`, {
           sku: editForm.sku,
           name: editForm.name,
-          stock: Number(editForm.stock),
-          price: Number(editForm.price),
+          stock: Math.max(0, Number(editForm.stock) || 0),
+          price: Math.max(0, Number(editForm.price) || 0),
           warehouse: editForm.warehouse,
           location: editForm.location,
           ...(editForm.version !== undefined && editForm.version !== null
@@ -122,7 +128,7 @@ export default function Inventory() {
       } else {
         await api.patch(`/api/inventory/${editingId}/stock`, null, {
           params: {
-            stock: editForm.stock,
+            stock: Math.max(0, Number(editForm.stock) || 0),
             ...(editForm.version !== undefined && editForm.version !== null
               ? { version: editForm.version }
               : {}),
@@ -133,18 +139,23 @@ export default function Inventory() {
       setEditForm({});
       await loadInventory();
     } catch (e) {
-      setMutationAlert({
-        isConflict: e?.status === 409,
-        message:
+      setMutationAlert(
+        buildMutationAlert(
+          e,
           e?.status === 409
-            ? e.message || 'Stock was modified concurrently. Refresh the latest inventory before retrying.'
-            : e?.message || 'Failed to update inventory stock.',
-      });
+            ? 'Stock was modified concurrently. Refresh the latest inventory before retrying.'
+            : 'Failed to update inventory stock.'
+        )
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDeleteItem = async (item) => {
+    if (submitting) return;
     if (window.confirm("Remove this item from inventory?")) {
+      setSubmitting(true);
       try {
         setMutationAlert(null);
         await api.del(`/api/inventory/${item.id}`, {
@@ -152,16 +163,17 @@ export default function Inventory() {
         });
         setItemsList(prev => prev.filter(entry => entry.id !== item.id));
       } catch (e) {
-        setMutationAlert({
-          isConflict: e?.status === 409,
-          message: e?.message || 'Failed to delete inventory item.',
-        });
+        setMutationAlert(buildMutationAlert(e, 'Failed to delete inventory item.'));
+      } finally {
+        setSubmitting(false);
       }
     }
   };
 
   const handleSaveItem = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     try {
       setMutationAlert(null);
       await api.post('/api/inventory', {
@@ -170,8 +182,8 @@ export default function Inventory() {
         variant: newItem.variant,
         brand: newItem.brand,
         category: newItem.category,
-        stock: newItem.stock,
-        price: newItem.price,
+        stock: Math.max(1, Number(newItem.stock) || 1),
+        price: Math.max(0, Number(newItem.price) || 0),
         warehouse: newItem.warehouse,
         location: newItem.location,
       });
@@ -179,10 +191,9 @@ export default function Inventory() {
       setNewItem({ name: '', brand: '', variant: '', category: 'ELECTRONICS', sku: '', stock: 0, price: 0, warehouse: '', location: '' });
       await loadInventory();
     } catch (e) {
-      setMutationAlert({
-        isConflict: e?.status === 409,
-        message: e?.message || 'Failed to create inventory item.',
-      });
+      setMutationAlert(buildMutationAlert(e, 'Failed to create inventory item.'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -382,13 +393,13 @@ export default function Inventory() {
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-[#0C2A3A]">Stock Count</label>
-                      <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: parseInt(e.target.value) || 0})} />
+                      <input type="number" min="1" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" onChange={(e) => setNewItem({...newItem, stock: Math.max(1, parseInt(e.target.value, 10) || 1)})} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-[#0C2A3A]">Price</label>
-                      <input type="number" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: parseFloat(e.target.value) || 0})} />
+                      <input type="number" step="0.01" min="0" required className="w-full h-9 px-3.5 bg-[#EDF2ED] border border-[#C8D4C8] rounded-xl text-sm text-[#0C2A3A] tabular-nums focus:bg-white focus:border-[#0C2A3A] focus:ring-2 focus:ring-[#0C2A3A]/20 outline-none transition-all" placeholder="0.00" onChange={(e) => setNewItem({...newItem, price: Math.max(0, parseFloat(e.target.value) || 0)})} />
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs font-medium text-[#0C2A3A]">Warehouse</label>
@@ -401,7 +412,7 @@ export default function Inventory() {
                   </div>
                   <div className="pt-3 flex items-center justify-end gap-2 border-t border-[#C8D4C8]">
                     <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 h-9 rounded-lg border border-[#C8D4C8] text-xs font-medium text-[#43606E] hover:bg-[#EDF2ED]">Cancel</button>
-                    <button type="submit" className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-lg transition-colors">Confirm & Save</button>
+                    <button type="submit" disabled={submitting} className="px-5 h-9 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] text-xs font-semibold rounded-lg transition-colors disabled:opacity-50">Confirm & Save</button>
                   </div>
                 </form>
               </div>
@@ -503,7 +514,7 @@ export default function Inventory() {
                     <div className="flex justify-end gap-1.5">
                       {editingId === item.id ? (
                         <>
-                          <button type="button" onClick={handleUpdate} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"><CheckCircle2 size={15} /></button>
+                          <button type="button" onClick={handleUpdate} disabled={submitting} title="Save" aria-label="Save inventory changes" className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors disabled:opacity-50"><CheckCircle2 size={15} /></button>
                           <button type="button" onClick={() => { setEditingId(null); setEditForm({}); }} title="Cancel" className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"><X size={15} /></button>
                         </>
                       ) : !isCustomer ? (
@@ -530,6 +541,31 @@ export default function Inventory() {
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="px-5 py-3 border-t border-[#C8D4C8] bg-[#EDF2ED]/70 flex items-center justify-between text-xs text-[#43606E]">
+            <span className="font-mono tabular-nums">
+              Page {page + 1} of {totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="px-3 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-medium disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#0C2A3A] font-medium disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

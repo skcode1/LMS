@@ -74,6 +74,21 @@ public class LocationController {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public ResponseEntity<LocationDto> create(@Valid @RequestBody LocationUpsertRequest request) {
+        if (request.getCode() == null || request.getCode().isBlank()) {
+            throw new IllegalArgumentException("Hub code is required");
+        }
+        if (request.getCity() == null || request.getCity().isBlank()) {
+            throw new IllegalArgumentException("City is required");
+        }
+        if (request.getRegion() == null || request.getRegion().isBlank()) {
+            throw new IllegalArgumentException("Region/state is required");
+        }
+        if (request.getLatitude() == null || request.getLatitude() < -90.0 || request.getLatitude() > 90.0) {
+            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+        }
+        if (request.getLongitude() == null || request.getLongitude() < -180.0 || request.getLongitude() > 180.0) {
+            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+        }
         String orgId = TenantContext.resolveCurrentOrganizationId();
         String code = request.getCode().trim().toUpperCase(Locale.ROOT);
         String city = request.getCity().trim();

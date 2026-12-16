@@ -3,18 +3,22 @@ package com.example.demo.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 
 public class OrderCreateRequest {
 
     @NotBlank
+    @Size(max = 50)
     private String orderReference;
 
     @NotBlank
+    @Size(max = 200)
     private String customer;
 
     @NotBlank
+    @Size(max = 200)
     private String location;
 
     private Instant dispatchDate;

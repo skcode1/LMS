@@ -78,7 +78,9 @@ public class DashboardController {
             Long ownerId = currentUser.getId() != null ? currentUser.getId() : -1L;
             long activeShipments = shipmentRepository.countByOrganizationIdAndOwnerUserIdAndStatusIn(orgId, ownerId, List.of(
                     com.example.demo.entity.Shipment.Status.PENDING,
-                    com.example.demo.entity.Shipment.Status.IN_TRANSIT));
+                    com.example.demo.entity.Shipment.Status.IN_TRANSIT,
+                    com.example.demo.entity.Shipment.Status.OUT_FOR_DELIVERY,
+                    com.example.demo.entity.Shipment.Status.DELAYED));
             long deliveredShipments = shipmentRepository.countByOrganizationIdAndOwnerUserIdAndStatus(
                     orgId, ownerId, com.example.demo.entity.Shipment.Status.DELIVERED);
             long totalOrders = orderRepository.countByOrganizationIdAndOwnerUserId(orgId, ownerId);
@@ -101,7 +103,9 @@ public class DashboardController {
         Map<String, Object> summary = new HashMap<>();
         long activeShipments = shipmentRepository.countByOrganizationIdAndStatusIn(orgId, List.of(
                 com.example.demo.entity.Shipment.Status.PENDING,
-                com.example.demo.entity.Shipment.Status.IN_TRANSIT));
+                com.example.demo.entity.Shipment.Status.IN_TRANSIT,
+                com.example.demo.entity.Shipment.Status.OUT_FOR_DELIVERY,
+                com.example.demo.entity.Shipment.Status.DELAYED));
         long deliveredShipments = shipmentRepository.countByOrganizationIdAndStatus(
                 orgId, com.example.demo.entity.Shipment.Status.DELIVERED);
         long totalOrders = orderRepository.countByOrganizationId(orgId);

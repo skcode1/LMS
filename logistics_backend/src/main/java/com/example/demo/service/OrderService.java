@@ -46,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -73,8 +74,12 @@ public class OrderService {
     static {
         Map<Status, Set<Status>> map = new EnumMap<>(Status.class);
         map.put(Status.PENDING, EnumSet.of(Status.PENDING, Status.CONFIRMED, Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
-        map.put(Status.CONFIRMED, EnumSet.of(Status.CONFIRMED, Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
-        map.put(Status.IN_TRANSIT, EnumSet.of(Status.IN_TRANSIT, Status.DELIVERED, Status.CANCELLED));
+        map.put(Status.CONFIRMED, EnumSet.of(Status.CONFIRMED, Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY, Status.DELAYED, Status.CANCELLED));
+        map.put(Status.IN_TRANSIT, EnumSet.of(Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY, Status.DELAYED, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.OUT_FOR_DELIVERY, EnumSet.of(Status.OUT_FOR_DELIVERY, Status.DELAYED, Status.IN_TRANSIT, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.DELAYED, EnumSet.of(Status.DELAYED, Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY, Status.RTO_REQUESTED, Status.DELIVERED));
+        map.put(Status.RTO_REQUESTED, EnumSet.of(Status.RTO_REQUESTED, Status.RTO_COMPLETED));
+        map.put(Status.RTO_COMPLETED, EnumSet.of(Status.RTO_COMPLETED));
         map.put(Status.DELIVERED, EnumSet.of(Status.DELIVERED));
         map.put(Status.CANCELLED, EnumSet.of(Status.CANCELLED));
         ALLOWED_ORDER_TRANSITIONS = Map.copyOf(map);
@@ -422,13 +427,53 @@ public class OrderService {
         Long prevVersion = order.getVersion();
         Map<String, Object> prevState = snapshot(order);
         Status previous = order.getStatus();
-        Status next = Status.valueOf(request.getStatus().toUpperCase());
+        Status next = Status.valueOf(request.getStatus().toUpperCase(Locale.ROOT));
         assertValidOrderTransition(previous, next);
 
         applyReservationTransitionOnOrderStatus(order, next);
+        if (next == Status.RTO_REQUESTED && order.getRtoRequestedAt() == null) {
+            order.setRtoRequestedAt(Instant.now());
+        } else if (next == Status.RTO_COMPLETED) {
+            order.setRtoCompletedAt(Instant.now());
+        } else if (next == Status.CANCELLED && order.getCancelledAt() == null) {
+            order.setCancelledAt(Instant.now());
+        }
         order.setStatus(next);
         order = orderRepository.save(order);
         orderRepository.flush();
+
+        if (next == Status.CANCELLED || next == Status.DELIVERED || next == Status.RTO_COMPLETED
+                || next == Status.RTO_REQUESTED || next == Status.OUT_FOR_DELIVERY || next == Status.DELAYED) {
+            Shipment linkedShipment = findLockedShipmentForOrder(order);
+            if (linkedShipment != null) {
+                Shipment.Status targetShipStatus = Shipment.Status.valueOf(next.name());
+                if (next == Status.DELIVERED && linkedShipment.getStatus() != Shipment.Status.DELIVERED) {
+                    linkedShipment.setStatus(Shipment.Status.DELIVERED);
+                    linkedShipment.setProgress(100);
+                    shipmentRepository.saveAndFlush(linkedShipment);
+                } else if (next == Status.RTO_COMPLETED && linkedShipment.getStatus() != Shipment.Status.RTO_COMPLETED) {
+                    linkedShipment.setStatus(Shipment.Status.RTO_COMPLETED);
+                    linkedShipment.setRtoCompletedAt(Instant.now());
+                    shipmentRepository.saveAndFlush(linkedShipment);
+                } else if (next == Status.CANCELLED && linkedShipment.getStatus() != Shipment.Status.CANCELLED) {
+                    linkedShipment.setStatus(Shipment.Status.CANCELLED);
+                    shipmentRepository.saveAndFlush(linkedShipment);
+                } else if (next == Status.RTO_REQUESTED && linkedShipment.getStatus() != Shipment.Status.RTO_REQUESTED) {
+                    linkedShipment.setStatus(Shipment.Status.RTO_REQUESTED);
+                    if (linkedShipment.getRtoRequestedAt() == null) {
+                        linkedShipment.setRtoRequestedAt(Instant.now());
+                    }
+                    shipmentRepository.saveAndFlush(linkedShipment);
+                } else if ((next == Status.OUT_FOR_DELIVERY || next == Status.DELAYED)
+                        && linkedShipment.getStatus() != targetShipStatus) {
+                    linkedShipment.setStatus(targetShipStatus);
+                    shipmentRepository.saveAndFlush(linkedShipment);
+                }
+                if (next == Status.CANCELLED || next == Status.DELIVERED || next == Status.RTO_COMPLETED) {
+                    releaseVehicleIfAssigned(linkedShipment);
+                }
+            }
+        }
 
         recordOperation(
                 String.valueOf(order.getId()),
@@ -458,7 +503,9 @@ public class OrderService {
                     order.getVersion());
         }
         if (order.getStatus() == Status.CANCELLED || order.getStatus() == Status.DELIVERED
-                || order.getStatus() == Status.IN_TRANSIT || order.getShipmentId() != null) {
+                || order.getStatus() == Status.RTO_COMPLETED || order.getStatus() == Status.RTO_REQUESTED
+                || order.getStatus() == Status.IN_TRANSIT || order.getStatus() == Status.OUT_FOR_DELIVERY
+                || order.getStatus() == Status.DELAYED || order.getShipmentId() != null) {
             throw new InvalidStateTransitionException(
                     "Order " + order.getOrderReference() + " cannot be dispatched in status " + order.getStatus().name(),
                     order.getStatus().name(),
@@ -581,7 +628,8 @@ public class OrderService {
                             + request.getVersion() + ", current v" + order.getVersion() + ")",
                     order.getVersion());
         }
-        if (order.getStatus() == Status.DELIVERED || order.getStatus() == Status.CANCELLED) {
+        if (order.getStatus() == Status.DELIVERED || order.getStatus() == Status.CANCELLED
+                || order.getStatus() == Status.RTO_COMPLETED) {
             throw new InvalidStateTransitionException(
                     "Cannot cancel order in status " + order.getStatus().name(),
                     order.getStatus().name(),
@@ -659,10 +707,11 @@ public class OrderService {
                     "Order " + order.getOrderReference() + " was modified concurrently",
                     order.getVersion());
         }
-        if (order.getStatus() != Status.IN_TRANSIT && order.getStatus() != Status.OUT_FOR_DELIVERY && order.getStatus() != Status.CONFIRMED) {
+        if (order.getStatus() != Status.IN_TRANSIT && order.getStatus() != Status.OUT_FOR_DELIVERY
+                && order.getStatus() != Status.DELAYED && order.getStatus() != Status.CONFIRMED) {
             throw new InvalidStateTransitionException(
                     "Customer cannot confirm delivery while order is in status " + order.getStatus().name()
-                            + ". Delivery confirmation is only allowed once the shipment is IN_TRANSIT, OUT_FOR_DELIVERY, or CONFIRMED.",
+                            + ". Delivery confirmation is only allowed once the shipment is IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED, or CONFIRMED.",
                     order.getStatus().name(),
                     Status.DELIVERED.name());
         }
@@ -758,7 +807,7 @@ public class OrderService {
                 long qtySum = row[2] instanceof Number n ? n.longValue() : 0L;
                 switch (status) {
                     case DELIVERED -> delivered += count;
-                    case IN_TRANSIT, OUT_FOR_DELIVERY -> {
+                    case IN_TRANSIT, OUT_FOR_DELIVERY, DELAYED -> {
                         inTransit += count;
                         activeReserveUnits += Math.max(0L, qtySum);
                     }
@@ -933,10 +982,11 @@ public class OrderService {
                     order.getVersion());
         }
 
-        if (order.getStatus() != Status.IN_TRANSIT && order.getStatus() != Status.OUT_FOR_DELIVERY) {
+        if (order.getStatus() != Status.IN_TRANSIT && order.getStatus() != Status.OUT_FOR_DELIVERY
+                && order.getStatus() != Status.DELAYED) {
             throw new InvalidStateTransitionException(
                     "Customer cannot confirm delivery while order is in status " + order.getStatus().name()
-                            + ". Delivery confirmation is only allowed once the shipment is IN_TRANSIT or OUT_FOR_DELIVERY.",
+                            + ". Delivery confirmation is only allowed once the shipment is IN_TRANSIT, OUT_FOR_DELIVERY, or DELAYED.",
                     order.getStatus().name(),
                     Status.DELIVERED.name());
         }
@@ -945,6 +995,7 @@ public class OrderService {
         Map<String, Object> prevState = snapshot(order);
         Status prevStatus = order.getStatus();
 
+        commitReservationForOrder(order, order.getOrderReference());
         order.setStatus(Status.DELIVERED);
         order = orderRepository.saveAndFlush(order);
 
@@ -1024,7 +1075,9 @@ public class OrderService {
                 shipmentRepository.saveAndFlush(linkedShipment);
                 releaseVehicleIfAssigned(linkedShipment);
             }
-        } else if (order.getStatus() == Status.IN_TRANSIT || order.getStatus() == Status.OUT_FOR_DELIVERY) {
+        } else if (order.getStatus() == Status.IN_TRANSIT
+                || order.getStatus() == Status.OUT_FOR_DELIVERY
+                || order.getStatus() == Status.DELAYED) {
             // Post-dispatch: move to RTO_REQUESTED, do NOT restore stock yet
             order.setStatus(Status.RTO_REQUESTED);
             order.setRtoReason(cancelReason);
@@ -1097,6 +1150,7 @@ public class OrderService {
         // Update linked order
         Order order = shipment.getOrder();
         if (order != null) {
+            commitReservationForOrder(order, shipment.getShipmentCode());
             order.setStatus(Status.DELIVERED);
             order = orderRepository.saveAndFlush(order);
         }
@@ -1180,7 +1234,11 @@ public class OrderService {
                     "Order " + order.getOrderReference() + " was modified concurrently",
                     order.getVersion());
         }
-        if (order.getStatus() == Status.IN_TRANSIT || order.getStatus() == Status.DELIVERED) {
+        if (order.getStatus() == Status.IN_TRANSIT
+                || order.getStatus() == Status.OUT_FOR_DELIVERY
+                || order.getStatus() == Status.DELAYED
+                || order.getStatus() == Status.RTO_REQUESTED
+                || order.getStatus() == Status.DELIVERED) {
             throw new InvalidStateTransitionException(
                     "Cannot delete order in status " + order.getStatus().name(),
                     order.getStatus().name(),
@@ -1220,16 +1278,17 @@ public class OrderService {
     }
 
     private void applyReservationTransitionOnOrderStatus(Order order, Status nextStatus) {
-        if (order.getReservationState() != ReservationState.RESERVED || inventoryService == null) {
+        if (inventoryService == null) {
             return;
         }
-        Map<Long, Integer> itemQuantities = extractItemQuantities(order);
-        if (nextStatus == Status.CANCELLED) {
-            if (!itemQuantities.isEmpty()) {
-                inventoryService.releaseReservedBatch(itemQuantities, order.getOrderReference(), order.getOrganizationId());
-            }
-            order.setReservationState(ReservationState.RELEASED);
-        } else if (nextStatus == Status.IN_TRANSIT || nextStatus == Status.DELIVERED) {
+        if (nextStatus == Status.CANCELLED || nextStatus == Status.RTO_COMPLETED) {
+            restoreOrReleaseStockForOrder(order, order.getOrderReference());
+        } else if (order.getReservationState() == ReservationState.RESERVED
+                && (nextStatus == Status.IN_TRANSIT
+                || nextStatus == Status.OUT_FOR_DELIVERY
+                || nextStatus == Status.DELAYED
+                || nextStatus == Status.DELIVERED)) {
+            Map<Long, Integer> itemQuantities = extractItemQuantities(order);
             if (!itemQuantities.isEmpty()) {
                 inventoryService.commitReservedBatch(itemQuantities, order.getOrderReference(), order.getOrganizationId());
             }
@@ -1384,6 +1443,17 @@ public class OrderService {
     }
 
     private OrderDto toDto(Order order) {
+        Shipment preloaded = null;
+        if (shipmentRepository != null && order.getId() != null) {
+            String orgId = TenantContext.normalizeOrganizationId(order.getOrganizationId());
+            preloaded = order.getShipmentId() != null
+                    ? shipmentRepository.findByIdAndOrganizationId(order.getShipmentId(), orgId).orElse(null)
+                    : shipmentRepository.findByOrderIdAndOrganizationId(order.getId(), orgId).orElse(null);
+        }
+        return toDto(order, preloaded);
+    }
+
+    private OrderDto toDto(Order order, Shipment linked) {
         OrderDto dto = modelMapper.map(order, OrderDto.class);
         if (dto.getVersion() == null) {
             dto.setVersion(order.getVersion());
@@ -1418,27 +1488,57 @@ public class OrderService {
         dto.setCancelledByRole(order.getCancelledByRole());
         dto.setCancelledAt(order.getCancelledAt());
         dto.setShipmentId(order.getShipmentId());
-        if (shipmentRepository != null && order.getId() != null) {
-            String orgId = TenantContext.normalizeOrganizationId(order.getOrganizationId());
-            Shipment linked = order.getShipmentId() != null
-                    ? shipmentRepository.findByIdAndOrganizationId(order.getShipmentId(), orgId).orElse(null)
-                    : shipmentRepository.findByOrderIdAndOrganizationId(order.getId(), orgId).orElse(null);
-            if (linked != null) {
-                dto.setShipmentId(linked.getId());
-                dto.setShipmentCode(linked.getShipmentCode());
-                dto.setShipmentStatus(linked.getStatus() != null ? linked.getStatus().name() : null);
-                dto.setShipmentProgress(linked.getProgress());
-                if (linked.getDeliveryPartner() != null) {
-                    dto.setDeliveryPartnerName(linked.getDeliveryPartner().getName());
-                }
+        if (linked != null) {
+            dto.setShipmentId(linked.getId());
+            dto.setShipmentCode(linked.getShipmentCode());
+            dto.setShipmentStatus(linked.getStatus() != null ? linked.getStatus().name() : null);
+            dto.setShipmentProgress(linked.getProgress());
+            if (linked.getDeliveryPartner() != null) {
+                dto.setDeliveryPartnerName(linked.getDeliveryPartner().getName());
             }
         }
         return dto;
     }
 
     private PageResponse<OrderDto> mapPage(Page<Order> page) {
-        List<OrderDto> content = page.getContent().stream()
-                .map(this::toDto)
+        List<Order> orders = page.getContent();
+        Map<Long, Shipment> byShipmentId = new LinkedHashMap<>();
+        Map<Long, Shipment> byOrderId = new LinkedHashMap<>();
+        if (shipmentRepository != null && !orders.isEmpty()) {
+            String orgId = TenantContext.normalizeOrganizationId(orders.get(0).getOrganizationId());
+            List<Long> shipmentIds = orders.stream()
+                    .map(Order::getShipmentId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+            if (!shipmentIds.isEmpty()) {
+                for (Shipment s : shipmentRepository.findByOrganizationIdAndIdIn(orgId, shipmentIds)) {
+                    byShipmentId.put(s.getId(), s);
+                    if (s.getOrder() != null && s.getOrder().getId() != null) {
+                        byOrderId.putIfAbsent(s.getOrder().getId(), s);
+                    }
+                }
+            }
+            List<Long> unlinkedOrderIds = orders.stream()
+                    .filter(o -> o.getId() != null && (o.getShipmentId() == null || !byShipmentId.containsKey(o.getShipmentId())))
+                    .map(Order::getId)
+                    .toList();
+            if (!unlinkedOrderIds.isEmpty()) {
+                for (Shipment s : shipmentRepository.findByOrganizationIdAndOrderIdIn(orgId, unlinkedOrderIds)) {
+                    if (s.getOrder() != null && s.getOrder().getId() != null) {
+                        byOrderId.putIfAbsent(s.getOrder().getId(), s);
+                    }
+                }
+            }
+        }
+        List<OrderDto> content = orders.stream()
+                .map(o -> {
+                    Shipment linked = o.getShipmentId() != null ? byShipmentId.get(o.getShipmentId()) : null;
+                    if (linked == null && o.getId() != null) {
+                        linked = byOrderId.get(o.getId());
+                    }
+                    return toDto(o, linked);
+                })
                 .collect(Collectors.toList());
         return new PageResponse<>(content, page.getNumber(), page.getSize(),
                 page.getTotalElements(), page.getTotalPages(), page.isLast());

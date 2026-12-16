@@ -13,7 +13,7 @@ function deriveFromOrders(orders = []) {
     const qty = Math.max(0, Number(order?.quantity ?? 0));
     if (rawStatus === 'DELIVERED') {
       deliveredCount += 1;
-    } else if (rawStatus === 'IN_TRANSIT' || rawStatus === 'OUT_FOR_DELIVERY' || rawStatus === 'DISPATCHED') {
+    } else if (rawStatus === 'IN_TRANSIT' || rawStatus === 'OUT_FOR_DELIVERY' || rawStatus === 'DELAYED' || rawStatus === 'DISPATCHED') {
       inTransitCount += 1;
       activeReserveUnits += qty;
     } else if (rawStatus === 'RTO_REQUESTED' || rawStatus === 'RTO_COMPLETED' || rawStatus === 'CANCELLED') {

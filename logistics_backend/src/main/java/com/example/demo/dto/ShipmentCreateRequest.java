@@ -1,34 +1,48 @@
 package com.example.demo.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public class ShipmentCreateRequest {
 
     @NotBlank
+    @Size(max = 50)
     private String shipmentCode;
 
     @NotBlank
+    @Size(max = 100)
     private String origin;
 
     @NotBlank
+    @Size(max = 100)
     private String destination;
 
+    @Size(max = 50)
     private String vehicleCode;
 
     private Long orderId;
 
     private Long deliveryPartnerId;
 
+    @Size(max = 64)
     private String deliveryPartnerCode;
 
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double sourceLat;
 
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double sourceLng;
 
+    @DecimalMin("-90")
+    @DecimalMax("90")
     private Double destLat;
 
+    @DecimalMin("-180")
+    @DecimalMax("180")
     private Double destLng;
 
     public ShipmentCreateRequest() {
