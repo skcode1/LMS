@@ -1,0 +1,149 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import FreightIntroOverlay, {
+  DESKTOP_VIDEO_URL,
+  MOBILE_VIDEO_URL,
+  POSTER_URL,
+} from './FreightIntroOverlay';
+
+function createMemoryStorage() {
+  let store = {};
+  return {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => {
+      store[k] = String(v);
+    },
+    clear: () => {
+      store = {};
+    },
+    removeItem: (k) => {
+      delete store[k];
+    },
+  };
+}
+
+describe('FreightIntroOverlay', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+    });
+    window.innerWidth = 1440;
+    window.innerHeight = 900;
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('waits for video readiness at 1.0x playbackRate and dismisses immediately on SKIP INTRO', () => {
+    render(<FreightIntroOverlay />);
+
+    const overlay = screen.getByTestId('freight-intro-overlay');
+    expect(overlay).toBeInTheDocument();
+    expect(screen.getByText('LOADING CORRIDOR MANIFEST · 00%')).toBeInTheDocument();
+
+    const video = overlay.querySelector('video');
+    expect(video).toBeTruthy();
+    expect(video.getAttribute('src')).toBe(DESKTOP_VIDEO_URL);
+    expect(video.getAttribute('poster')).toBe(POSTER_URL);
+    expect(video.muted).toBe(true);
+    expect(video.playbackRate).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /SKIP INTRO/i }));
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+  });
+
+  it('tracks progress through 4.04s clip, reveals settled wordmark, holds 250ms on ended, and fades out', () => {
+    vi.useFakeTimers();
+    render(<FreightIntroOverlay />);
+
+    const overlay = screen.getByTestId('freight-intro-overlay');
+    const video = overlay.querySelector('video');
+    Object.defineProperty(video, 'duration', { value: 4.04, configurable: true });
+    Object.defineProperty(video, 'currentTime', { value: 3.85, writable: true, configurable: true });
+
+    fireEvent.loadedData(video);
+
+    act(() => {
+      vi.advanceTimersByTime(50);
+    });
+
+    const wordmark = screen.getByTestId('intro-settled-wordmark');
+    expect(wordmark.style.opacity).toBe('1');
+
+    fireEvent.ended(video);
+    expect(screen.getByTestId('freight-intro-overlay')).toBeInTheDocument();
+
+    // 250ms settled hold + 450ms fade-out
+    act(() => {
+      vi.advanceTimersByTime(260);
+    });
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+    expect(screen.getByTestId('freight-intro-overlay').style.opacity).toBe('0');
+
+    act(() => {
+      vi.advanceTimersByTime(460);
+    });
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+  });
+
+  it('selects mobile video on narrow viewports and dismisses on Escape', () => {
+    window.innerWidth = 480;
+    window.innerHeight = 844;
+    render(<FreightIntroOverlay />);
+
+    const video = screen.getByTestId('freight-intro-overlay').querySelector('video');
+    expect(video.getAttribute('src')).toBe(MOBILE_VIDEO_URL);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+  });
+
+  it('skips immediately if already seen in sessionStorage or prefers-reduced-motion is set', () => {
+    window.sessionStorage.setItem('virex_intro_seen', '1');
+    const { unmount } = render(<FreightIntroOverlay />);
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+    unmount();
+
+    window.sessionStorage.clear();
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    render(<FreightIntroOverlay />);
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+  });
+
+  it('fades out cleanly via video onError and 8000ms fail-safe timer', () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<FreightIntroOverlay />);
+
+    const video = screen.getByTestId('freight-intro-overlay').querySelector('video');
+    fireEvent.error(video);
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+    unmount();
+
+    window.sessionStorage.clear();
+    render(<FreightIntroOverlay />);
+    act(() => {
+      vi.advanceTimersByTime(8500);
+    });
+    expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
+  });
+});

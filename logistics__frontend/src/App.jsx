@@ -10,6 +10,7 @@ import Orders from './components/orders';
 import OAuthCallback from './components/OAuthCallback';
 import SecuritySettings from './components/SecuritySettings';
 import LandingHome from './components/LandingHome';
+import FreightIntroOverlay from './components/FreightIntroOverlay';
 import PublicTrack from './components/PublicTrack';
 import ErrorBoundary from './components/ErrorBoundary';
 import MasterDataManager from './components/MasterDataManager';
@@ -56,7 +57,15 @@ function AppShell() {
           }
         >
           <Routes>
-          <Route path="/" element={<LandingHome />} />
+          <Route
+            path="/"
+            element={
+              <>
+                <FreightIntroOverlay />
+                <LandingHome />
+              </>
+            }
+          />
           <Route path="login" element={<RequireGuest><Login /></RequireGuest>} />
           <Route path="oauth/callback" element={<OAuthCallback />} />
           <Route path="track" element={<PublicTrack />} />
