@@ -9,13 +9,6 @@ const ACT2_EXIT_SEC = 5.85;
 const FADE_DURATION_MS = 550;
 const FAILSAFE_TIMEOUT_MS = 11000;
 
-const CAPABILITY_ITEMS = [
-  'INVENTORY LEDGER',
-  'CORRIDOR ETA',
-  'FLEET DISPATCH',
-  'AUDIT & MFA',
-];
-
 export const DESKTOP_VIDEO_URL =
   'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/409763c0-95f4-49d3-a601-dc564d55072b.mp4';
 export const MOBILE_VIDEO_URL =
@@ -310,25 +303,23 @@ export default function FreightIntroOverlay() {
         pointerEvents: fadingOut ? 'none' : 'auto',
       }}
     >
-      {/* Top-left VIREX LOGI chrome + two-act telemetry readout */}
-      <div className="absolute top-5 left-6 z-30 flex flex-col gap-1.5">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#0C2A3A] text-[#F7FAF7] font-mono text-[11px] font-bold tracking-tight">
-            VL
-          </span>
-          <span className="text-xs font-bold tracking-[0.18em] uppercase text-[#111111]">
-            VIREX LOGI
-          </span>
-        </div>
-        <div
-          data-testid="intro-telemetry-badge"
-          className="px-2.5 py-1 rounded-md bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] font-mono text-[10px] font-medium tracking-wider uppercase tabular-nums"
-        >
-          {systemReady
-            ? 'SYSTEM READY · 100%'
-            : `ORCHESTRATING CORRIDOR LOAD · ${String(hudPercent).padStart(2, '0')}%`}
-        </div>
+      {/* Top-left VIREX LOGI mark & top-right SKIP INTRO control */}
+      <div className="absolute top-5 left-6 z-40 flex items-center gap-2.5">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#0C2A3A] text-[#F7FAF7] font-mono text-[11px] font-bold tracking-tight">
+          VL
+        </span>
+        <span className="text-xs font-bold tracking-[0.18em] uppercase text-[#111111]">
+          VIREX LOGI
+        </span>
       </div>
+
+      <button
+        type="button"
+        onClick={() => dismiss(true)}
+        className="absolute top-5 right-6 z-40 border border-[#C8D4C8] bg-[#F7FAF7] hover:bg-[#EDF2ED] text-[#0C2A3A] text-xs font-medium tracking-wider uppercase px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+      >
+        SKIP INTRO
+      </button>
 
       {/* Act 2 (3.75s -> 5.65s): Giant VIREX LOGI letters sliding across behind the settled truck */}
       <div
@@ -375,62 +366,85 @@ export default function FreightIntroOverlay() {
         }}
       />
 
-      {/* Lower #111111 ground band: Act 2 sliding services strip + centered lockup + skip button */}
-      <div className="absolute inset-x-0 bottom-5 z-30 px-6 flex flex-col gap-3">
-        <div
-          data-testid="intro-capability-strip"
-          className="mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3"
-          style={{
-            opacity: isAct2 ? act2Eased : 0,
-            transform: `translate3d(${(1 - act2Eased) * 120}px, 0, 0)`,
-          }}
-        >
-          {CAPABILITY_ITEMS.map((item) => (
-            <span
-              key={item}
-              className="px-2.5 py-1 rounded-md bg-[#0C2A3A]/85 border border-[#C8D4C8]/30 font-mono text-[10px] tracking-[0.14em] uppercase text-[#E2E9E2]"
-            >
-              {item}
-            </span>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="hidden sm:block w-28" aria-hidden="true" />
-
+      {/* Lower #111111 Band: Architectural Two-Zone Editorial Grid */}
+      <div
+        className="absolute inset-x-0 bottom-0 z-30 pointer-events-none"
+        style={{ top: `${stage.edgePx}px` }}
+      >
+        <div className="max-w-[1200px] mx-auto px-[clamp(1.25rem,4vw,3rem)] flex flex-col justify-between h-full py-7 sm:py-10">
+          {/* Upper Band Zone — Editorial 3-Column Capability Layout */}
           <div
-            data-testid="intro-status-lockup"
-            className="w-full max-w-md bg-[#0C2A3A]/95 border border-[#C8D4C8]/35 rounded-xl px-4 py-2.5 text-center shadow-lg"
+            data-testid="intro-editorial-columns"
+            className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x md:divide-[#F7FAF7]/12 pt-4 sm:pt-6"
             style={{
-              opacity: isAct2 ? 0.5 + act2Eased * 0.5 : 0.85,
-              transform: `translate3d(0, ${isAct2 ? (1 - act2Eased) * 16 : 8}px, 0)`,
+              opacity: isAct2 ? act2Eased : 0,
+              transform: `translate3d(0, ${(1 - act2Eased) * 14}px, 0)`,
             }}
           >
-            <div className="flex items-center justify-center gap-2 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#F7FAF7]">
-              <span>VIREX LOGI</span>
-              <span className="text-[#C8D4C8]">—</span>
-              <span className="font-mono text-[10px] text-[#E2E9E2]">
-                FREIGHT &amp; INVENTORY CONTROL PLANE
-              </span>
+            <div className="md:pr-8">
+              <div className="text-[11px] font-mono tracking-[0.08em] text-[#E2E9E2]/50 tabular-nums">
+                01 / Inventory
+              </div>
+              <h2 className="text-[15px] font-medium text-[#F7FAF7] mt-1.5">
+                Live warehouse stock &amp; SKU reservations
+              </h2>
+              <p className="text-[13px] leading-relaxed text-[#E2E9E2]/65 mt-1">
+                Every order reserves stock atomically across regional hubs.
+              </p>
             </div>
-            <div className="mt-2 w-full h-1 rounded-full bg-[#16445C] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-100"
-                style={{
-                  width: `${hudPercent}%`,
-                  background: 'linear-gradient(90deg, #E2E9E2 0%, #2F63FF 100%)',
-                }}
-              />
+
+            <div className="hidden md:block md:px-8">
+              <div className="text-[11px] font-mono tracking-[0.08em] text-[#E2E9E2]/50 tabular-nums">
+                02 / Transit
+              </div>
+              <h2 className="text-[15px] font-medium text-[#F7FAF7] mt-1.5">
+                Corridor dispatch &amp; arrival windows
+              </h2>
+              <p className="text-[13px] leading-relaxed text-[#E2E9E2]/65 mt-1">
+                Real-time fleet assignment with probabilistic ETA tracking.
+              </p>
+            </div>
+
+            <div className="hidden md:block md:pl-8">
+              <div className="text-[11px] font-mono tracking-[0.08em] text-[#E2E9E2]/50 tabular-nums">
+                03 / Accountability
+              </div>
+              <h2 className="text-[15px] font-medium text-[#F7FAF7] mt-1.5">
+                Verified handoffs &amp; tamper-evident logs
+              </h2>
+              <p className="text-[13px] leading-relaxed text-[#E2E9E2]/65 mt-1">
+                Role-scoped access with permanent audit history at every stop.
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => dismiss(true)}
-            className="border border-[#C8D4C8] bg-[#F7FAF7] hover:bg-[#EDF2ED] text-[#0C2A3A] text-xs font-medium tracking-wider uppercase px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-          >
-            SKIP INTRO
-          </button>
+          {/* Lower Band Anchor — 2px Edge Progress Line + 1px Hairline Footer */}
+          <div data-testid="intro-footer-anchor" className="w-full">
+            <div className="h-[2px] w-full bg-[#F7FAF7]/10 overflow-hidden -mt-[1px]">
+              <div
+                data-testid="intro-progress-hairline"
+                className="h-full bg-[#E2E9E2] transition-all duration-100"
+                style={{ width: `${hudPercent}%` }}
+              />
+            </div>
+            <div className="pt-5 border-t border-[#F7FAF7]/14 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold tracking-[-0.02em] text-[#F7FAF7]">
+                  VIREX LOGI
+                </span>
+                <span className="text-[#E2E9E2]/40 hidden sm:inline">·</span>
+                <span className="text-xs text-[#E2E9E2]/60 hidden sm:inline">
+                  Freight &amp; warehouse operations
+                </span>
+              </div>
+              <div
+                data-testid="intro-telemetry-badge"
+                className="font-mono tabular-nums text-xs text-[#E2E9E2]/75"
+              >
+                {systemReady ? 'Workspace ready' : `Preparing workspace · ${hudPercent}%`}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

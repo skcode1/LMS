@@ -48,8 +48,9 @@ describe('FreightIntroOverlay', () => {
     const overlay = screen.getByTestId('freight-intro-overlay');
     expect(overlay).toBeInTheDocument();
     expect(screen.getByTestId('intro-telemetry-badge')).toHaveTextContent(
-      'ORCHESTRATING CORRIDOR LOAD · 00%'
+      'Preparing workspace · 0%'
     );
+    expect(overlay.querySelector('.rounded-full')).toBeNull();
 
     const video = overlay.querySelector('video');
     expect(video).toBeTruthy();
@@ -88,17 +89,21 @@ describe('FreightIntroOverlay', () => {
       vi.advanceTimersByTime(1000);
     });
 
-    // At ~4.7s overlay is STILL visible while Act 2 wordmark & strip animate
+    // At ~4.7s overlay is STILL visible while Act 2 wordmark & editorial columns animate
     expect(screen.getByTestId('freight-intro-overlay')).toBeInTheDocument();
     expect(Number(screen.getByTestId('intro-settled-wordmark').style.opacity)).toBeGreaterThan(0.5);
-    expect(Number(screen.getByTestId('intro-capability-strip').style.opacity)).toBeGreaterThan(0.5);
-    expect(screen.getByText('INVENTORY LEDGER')).toBeInTheDocument();
+    expect(Number(screen.getByTestId('intro-editorial-columns').style.opacity)).toBeGreaterThan(0.5);
+    expect(screen.getByText('01 / Inventory')).toBeInTheDocument();
+    expect(screen.getByText('02 / Transit')).toBeInTheDocument();
+    expect(screen.getByText('03 / Accountability')).toBeInTheDocument();
+    expect(screen.getByText('Freight & warehouse operations')).toBeInTheDocument();
 
-    // Advance past 5.65s -> SYSTEM READY · 100%, then past 5.85s -> fade-out starts
+    // Advance past 5.65s -> Workspace ready, then past 5.85s -> fade-out starts
     act(() => {
       vi.advanceTimersByTime(1250);
     });
-    expect(screen.getByTestId('intro-telemetry-badge')).toHaveTextContent('SYSTEM READY · 100%');
+    expect(screen.getByTestId('intro-telemetry-badge')).toHaveTextContent('Workspace ready');
+    expect(screen.getByTestId('intro-progress-hairline').style.width).toBe('100%');
     expect(screen.getByTestId('freight-intro-overlay').style.opacity).toBe('0');
     expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
 

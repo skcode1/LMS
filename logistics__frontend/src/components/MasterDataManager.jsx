@@ -397,7 +397,7 @@ export default function MasterDataManager({ compact = false }) {
 
   return (
     <div className="w-full space-y-3">
-      <div className="bento-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bento-panel p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] text-[#E2E9E2] flex items-center justify-center shrink-0 shadow-sm">
             {activeTab === 'locations' ? <MapPin size={19} /> : <Truck size={19} />}
@@ -412,12 +412,12 @@ export default function MasterDataManager({ compact = false }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-[#EDF2ED] border border-[#C8D4C8] p-1 rounded-lg">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <div className="flex bg-[#EDF2ED] border border-[#C8D4C8] p-1 rounded-lg shrink-0">
             <button
               type="button"
               onClick={() => handleTabSwitch('locations')}
-              className={`px-3.5 h-8 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 activeTab === 'locations'
                   ? 'bg-[#0C2A3A] text-[#F7FAF7]'
                   : 'text-[#43606E] hover:text-[#0C2A3A]'
@@ -429,7 +429,7 @@ export default function MasterDataManager({ compact = false }) {
             <button
               type="button"
               onClick={() => handleTabSwitch('vehicles')}
-              className={`px-3.5 h-8 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 activeTab === 'vehicles'
                   ? 'bg-[#0C2A3A] text-[#F7FAF7]'
                   : 'text-[#43606E] hover:text-[#0C2A3A]'
@@ -441,7 +441,7 @@ export default function MasterDataManager({ compact = false }) {
             <button
               type="button"
               onClick={() => handleTabSwitch('partners')}
-              className={`px-3.5 h-8 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                 activeTab === 'partners'
                   ? 'bg-[#0C2A3A] text-[#F7FAF7]'
                   : 'text-[#43606E] hover:text-[#0C2A3A]'
@@ -452,24 +452,26 @@ export default function MasterDataManager({ compact = false }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowBulkImport((prev) => !prev)}
-            className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <Upload size={13} />
-            {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
-          </button>
+          <div className="inline-flex items-center gap-2 shrink-0 flex-nowrap">
+            <button
+              type="button"
+              onClick={() => setShowBulkImport((prev) => !prev)}
+              className="h-9 px-3.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            >
+              <Upload size={13} />
+              {showBulkImport ? 'Hide Bulk Import' : 'Bulk JSON/CSV'}
+            </button>
 
-          <button
-            type="button"
-            onClick={loadMasterData}
-            disabled={loading}
-            aria-label="Refresh master data"
-            className="h-9 w-9 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] inline-flex items-center justify-center transition-colors disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          </button>
+            <button
+              type="button"
+              onClick={loadMasterData}
+              disabled={loading}
+              aria-label="Refresh master data"
+              className="h-9 w-9 shrink-0 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] hover:bg-[#E2E9E2] text-[#0C2A3A] inline-flex items-center justify-center transition-colors disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -559,9 +561,6 @@ export default function MasterDataManager({ compact = false }) {
             <form onSubmit={handleCreateHub} className="bento-panel p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#DCE5DC]">
                 <h3 className="text-sm font-semibold text-[#0C2A3A]">Add Hub Location</h3>
-                <span className="font-mono text-[11px] text-[#43606E]">
-                  POST /api/admin/master-data/locations/import
-                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -752,9 +751,6 @@ export default function MasterDataManager({ compact = false }) {
             <form onSubmit={handleCreateTruck} className="bento-panel p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#DCE5DC]">
                 <h3 className="text-sm font-semibold text-[#0C2A3A]">Register Fleet Truck</h3>
-                <span className="font-mono text-[11px] text-[#43606E]">
-                  POST /api/admin/master-data/vehicles/import
-                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -966,9 +962,6 @@ export default function MasterDataManager({ compact = false }) {
             <form onSubmit={handleCreatePartner} className="bento-panel p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[#DCE5DC]">
                 <h3 className="text-sm font-semibold text-[#0C2A3A]">Register Delivery Partner</h3>
-                <span className="font-mono text-[11px] text-[#43606E]">
-                  POST /api/delivery-partners
-                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

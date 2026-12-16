@@ -69,6 +69,12 @@ describe('MasterDataManager', () => {
 
     expect(await screen.findByText('MUM-HUB-01')).toBeInTheDocument();
     expect(screen.getByText('Mumbai Central Hub')).toBeInTheDocument();
+    expect(screen.queryByText(/POST \/api\//i)).not.toBeInTheDocument();
+
+    const bulkButton = screen.getByRole('button', { name: /Bulk JSON\/CSV/i });
+    const refreshButton = screen.getByRole('button', { name: /Refresh master data/i });
+    expect(bulkButton.parentElement).toBe(refreshButton.parentElement);
+    expect(bulkButton.parentElement.className).toContain('flex-nowrap');
 
     fireEvent.change(screen.getByLabelText(/City \*/i), { target: { value: 'Delhi' } });
     fireEvent.change(screen.getByLabelText(/Hub Code \*/i), { target: { value: 'del-hub-01' } });

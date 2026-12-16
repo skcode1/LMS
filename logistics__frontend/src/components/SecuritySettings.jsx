@@ -173,7 +173,7 @@ export default function SecuritySettings() {
               <div>
                 <h2 className="text-sm font-semibold text-[#0C2A3A]">TOTP Multi-Factor Authentication</h2>
                 <p className="text-xs text-[#43606E] mt-1">
-                  Protect privileged portal access using an RFC 6238 authenticator app and single-use backup codes.
+                  Protect portal access using an authenticator app and single-use backup codes.
                 </p>
               </div>
               <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wide border shrink-0 ${
@@ -279,7 +279,7 @@ export default function SecuritySettings() {
           <div className="bento-panel p-4 sm:p-5 space-y-3">
             <h2 className="text-sm font-semibold text-[#0C2A3A]">Active Session Governance</h2>
             <p className="text-xs text-[#43606E] leading-relaxed">
-              Immediately revoke all issued refresh token families and invalidate active JWT session claims across all browsers and devices.
+              Immediately sign out all active sessions across every browser and device.
             </p>
             <button
               type="button"
@@ -301,7 +301,7 @@ export default function SecuritySettings() {
                   Password Rotation
                 </h2>
                 <p className="text-xs text-[#43606E] mt-0.5">
-                  Rotating your password revokes active refresh sessions and requires re-authentication.
+                  Updating your password signs out active sessions and requires signing in again.
                 </p>
               </div>
               <ShieldCheck size={18} className="text-[#43606E] shrink-0" />

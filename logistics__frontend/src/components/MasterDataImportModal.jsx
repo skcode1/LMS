@@ -128,7 +128,7 @@ export default function MasterDataImportModal({
             <div>
               <h2 className="text-base font-semibold">Import Master Data</h2>
               <p className="text-xs text-[#B8C7C0]">
-                Idempotent CSV/JSON onboarding with row-level schema validation and audit logging
+                Upload CSV or JSON records with automated validation
               </p>
             </div>
           </div>

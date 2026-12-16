@@ -19,7 +19,7 @@ export const PORTAL_OPTIONS = [
     dashboardPath: '/operator/dashboard',
     badge: 'Operator Portal',
     title: 'Operator Fleet & Dispatch Workspace',
-    description: 'Coordinate active shipments, vehicle routing, live STOMP telemetry, and warehouse stock.',
+    description: 'Coordinate active shipments, vehicle routing, live fleet tracking, and warehouse stock.',
   },
   {
     value: PORTAL_ROLES.ADMIN,
