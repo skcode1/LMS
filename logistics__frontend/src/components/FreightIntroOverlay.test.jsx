@@ -47,7 +47,9 @@ describe('FreightIntroOverlay', () => {
 
     const overlay = screen.getByTestId('freight-intro-overlay');
     expect(overlay).toBeInTheDocument();
-    expect(screen.getByText('LOADING CORRIDOR MANIFEST · 00%')).toBeInTheDocument();
+    expect(screen.getByTestId('intro-telemetry-badge')).toHaveTextContent(
+      'ORCHESTRATING CORRIDOR LOAD · 00%'
+    );
 
     const video = overlay.querySelector('video');
     expect(video).toBeTruthy();
@@ -61,36 +63,48 @@ describe('FreightIntroOverlay', () => {
     expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
   });
 
-  it('tracks progress through 4.04s clip, reveals settled wordmark, holds 250ms on ended, and fades out', () => {
+  it('holds settled truck frame through Act 2 (3.75s -> 5.85s), reveals letters/strip, and fades out cleanly', async () => {
     vi.useFakeTimers();
     render(<FreightIntroOverlay />);
 
     const overlay = screen.getByTestId('freight-intro-overlay');
     const video = overlay.querySelector('video');
     Object.defineProperty(video, 'duration', { value: 4.04, configurable: true });
-    Object.defineProperty(video, 'currentTime', { value: 3.85, writable: true, configurable: true });
+    Object.defineProperty(video, 'currentTime', { value: 3.72, writable: true, configurable: true });
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
 
-    fireEvent.loadedData(video);
-
-    act(() => {
-      vi.advanceTimersByTime(50);
+    await act(async () => {
+      fireEvent.loadedData(video);
+      await Promise.resolve();
     });
 
-    const wordmark = screen.getByTestId('intro-settled-wordmark');
-    expect(wordmark.style.opacity).toBe('1');
-
+    // Advance into Act 2 (4.04s -> clip ended, overlay still mounted holding settled frame)
+    Object.defineProperty(video, 'ended', { value: true, configurable: true });
+    video.currentTime = 4.04;
     fireEvent.ended(video);
-    expect(screen.getByTestId('freight-intro-overlay')).toBeInTheDocument();
 
-    // 250ms settled hold + 450ms fade-out
     act(() => {
-      vi.advanceTimersByTime(260);
+      vi.advanceTimersByTime(1000);
     });
-    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
-    expect(screen.getByTestId('freight-intro-overlay').style.opacity).toBe('0');
 
+    // At ~4.7s overlay is STILL visible while Act 2 wordmark & strip animate
+    expect(screen.getByTestId('freight-intro-overlay')).toBeInTheDocument();
+    expect(Number(screen.getByTestId('intro-settled-wordmark').style.opacity)).toBeGreaterThan(0.5);
+    expect(Number(screen.getByTestId('intro-capability-strip').style.opacity)).toBeGreaterThan(0.5);
+    expect(screen.getByText('INVENTORY LEDGER')).toBeInTheDocument();
+
+    // Advance past 5.65s -> SYSTEM READY · 100%, then past 5.85s -> fade-out starts
     act(() => {
-      vi.advanceTimersByTime(460);
+      vi.advanceTimersByTime(1250);
+    });
+    expect(screen.getByTestId('intro-telemetry-badge')).toHaveTextContent('SYSTEM READY · 100%');
+    expect(screen.getByTestId('freight-intro-overlay').style.opacity).toBe('0');
+    expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
+
+    // Finish 550ms fade-out -> unmounted
+    act(() => {
+      vi.advanceTimersByTime(600);
     });
     expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
   });
@@ -125,7 +139,7 @@ describe('FreightIntroOverlay', () => {
     expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
   });
 
-  it('fades out cleanly via video onError and 8000ms fail-safe timer', () => {
+  it('fades out cleanly via video onError and 11000ms fail-safe timer', () => {
     vi.useFakeTimers();
     const { unmount } = render(<FreightIntroOverlay />);
 
@@ -134,7 +148,7 @@ describe('FreightIntroOverlay', () => {
     expect(window.sessionStorage.getItem('virex_intro_seen')).toBe('1');
 
     act(() => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(600);
     });
     expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
     unmount();
@@ -142,7 +156,7 @@ describe('FreightIntroOverlay', () => {
     window.sessionStorage.clear();
     render(<FreightIntroOverlay />);
     act(() => {
-      vi.advanceTimersByTime(8500);
+      vi.advanceTimersByTime(11600);
     });
     expect(screen.queryByTestId('freight-intro-overlay')).not.toBeInTheDocument();
   });

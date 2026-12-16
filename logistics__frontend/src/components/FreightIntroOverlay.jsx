@@ -2,9 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const INTRO_SEEN_KEY = 'virex_intro_seen';
 const CLIP_DURATION_FALLBACK_SEC = 4.04;
-const SETTLED_HOLD_MS = 250;
-const FADE_DURATION_MS = 450;
-const FAILSAFE_TIMEOUT_MS = 8000;
+const ACT2_TRIGGER_VIDEO_SEC = 3.7;
+const ACT2_MOTION_START_SEC = 3.75;
+const ACT2_MOTION_END_SEC = 5.65;
+const ACT2_EXIT_SEC = 5.85;
+const FADE_DURATION_MS = 550;
+const FAILSAFE_TIMEOUT_MS = 11000;
+
+const CAPABILITY_ITEMS = [
+  'INVENTORY LEDGER',
+  'CORRIDOR ETA',
+  'FLEET DISPATCH',
+  'AUDIT & MFA',
+];
 
 export const DESKTOP_VIDEO_URL =
   'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/409763c0-95f4-49d3-a601-dc564d55072b.mp4';
@@ -70,10 +80,9 @@ function shouldDisplayIntroInitially() {
 
 export default function FreightIntroOverlay() {
   const [visible, setVisible] = useState(shouldDisplayIntroInitially);
-  const [videoReady, setVideoReady] = useState(false);
+  const [sequenceStarted, setSequenceStarted] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [settled, setSettled] = useState(false);
+  const [timelineSec, setTimelineSec] = useState(0);
   const [videoSrc, setVideoSrc] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth <= 900 ? MOBILE_VIDEO_URL : DESKTOP_VIDEO_URL
   );
@@ -85,8 +94,9 @@ export default function FreightIntroOverlay() {
 
   const videoRef = useRef(null);
   const dismissedRef = useRef(false);
-  const exitScheduledRef = useRef(false);
-  const holdTimerRef = useRef(null);
+  const readyHandledRef = useRef(false);
+  const act2AnchorMsRef = useRef(null);
+  const videoLockedRef = useRef(false);
   const fadeTimerRef = useRef(null);
 
   const markSeen = useCallback(() => {
@@ -102,10 +112,6 @@ export default function FreightIntroOverlay() {
       if (dismissedRef.current) return;
       dismissedRef.current = true;
       markSeen();
-      if (holdTimerRef.current !== null) {
-        window.clearTimeout(holdTimerRef.current);
-        holdTimerRef.current = null;
-      }
       if (immediate) {
         setVisible(false);
         return;
@@ -118,27 +124,60 @@ export default function FreightIntroOverlay() {
     [markSeen]
   );
 
-  const scheduleSettledExit = useCallback(() => {
-    if (exitScheduledRef.current || dismissedRef.current) return;
-    exitScheduledRef.current = true;
-    setSettled(true);
-    setProgress(1);
-    holdTimerRef.current = window.setTimeout(() => {
-      dismiss(false);
-    }, SETTLED_HOLD_MS);
-  }, [dismiss]);
-
   const handleVideoReady = useCallback(() => {
+    if (readyHandledRef.current || dismissedRef.current) return;
+    readyHandledRef.current = true;
+
+    const video = videoRef.current;
+    if (!video) {
+      setSequenceStarted(true);
+      return;
+    }
+
+    video.muted = true;
+    video.playbackRate = 1.0;
+
+    const playResult = typeof video.play === 'function' ? video.play() : null;
+    if (playResult && typeof playResult.then === 'function') {
+      playResult
+        .then(() => {
+          if (!dismissedRef.current) {
+            setSequenceStarted(true);
+          }
+        })
+        .catch(() => {
+          if (!dismissedRef.current) {
+            setSequenceStarted(true);
+          }
+        });
+    } else {
+      setSequenceStarted(true);
+    }
+  }, []);
+
+  const handleVideoEnded = useCallback(() => {
     const video = videoRef.current;
     if (video) {
-      video.muted = true;
-      video.playbackRate = 1.0;
-      const playPromise = typeof video.play === 'function' ? video.play() : null;
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {});
+      const duration =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? video.duration
+          : CLIP_DURATION_FALLBACK_SEC;
+      if (!videoLockedRef.current) {
+        videoLockedRef.current = true;
+        if (typeof video.pause === 'function') {
+          video.pause();
+        }
+        try {
+          video.currentTime = Math.max(0, duration - 0.02);
+        } catch {
+          // Ignore seek errors in synthetic DOM tests
+        }
       }
     }
-    setVideoReady(true);
+    if (act2AnchorMsRef.current === null) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      act2AnchorMsRef.current = now - (CLIP_DURATION_FALLBACK_SEC - ACT2_TRIGGER_VIDEO_SEC) * 1000;
+    }
   }, []);
 
   useEffect(() => {
@@ -166,11 +205,6 @@ export default function FreightIntroOverlay() {
       video.playbackRate = 1.0;
       if (video.readyState >= 2) {
         handleVideoReady();
-      } else {
-        const playPromise = typeof video.play === 'function' ? video.play() : null;
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {});
-        }
       }
     }
 
@@ -182,9 +216,6 @@ export default function FreightIntroOverlay() {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       window.clearTimeout(failSafeTimer);
-      if (holdTimerRef.current !== null) {
-        window.clearTimeout(holdTimerRef.current);
-      }
       if (fadeTimerRef.current !== null) {
         window.clearTimeout(fadeTimerRef.current);
       }
@@ -192,28 +223,48 @@ export default function FreightIntroOverlay() {
   }, [visible, dismiss, handleVideoReady]);
 
   useEffect(() => {
-    if (!visible || !videoReady) return undefined;
+    if (!visible || !sequenceStarted) return undefined;
 
     let rafId = null;
 
-    const tick = () => {
+    const tick = (nowTs) => {
       if (dismissedRef.current) return;
       const video = videoRef.current;
       if (!video) return;
 
+      const now = nowTs || (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const duration =
         Number.isFinite(video.duration) && video.duration > 0
           ? video.duration
           : CLIP_DURATION_FALLBACK_SEC;
       const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-      const p = Math.max(0, Math.min(1, current / duration));
 
-      setProgress(p);
-      if (p >= 0.92) {
-        setSettled(true);
+      // Pause and hold on the final settled truck frame once the clip completes
+      if (!videoLockedRef.current && (video.ended || current >= duration - 0.02)) {
+        videoLockedRef.current = true;
+        if (typeof video.pause === 'function') {
+          video.pause();
+        }
+        try {
+          video.currentTime = Math.max(0, duration - 0.02);
+        } catch {
+          // Ignore seek errors on synthetic media objects
+        }
       }
-      if (video.ended || current >= duration - 0.04) {
-        scheduleSettledExit();
+
+      if (act2AnchorMsRef.current === null && (current >= ACT2_TRIGGER_VIDEO_SEC || video.ended)) {
+        act2AnchorMsRef.current = now - Math.max(0, current - ACT2_TRIGGER_VIDEO_SEC) * 1000;
+      }
+
+      const nextSec =
+        act2AnchorMsRef.current !== null
+          ? ACT2_TRIGGER_VIDEO_SEC + Math.max(0, (now - act2AnchorMsRef.current) / 1000)
+          : Math.min(duration, Math.max(0, current));
+
+      setTimelineSec(nextSec);
+
+      if (nextSec >= ACT2_EXIT_SEC) {
+        dismiss(false);
         return;
       }
 
@@ -227,13 +278,23 @@ export default function FreightIntroOverlay() {
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [visible, videoReady, scheduleSettledExit]);
+  }, [visible, sequenceStarted, dismiss]);
 
   if (!visible) {
     return null;
   }
 
-  const statusProgress = Math.min(100, Math.round(progress * 100));
+  const isAct2 = timelineSec >= ACT2_TRIGGER_VIDEO_SEC;
+  const act2Raw = Math.max(
+    0,
+    Math.min(1, (timelineSec - ACT2_MOTION_START_SEC) / (ACT2_MOTION_END_SEC - ACT2_MOTION_START_SEC))
+  );
+  const act2Eased = 1 - Math.pow(1 - act2Raw, 3);
+
+  const hudPercent = !isAct2
+    ? Math.min(75, Math.round((timelineSec / ACT2_MOTION_START_SEC) * 75))
+    : Math.min(100, 75 + Math.round(act2Raw * 25));
+  const systemReady = hudPercent >= 100 || timelineSec >= ACT2_MOTION_END_SEC;
 
   return (
     <div
@@ -249,7 +310,7 @@ export default function FreightIntroOverlay() {
         pointerEvents: fadingOut ? 'none' : 'auto',
       }}
     >
-      {/* Top-left VIREX LOGI chrome + live manifest progress */}
+      {/* Top-left VIREX LOGI chrome + two-act telemetry readout */}
       <div className="absolute top-5 left-6 z-30 flex flex-col gap-1.5">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#0C2A3A] text-[#F7FAF7] font-mono text-[11px] font-bold tracking-tight">
@@ -259,21 +320,25 @@ export default function FreightIntroOverlay() {
             VIREX LOGI
           </span>
         </div>
-        <div className="px-2.5 py-1 rounded-md bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] font-mono text-[10px] font-medium tracking-wider uppercase tabular-nums">
-          LOADING CORRIDOR MANIFEST · {String(statusProgress).padStart(2, '0')}%
+        <div
+          data-testid="intro-telemetry-badge"
+          className="px-2.5 py-1 rounded-md bg-[#F7FAF7] border border-[#C8D4C8] text-[#0C2A3A] font-mono text-[10px] font-medium tracking-wider uppercase tabular-nums"
+        >
+          {systemReady
+            ? 'SYSTEM READY · 100%'
+            : `ORCHESTRATING CORRIDOR LOAD · ${String(hudPercent).padStart(2, '0')}%`}
         </div>
       </div>
 
-      {/* Settled reveal (3.75s -> 4.04s): giant VIREX LOGI display lettering behind truck on --edge-px */}
+      {/* Act 2 (3.75s -> 5.65s): Giant VIREX LOGI letters sliding across behind the settled truck */}
       <div
         aria-hidden="true"
         data-testid="intro-settled-wordmark"
         className="absolute inset-x-0 z-10 flex justify-center pointer-events-none overflow-hidden"
         style={{
           top: `${Math.max(0, stage.edgePx - (stage.isWide ? 94 : 52))}px`,
-          opacity: settled ? 1 : 0,
-          transform: settled ? 'translate3d(0, 0, 0)' : 'translate3d(0, 20px, 0)',
-          transition: 'opacity 320ms ease-out, transform 320ms ease-out',
+          opacity: isAct2 ? Math.min(1, 0.12 + act2Eased * 0.88) : 0,
+          transform: `translate3d(${(1 - act2Eased) * 140}px, ${(1 - act2Eased) * 10}px, 0)`,
           mixBlendMode: 'darken',
         }}
       >
@@ -288,7 +353,7 @@ export default function FreightIntroOverlay() {
         </span>
       </div>
 
-      {/* Full-motion 4.04s muted inline reach-stacker clip (1.0x speed, no opacity fade on <video>) */}
+      {/* Act 1 (0.00s -> 4.04s) + Final settled hold on last frame through 5.85s */}
       <video
         ref={videoRef}
         src={videoSrc}
@@ -298,7 +363,7 @@ export default function FreightIntroOverlay() {
         preload="auto"
         onLoadedData={handleVideoReady}
         onCanPlay={handleVideoReady}
-        onEnded={scheduleSettledExit}
+        onEnded={handleVideoEnded}
         onError={() => dismiss(false)}
         className="absolute z-20 max-w-none pointer-events-none"
         style={{
@@ -310,44 +375,63 @@ export default function FreightIntroOverlay() {
         }}
       />
 
-      {/* Lower dark ground band settled status bar + skip control */}
-      <div className="absolute inset-x-0 bottom-6 z-30 px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="hidden sm:block w-28" aria-hidden="true" />
-
+      {/* Lower #111111 ground band: Act 2 sliding services strip + centered lockup + skip button */}
+      <div className="absolute inset-x-0 bottom-5 z-30 px-6 flex flex-col gap-3">
         <div
-          data-testid="intro-status-lockup"
-          className="w-full max-w-sm bg-[#0C2A3A]/95 border border-[#C8D4C8]/35 rounded-xl px-4 py-2.5 text-center shadow-lg"
+          data-testid="intro-capability-strip"
+          className="mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3"
           style={{
-            opacity: settled ? 1 : 0.85,
-            transform: settled ? 'translateY(0)' : 'translateY(16px)',
-            transition: 'opacity 320ms ease-out, transform 320ms ease-out',
+            opacity: isAct2 ? act2Eased : 0,
+            transform: `translate3d(${(1 - act2Eased) * 120}px, 0, 0)`,
           }}
         >
-          <div className="flex items-center justify-center gap-2 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#F7FAF7]">
-            <span>VIREX LOGI</span>
-            <span className="text-[#C8D4C8]">·</span>
-            <span className="font-mono text-[10px] text-[#E2E9E2]">
-              FREIGHT &amp; INVENTORY CONTROL PLANE
+          {CAPABILITY_ITEMS.map((item) => (
+            <span
+              key={item}
+              className="px-2.5 py-1 rounded-md bg-[#0C2A3A]/85 border border-[#C8D4C8]/30 font-mono text-[10px] tracking-[0.14em] uppercase text-[#E2E9E2]"
+            >
+              {item}
             </span>
-          </div>
-          <div className="mt-2 w-full h-1 rounded-full bg-[#16445C] overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-100"
-              style={{
-                width: `${statusProgress}%`,
-                background: 'linear-gradient(90deg, #E2E9E2 0%, #2F63FF 100%)',
-              }}
-            />
-          </div>
+          ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => dismiss(true)}
-          className="border border-[#C8D4C8] bg-[#F7FAF7] hover:bg-[#EDF2ED] text-[#0C2A3A] text-xs font-medium tracking-wider uppercase px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-        >
-          SKIP INTRO
-        </button>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="hidden sm:block w-28" aria-hidden="true" />
+
+          <div
+            data-testid="intro-status-lockup"
+            className="w-full max-w-md bg-[#0C2A3A]/95 border border-[#C8D4C8]/35 rounded-xl px-4 py-2.5 text-center shadow-lg"
+            style={{
+              opacity: isAct2 ? 0.5 + act2Eased * 0.5 : 0.85,
+              transform: `translate3d(0, ${isAct2 ? (1 - act2Eased) * 16 : 8}px, 0)`,
+            }}
+          >
+            <div className="flex items-center justify-center gap-2 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#F7FAF7]">
+              <span>VIREX LOGI</span>
+              <span className="text-[#C8D4C8]">—</span>
+              <span className="font-mono text-[10px] text-[#E2E9E2]">
+                FREIGHT &amp; INVENTORY CONTROL PLANE
+              </span>
+            </div>
+            <div className="mt-2 w-full h-1 rounded-full bg-[#16445C] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-100"
+                style={{
+                  width: `${hudPercent}%`,
+                  background: 'linear-gradient(90deg, #E2E9E2 0%, #2F63FF 100%)',
+                }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => dismiss(true)}
+            className="border border-[#C8D4C8] bg-[#F7FAF7] hover:bg-[#EDF2ED] text-[#0C2A3A] text-xs font-medium tracking-wider uppercase px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+          >
+            SKIP INTRO
+          </button>
+        </div>
       </div>
     </div>
   );
