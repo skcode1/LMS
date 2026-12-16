@@ -630,14 +630,6 @@ const handleCancelSubmit = async (e) => {
                               <CheckCircle2 size={12} /> Confirm Delivery
                             </button>
                           )}
-                          {order.publicTrackingToken && (
-                            <a
-                              href={`/track/${order.publicTrackingToken}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-xs font-medium transition-colors"
-                            >
-                              <ExternalLink size={12} /> Track
-                            </a>
-                          )}
                           {(order.status === 'PENDING' || order.status === 'CONFIRMED' || order.status === 'IN_TRANSIT') && (
                             <button
                               type="button"
@@ -812,11 +804,7 @@ const handleCancelSubmit = async (e) => {
               </div>
               <div className="flex gap-2.5">
                 <button type="button" onClick={() => window.print()} className="flex-1 inline-flex items-center justify-center gap-1.5 border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] h-9 rounded-lg font-medium text-xs hover:bg-[#E2E9E2]"><Printer size={14}/> Print Slip</button>
-                {selectedOrder.publicTrackingToken ? (
-                  <a href={`/track/${selectedOrder.publicTrackingToken}`} className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] text-[#F7FAF7] h-9 rounded-lg font-semibold text-xs hover:bg-[#16445C]"><ExternalLink size={14}/> Track Live</a>
-                ) : (
-                  <a href="/shipments" className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] text-[#F7FAF7] h-9 rounded-lg font-semibold text-xs hover:bg-[#16445C]"><ExternalLink size={14}/> Shipments</a>
-                )}
+                <a href="/shipments" className="flex-1 inline-flex items-center justify-center gap-1.5 bg-[#0C2A3A] text-[#F7FAF7] h-9 rounded-lg font-semibold text-xs hover:bg-[#16445C]"><ExternalLink size={14}/> Shipments</a>
               </div>
             </div>
           </div>

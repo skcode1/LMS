@@ -51,8 +51,6 @@ public class OrderDto {
 
     private String shipmentCode;
 
-    private String publicTrackingToken;
-
     private String deliveryPartnerName;
 
     private String shipmentStatus;
@@ -108,8 +106,6 @@ public class OrderDto {
     public void setShipmentId(Long shipmentId) { this.shipmentId = shipmentId; }
     public String getShipmentCode() { return shipmentCode; }
     public void setShipmentCode(String shipmentCode) { this.shipmentCode = shipmentCode; }
-    public String getPublicTrackingToken() { return publicTrackingToken; }
-    public void setPublicTrackingToken(String publicTrackingToken) { this.publicTrackingToken = publicTrackingToken; }
     public String getDeliveryPartnerName() { return deliveryPartnerName; }
     public void setDeliveryPartnerName(String deliveryPartnerName) { this.deliveryPartnerName = deliveryPartnerName; }
     public String getShipmentStatus() { return shipmentStatus; }

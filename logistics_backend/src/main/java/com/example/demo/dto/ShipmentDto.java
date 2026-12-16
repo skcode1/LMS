@@ -43,8 +43,6 @@ public class ShipmentDto {
 
     private String orderReference;
 
-    private String publicTrackingToken;
-
     private Long deliveryPartnerId;
 
     private String deliveryPartnerCode;
@@ -94,8 +92,6 @@ public class ShipmentDto {
     public void setOrderId(Long orderId) { this.orderId = orderId; }
     public String getOrderReference() { return orderReference; }
     public void setOrderReference(String orderReference) { this.orderReference = orderReference; }
-    public String getPublicTrackingToken() { return publicTrackingToken; }
-    public void setPublicTrackingToken(String publicTrackingToken) { this.publicTrackingToken = publicTrackingToken; }
     public Long getDeliveryPartnerId() { return deliveryPartnerId; }
     public void setDeliveryPartnerId(Long deliveryPartnerId) { this.deliveryPartnerId = deliveryPartnerId; }
     public String getDeliveryPartnerCode() { return deliveryPartnerCode; }

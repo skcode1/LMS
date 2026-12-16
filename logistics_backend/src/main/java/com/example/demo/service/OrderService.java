@@ -1321,7 +1321,6 @@ public class OrderService {
             dto.setOrderId(shipment.getOrder().getId());
             dto.setOrderReference(shipment.getOrder().getOrderReference());
         }
-        dto.setPublicTrackingToken(shipment.getPublicTrackingToken());
         if (shipment.getDeliveryPartner() != null) {
             dto.setDeliveryPartnerId(shipment.getDeliveryPartner().getId());
             dto.setDeliveryPartnerCode(shipment.getDeliveryPartner().getPartnerCode());
@@ -1427,7 +1426,6 @@ public class OrderService {
             if (linked != null) {
                 dto.setShipmentId(linked.getId());
                 dto.setShipmentCode(linked.getShipmentCode());
-                dto.setPublicTrackingToken(linked.getPublicTrackingToken());
                 dto.setShipmentStatus(linked.getStatus() != null ? linked.getStatus().name() : null);
                 dto.setShipmentProgress(linked.getProgress());
                 if (linked.getDeliveryPartner() != null) {

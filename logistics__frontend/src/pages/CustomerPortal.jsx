@@ -562,7 +562,6 @@ export default function CustomerPortal() {
                 const linkedShipment = shipmentsByOrder[order.id];
                 const effectiveStatus = computeDisplayStatus(order, linkedShipment);
                 const shipmentId = linkedShipment?.id || order.shipmentId;
-                const trackingToken = linkedShipment?.publicTrackingToken || order.publicTrackingToken;
                 const eta = shipmentId ? etaByShipment[shipmentId] : null;
                 const progress = linkedShipment?.progress ?? order.shipmentProgress ?? 0;
                 const partnerName = linkedShipment?.deliveryPartnerName || order.deliveryPartnerName;
@@ -631,14 +630,6 @@ export default function CustomerPortal() {
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div className="flex justify-end flex-wrap gap-1.5">
-                        {trackingToken && (
-                          <a
-                            href={`/track/${trackingToken}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8D4C8] text-[#0C2A3A] hover:bg-[#E2E9E2] text-[11px] font-semibold transition-colors"
-                          >
-                            <ExternalLink size={12} /> Track Shipment
-                          </a>
-                        )}
                         {canConfirmDelivery && (
                           <button
                             type="button"

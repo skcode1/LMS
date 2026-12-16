@@ -67,8 +67,6 @@ public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
             @Param("organizationId") String organizationId,
             Pageable pageable);
 
-    Optional<Shipment> findByPublicTrackingToken(String publicTrackingToken);
-
     Optional<Shipment> findByOrderIdAndOrganizationId(Long orderId, String organizationId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -280,7 +280,6 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/mfa/verify",
                                 "/api/auth/oauth/exchange",
-                                "/api/public/tracking/**",
                                 "/api/tracking/status"
                         ).permitAll()
                         .requestMatchers(

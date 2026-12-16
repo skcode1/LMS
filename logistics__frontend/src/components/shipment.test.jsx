@@ -235,4 +235,29 @@ describe('Shipments routing fallback visibility', () => {
     const link = await screen.findByRole('link', { name: /Register trucks in Hubs & Fleet/i });
     expect(link).toHaveAttribute('href', '/master-data');
   });
+
+  it('renders structured enterprise grid rows without Track or Copy Link controls and triggers POD', async () => {
+    api.post.mockResolvedValueOnce({ id: 1, status: 'DELIVERED', progress: 100 });
+    setupShipmentsMock(
+      { coordinates: [[80.2707, 13.0827], [77.5946, 12.9716]], distanceKm: 350, durationMinutes: 300, fallback: false },
+      'SHP-ORD-DC04C680',
+      { sourceLat: 13.0827, sourceLng: 80.2707, destLat: 12.9716, destLng: 77.5946 }
+    );
+
+    render(<Shipments />);
+
+    const row = await screen.findByTestId('shipment-grid-row-1');
+    expect(row).toBeInTheDocument();
+    expect(screen.getAllByText('SHP-ORD-DC04C680').length).toBeGreaterThanOrEqual(1);
+    expect(row).toHaveTextContent('Chennai → Bengaluru');
+    expect(screen.queryByRole('link', { name: /^Track$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Copy Link/i })).toBeNull();
+
+    const markDeliveredBtn = screen.getByRole('button', { name: /Mark Delivered/i });
+    fireEvent.click(markDeliveredBtn);
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/api/shipments/1/pod', null, { params: {} });
+    });
+  });
 });

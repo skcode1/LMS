@@ -298,19 +298,19 @@ class OrderToDeliveryLifecycleIntegrationTest {
                 .andReturn();
 
         JsonNode dispatchedNode = objectMapper.readTree(dispatchRes.getResponse().getContentAsString());
-        String trackingToken = dispatchedNode.get("publicTrackingToken").asText();
         long shipmentId = dispatchedNode.get("shipmentId").asLong();
-        assertNotNull(trackingToken);
+        assertTrue(!dispatchedNode.has("publicTrackingToken") || dispatchedNode.get("publicTrackingToken").isNull());
 
         InventoryItem afterDispatch = inventoryRepository.findById(itemId).orElseThrow();
         assertEquals(40, afterDispatch.getAvailableQuantity());
         assertEquals(0, afterDispatch.getReservedQuantity());
         assertEquals(40, afterDispatch.getStock());
 
-        mockMvc.perform(get("/api/public/tracking/" + trackingToken))
+        mockMvc.perform(get("/api/shipments/" + shipmentId)
+                        .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.originCity").value("Mumbai"))
-                .andExpect(jsonPath("$.destinationCity").value("Delhi"))
+                .andExpect(jsonPath("$.origin").value("Mumbai"))
+                .andExpect(jsonPath("$.destination").value("Delhi"))
                 .andExpect(jsonPath("$.status").value("IN_TRANSIT"));
 
         // 6. Customer confirms delivery -> both Order and Shipment become DELIVERED
@@ -537,7 +537,7 @@ class OrderToDeliveryLifecycleIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_TRANSIT"))
                 .andExpect(jsonPath("$.deliveryPartnerCode").value("PARTNER-BLUE"))
-                .andExpect(jsonPath("$.publicTrackingToken").isNotEmpty())
+                .andExpect(jsonPath("$.publicTrackingToken").doesNotExist())
                 .andReturn();
         long p2ShpId = objectMapper.readTree(p2ShpRes.getResponse().getContentAsString()).get("id").asLong();
 

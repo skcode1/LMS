@@ -976,197 +976,266 @@ export default function Shipments() {
         </div>
       )}
 
-      <div className="bento-panel overflow-hidden">
+      <div className="bg-[#F7FAF7] border border-[#C8D4C8] rounded-2xl overflow-hidden shadow-[0_1px_4px_rgba(12,42,58,0.04)]">
         {filteredShipments.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="bg-[#EDF2ED] text-[#43606E] text-[11px] font-semibold uppercase tracking-wider border-b border-[#C8D4C8]">
-                <tr>
-                  <th className="px-5 py-3">Fleet Code</th>
-                  <th className="px-5 py-3">Vehicle</th>
-                  <th className="px-5 py-3">Load Progress</th>
-                  <th className="px-5 py-3">Active Vector</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Command</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DCE5DC]">
-                {filteredShipments.map(s => (
-                  <tr
+          <>
+            <div className="hidden xl:grid xl:grid-cols-12 divide-x divide-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] text-[11px] font-semibold uppercase tracking-wider border-b border-[#C8D4C8]">
+              <div className="xl:col-span-3 px-4 py-3">Fleet Code</div>
+              <div className="xl:col-span-3 px-4 py-3">Vehicle &amp; Carrier</div>
+              <div className="xl:col-span-3 px-4 py-3">Load Progress &amp; Route</div>
+              <div className="xl:col-span-3 px-4 py-3 text-right">Status &amp; Commands</div>
+            </div>
+
+            <div className="divide-y divide-[#C8D4C8]">
+              {filteredShipments.map((s) => {
+                const isSelected = selectedShipment?.id === s.id;
+                const isEditing = editingShipment === s.id;
+                const monogram = (s.vehicleCode || s.deliveryPartnerName || '?').substring(0, 1).toUpperCase();
+                const assignmentMeta = [s.vehicleCode, s.deliveryPartnerCode].filter(Boolean).join(' · ');
+
+                return (
+                  <div
                     key={s.id}
+                    data-testid={`shipment-grid-row-${s.id}`}
                     onClick={() => {
-                      if (editingShipment !== s.id) {
+                      if (!isEditing) {
                         setSelectedShipment(s);
                         setIsMapVisible(true);
                       }
                     }}
-                    className={`cursor-pointer transition-colors ${selectedShipment?.id === s.id ? 'bg-[#E2E9E2]/70' : 'hover:bg-[#EDF2ED]/70'} ${editingShipment === s.id ? 'bg-amber-50/40' : ''}`}
+                    className={`grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-[#C8D4C8] border-l-2 cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'border-l-[#0C2A3A] bg-[#EDF2ED]/75'
+                        : 'border-l-transparent hover:bg-[#EDF2ED]/50'
+                    } ${isEditing ? 'bg-amber-50/40' : ''}`}
                   >
-                    <td className="px-5 py-3.5">
-                      {editingShipment === s.id ? (
-                        <input value={editForm.shipmentCode} onChange={(e) => setEditForm({...editForm, shipmentCode: e.target.value})} className="w-full h-8 px-2.5 border border-amber-300 rounded-xl bg-white font-mono text-sm font-semibold text-[#0C2A3A] outline-none focus:border-[#0C2A3A]" autoFocus />
+                    {/* Box 1 — Fleet & Order Reference */}
+                    <div className="xl:col-span-3 p-4 flex flex-col justify-center gap-1 min-w-0">
+                      {isEditing ? (
+                        <input
+                          value={editForm.shipmentCode}
+                          onChange={(e) => setEditForm({ ...editForm, shipmentCode: e.target.value })}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full h-8 px-2.5 border border-amber-300 rounded-lg bg-white font-mono text-sm font-semibold text-[#0C2A3A] outline-none focus:border-[#0C2A3A]"
+                          autoFocus
+                        />
                       ) : (
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-semibold text-[#0C2A3A]">{s.shipmentCode}</span>
-                          {s.orderReference && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#0C2A3A] border border-[#C8D4C8]">
-                              {s.orderReference}
-                            </span>
-                          )}
-                          {s.version !== undefined && s.version !== null && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-[#EDF2ED] text-[#43606E] border border-[#C8D4C8]">v{s.version}</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {editingShipment === s.id ? (
-                        <input type="text" value={editForm.vehicleCode || ''} onChange={(e) => setEditForm({...editForm, vehicleCode: e.target.value})} placeholder="Vehicle ID" className="w-32 h-8 px-2.5 border border-amber-300 rounded-xl bg-white font-mono text-xs text-[#0C2A3A] outline-none" />
-                      ) : (
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-full flex items-center justify-center text-[#0C2A3A] font-semibold text-xs shrink-0">
-                            {s.vehicleCode ? s.vehicleCode.substring(0,1) : '?'}
-                          </div>
-                          <div>
-                            <span className="text-sm font-medium text-[#0C2A3A] block">{s.deliveryPartnerName || s.driverName || 'Unassigned'}</span>
-                            {(s.vehicleCode || s.deliveryPartnerCode) && (
-                              <span className="font-mono text-[11px] text-[#43606E]">
-                                {[s.vehicleCode, s.deliveryPartnerCode].filter(Boolean).join(' · ')}
+                        <>
+                          <span className="font-mono text-sm font-semibold text-[#0C2A3A] whitespace-nowrap truncate">
+                            {s.shipmentCode}
+                          </span>
+                          <div className="flex items-center gap-2 text-xs font-mono text-[#0C2A3A]/65 whitespace-nowrap">
+                            <span>{s.orderReference || 'Standalone Dispatch'}</span>
+                            {s.version !== undefined && s.version !== null && (
+                              <span className="px-1.5 py-0.2 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[10px] tabular-nums">
+                                v{s.version}
                               </span>
                             )}
                           </div>
-                        </div>
+                        </>
                       )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {editingShipment === s.id ? (
-                        <div className="flex items-center gap-2 w-40">
-                          <input type="range" min="0" max="100" step="25" value={editForm.progress} onChange={(e) => setEditForm({...editForm, progress: parseInt(e.target.value)})} className="w-full h-1.5 bg-[#C8D4C8] rounded-full appearance-none cursor-pointer accent-[#0C2A3A]" />
-                          <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums">{editForm.progress}%</span>
-                        </div>
+                    </div>
+
+                    {/* Box 2 — Carrier & Assigned Vehicle */}
+                    <div className="xl:col-span-3 p-4 flex items-center gap-3 min-w-0">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={editForm.vehicleCode || ''}
+                          onChange={(e) => setEditForm({ ...editForm, vehicleCode: e.target.value })}
+                          onClick={(e) => e.stopPropagation()}
+                          placeholder="Vehicle ID"
+                          className="w-full h-8 px-2.5 border border-amber-300 rounded-lg bg-white font-mono text-xs text-[#0C2A3A] outline-none"
+                        />
                       ) : (
-                        <div className="flex items-center gap-3">
-                          <div className="w-24 h-2 bg-[#C8D4C8] rounded-full overflow-hidden">
-                            <div className="h-full bg-[#0C2A3A] rounded-full transition-all duration-500" style={{ width: `${s.progress}%` }} />
+                        <>
+                          <div className="w-8 h-8 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] flex items-center justify-center text-[#0C2A3A] font-semibold text-xs shrink-0">
+                            {monogram}
                           </div>
-                          <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums">{s.progress}%</span>
-                        </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-[#0C2A3A] truncate">
+                              {s.deliveryPartnerName || s.driverName || 'Unassigned'}
+                            </p>
+                            <p className="text-xs font-mono text-[#0C2A3A]/65 truncate">
+                              {assignmentMeta || 'Awaiting fleet assignment'}
+                            </p>
+                          </div>
+                        </>
                       )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {editingShipment === s.id ? (
-                        <div className="flex items-center gap-1.5">
-                          <input value={editForm.origin} onChange={(e) => setEditForm({...editForm, origin: e.target.value})} placeholder="Origin" className="w-24 h-8 px-2 border border-amber-300 rounded-xl bg-white text-xs font-medium text-[#0C2A3A]" />
-                          <Navigation size={12} className="text-[#0C2A3A] rotate-90 shrink-0" />
-                          <input value={editForm.destination} onChange={(e) => setEditForm({...editForm, destination: e.target.value})} placeholder="Destination" className="w-24 h-8 px-2 border border-amber-300 rounded-xl bg-white text-xs font-medium text-[#0C2A3A]" />
+                    </div>
+
+                    {/* Box 3 — Load Progress & Route Vector */}
+                    <div className="xl:col-span-3 p-4 flex flex-col justify-center gap-2 min-w-0">
+                      {isEditing ? (
+                        <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              value={editForm.origin}
+                              onChange={(e) => setEditForm({ ...editForm, origin: e.target.value })}
+                              placeholder="Origin"
+                              className="w-full h-7 px-2 border border-amber-300 rounded-lg bg-white text-xs font-medium text-[#0C2A3A]"
+                            />
+                            <Navigation size={11} className="text-[#0C2A3A] rotate-90 shrink-0" />
+                            <input
+                              value={editForm.destination}
+                              onChange={(e) => setEditForm({ ...editForm, destination: e.target.value })}
+                              placeholder="Destination"
+                              className="w-full h-7 px-2 border border-amber-300 rounded-lg bg-white text-xs font-medium text-[#0C2A3A]"
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="range"
+                              min="0"
+                              max="100"
+                              step="25"
+                              value={editForm.progress}
+                              onChange={(e) => setEditForm({ ...editForm, progress: parseInt(e.target.value, 10) })}
+                              className="w-full h-1.5 bg-[#C8D4C8] rounded-sm appearance-none cursor-pointer accent-[#0C2A3A]"
+                            />
+                            <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums">
+                              {editForm.progress}%
+                            </span>
+                          </div>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0C2A3A]">
-                          <span>{s.origin}</span>
-                          <Navigation size={12} className="text-[#0C2A3A] rotate-90" />
-                          <span>{s.destination}</span>
-                        </div>
+                        <>
+                          <div className="text-xs font-medium text-[#0C2A3A] truncate">
+                            {s.origin} → {s.destination}
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-1.5 flex-1 bg-[#E2E9E2] rounded-sm overflow-hidden">
+                              <div
+                                className="h-full bg-[#0C2A3A] transition-all duration-500"
+                                style={{ width: `${s.progress ?? 0}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-xs font-semibold text-[#0C2A3A] tabular-nums shrink-0">
+                              {s.progress ?? 0}%
+                            </span>
+                          </div>
+                        </>
                       )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="relative inline-block">
+                    </div>
+
+                    {/* Box 4 — Status Control & Command Actions */}
+                    <div className="xl:col-span-3 p-4 flex items-center justify-between xl:justify-end gap-2">
+                      <div className="flex items-center gap-2 shrink-0 flex-nowrap" onClick={(e) => e.stopPropagation()}>
                         {isCustomer ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-mono uppercase bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A]">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] whitespace-nowrap">
                             {s.status}
                           </span>
                         ) : (
-                          <>
+                          <div className="relative">
                             <select
-                              value={editingShipment === s.id ? editForm.status : s.status}
+                              aria-label={`Status for ${s.shipmentCode}`}
+                              value={isEditing ? editForm.status : s.status}
                               onChange={(e) => {
-                                if (editingShipment === s.id) {
-                                  setEditForm({...editForm, status: e.target.value});
+                                if (isEditing) {
+                                  setEditForm({ ...editForm, status: e.target.value });
                                 } else {
                                   updateStatus(s, e.target.value);
                                 }
                               }}
                               disabled={updatingStatus[s.id]}
-                              className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-3 text-xs font-semibold text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
+                              className="bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer"
                             >
-                              {STATUS_OPTIONS.map(option => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
+                              {STATUS_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
                               ))}
                             </select>
                             {updatingStatus[s.id] && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-[#F7FAF7]/80 rounded-full">
+                              <div className="absolute inset-0 flex items-center justify-center bg-[#F7FAF7]/80 rounded-lg">
                                 <div className="w-3.5 h-3.5 border-2 border-[#0C2A3A] border-t-transparent rounded-full animate-spin" />
                               </div>
                             )}
-                          </>
+                          </div>
                         )}
-                      </div>
-                    </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="flex gap-1.5 justify-end">
-                          {s.publicTrackingToken && (
-                            <>
-                              <a
-                                href={`/track/${s.publicTrackingToken}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#0C2A3A] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
-                                title="Public receiver tracking link"
-                              >
-                                Track
-                              </a>
+
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={saveEdit}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors"
+                              title="Save Changes"
+                            >
+                              <CheckCircle2 size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEdit}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors"
+                              title="Cancel"
+                            >
+                              <X size={15} />
+                            </button>
+                          </>
+                        ) : !isCustomer ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEdit(s);
+                              }}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] transition-colors"
+                              title="Edit Shipment"
+                              aria-label={`Edit ${s.shipmentCode}`}
+                            >
+                              <Edit3 size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(s.id, e);
+                              }}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors"
+                              title="Delete Shipment"
+                              aria-label={`Delete ${s.shipmentCode}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                            {(s.status === 'IN_TRANSIT' || s.status === 'OUT_FOR_DELIVERY') && (
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  const url = `${window.location.origin}/track/${s.publicTrackingToken}`;
-                                  navigator.clipboard?.writeText(url).catch(() => {});
+                                  completePod(s);
                                 }}
-                                className="px-2.5 py-1 rounded-lg border border-[#C8D4C8] bg-[#F7FAF7] text-[#43606E] hover:bg-[#0C2A3A] hover:text-[#F7FAF7] text-[11px] font-medium transition-colors"
-                                title="Copy receiver tracking URL"
+                                className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                                title="Complete POD"
                               >
-                                Copy Link
+                                <CheckCircle2 size={13} />
+                                Mark Delivered
                               </button>
-                            </>
-                          )}
-                          {editingShipment === s.id ? (
-                            <>
-                              <button type="button" onClick={saveEdit} className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#F7FAF7] hover:bg-[#16445C] transition-colors" title="Save Changes"><CheckCircle2 size={15} /></button>
-                              <button type="button" onClick={cancelEdit} className="p-1.5 rounded-lg bg-[#EDF2ED] border border-[#C8D4C8] text-[#43606E] hover:bg-[#E2E9E2] transition-colors" title="Cancel"><X size={15} /></button>
-                            </>
-                          ) : !isCustomer ? (
-                            <>
-                              <button type="button" onClick={(e) => { e.stopPropagation(); handleEdit(s); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-[#0C2A3A] hover:border-[#0C2A3A] hover:bg-[#E2E9E2] transition-colors" title="Edit Shipment"><Edit3 size={15} /></button>
-                              <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(s.id, e); }} className="p-1.5 rounded-lg border border-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors" title="Delete"><Trash2 size={15} /></button>
-                              {!isCustomer && (
-                                <>
-                                  {!isCustomer && (s.status === 'IN_TRANSIT' || s.status === 'OUT_FOR_DELIVERY') && (
-                                    <button
-                                      type="button"
-                                      onClick={() => { e.stopPropagation(); handleCompletePod(s); }}
-                                      className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] shadow-xs text-xs font-medium transition-colors" title="Complete POD"
-                                    >
-                                      <CheckCircle2 size={14} className="mr-1" /> Mark Delivered
-                                    </button>
-                                  )}
-                                  {(s.status === 'RTO_REQUESTED') && (
-                                    <button
-                                      type="button"
-                                      onClick={() => { e.stopPropagation(); handleCompleteRto(s); }}
-                                      className="p-1.5 rounded-lg bg-[#0C2A3A] text-[#E2E9E2] hover:bg-[#16445C] shadow-xs text-xs font-medium transition-colors" title="Complete RTO"
-                                    >
-                                      <Truck size={14} className="-rotate-90" /> Complete RTO
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                            )}
+                            {s.status === 'RTO_REQUESTED' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  completeRto(s);
+                                }}
+                                className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                                title="Complete RTO"
+                              >
+                                <Truck size={13} className="-rotate-90" />
+                                Complete RTO
+                              </button>
+                            )}
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         ) : (
           <div className="px-6 py-16 text-center enterprise-grid-bg bg-[#EDF2ED]/70">
             <div className="w-11 h-11 rounded-2xl bg-[#0C2A3A] flex items-center justify-center text-[#E2E9E2] mx-auto mb-3 shadow-xs">

@@ -206,40 +206,17 @@ class TenantIsolationIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(persistedSelfOrder.getOwnerUserId()).isEqualTo(custB.getId());
         org.assertj.core.api.Assertions.assertThat(persistedSelfOrder.getOrganizationId()).isEqualTo("DEFAULT");
 
-        // Customer A can read own shipment, with driverName & vehicleCode scrubbed
+        // Customer A can read own shipment, with driverName & vehicleCode scrubbed and no external publicTrackingToken
         mockMvc.perform(get("/api/shipments/" + custAShipment.getId())
                         .header("Authorization", "Bearer " + custAToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.shipmentCode").value("CUSTA-SHP-1"))
                 .andExpect(jsonPath("$.driverName").doesNotExist())
-                .andExpect(jsonPath("$.vehicleCode").doesNotExist());
+                .andExpect(jsonPath("$.vehicleCode").doesNotExist())
+                .andExpect(jsonPath("$.publicTrackingToken").doesNotExist());
 
-        // Public receiver tracking works unauthenticated via UUID trackingToken only
+        // External public tracking route is decommissioned (requires auth / denied to unauthenticated callers)
         mockMvc.perform(get("/api/public/tracking/" + custAShipment.getPublicTrackingToken()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.originCity").value("Austin"))
-                .andExpect(jsonPath("$.destinationCity").value("Dallas"))
-                .andExpect(jsonPath("$.progressPercent").value(0))
-                .andExpect(jsonPath("$.estimatedWindow").isNotEmpty())
-                .andExpect(jsonPath("$.driverName").doesNotExist());
-
-        // Sequential DB IDs are rejected with 404
-        mockMvc.perform(get("/api/public/tracking/1"))
-                .andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/public/tracking/not-a-valid-token"))
-                .andExpect(status().isNotFound());
-
-        // Public tracking endpoint enforces 30 req/min per IP rate limit
-        for (int i = 0; i < 31; i++) {
-            var mvcRes = mockMvc.perform(get("/api/public/tracking/" + custAShipment.getPublicTrackingToken())
-                            .with(req -> {
-                                req.setRemoteAddr("203.0.113.77");
-                                return req;
-                            }))
-                    .andReturn();
-            if (i == 30) {
-                org.assertj.core.api.Assertions.assertThat(mvcRes.getResponse().getStatus()).isEqualTo(429);
-            }
-        }
+                .andExpect(status().isForbidden());
     }
 }

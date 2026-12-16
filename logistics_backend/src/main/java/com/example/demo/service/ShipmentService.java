@@ -2,7 +2,6 @@ package com.example.demo.service;
 
 import com.example.demo.dto.CustomerShipmentStatusRequest;
 import com.example.demo.dto.PageResponse;
-import com.example.demo.dto.PublicTrackingDto;
 import com.example.demo.dto.ShipmentCreateRequest;
 import com.example.demo.dto.ShipmentDto;
 import com.example.demo.dto.ShipmentUpdateRequest;
@@ -161,43 +160,6 @@ public class ShipmentService {
                 : shipmentRepository.findByIdAndOrganizationId(id, orgId))
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment not found: " + id));
         return toDto(shipment);
-    }
-
-    @Transactional(readOnly = true)
-    public PublicTrackingDto findPublicTrackingByToken(String trackingToken) {
-        if (trackingToken == null || !trackingToken.trim().matches("^[0-9a-fA-F-]{36}$")) {
-            throw new ResourceNotFoundException("Tracking token not found");
-        }
-        Shipment shipment = shipmentRepository.findByPublicTrackingToken(trackingToken.trim())
-                .orElseThrow(() -> new ResourceNotFoundException("Tracking token not found"));
-        int progress = shipment.getProgress() != null ? shipment.getProgress() : 0;
-        String statusName = shipment.getStatus() != null ? shipment.getStatus().name() : null;
-        return new PublicTrackingDto(
-                shipment.getPublicTrackingToken(),
-                statusName,
-                progress,
-                shipment.getOrigin(),
-                shipment.getDestination(),
-                computeSanitizedEtaWindow(shipment.getStatus(), progress),
-                shipment.getCreatedAt(),
-                shipment.getUpdatedAt() != null ? shipment.getUpdatedAt() : shipment.getCreatedAt()
-        );
-    }
-
-    private String computeSanitizedEtaWindow(Status status, int progress) {
-        if (status == Status.DELIVERED || progress >= 100) {
-            return "Delivered (Completed)";
-        }
-        if (status == Status.CANCELLED) {
-            return "Cancelled";
-        }
-        if (status == Status.PENDING && progress == 0) {
-            return "Awaiting dispatch";
-        }
-        int remainingPct = Math.max(5, 100 - progress);
-        double p50Hours = Math.max(0.5, remainingPct * 0.08);
-        double p95Hours = p50Hours * 1.35;
-        return String.format(java.util.Locale.ROOT, "P50 %.1fh – P95 %.1fh", p50Hours, p95Hours);
     }
 
     @Transactional(readOnly = true)
@@ -695,7 +657,6 @@ public class ShipmentService {
         payload.put("progress", shipment.getProgress());
         payload.put("orderId", linkedOrder != null ? linkedOrder.getId()
                 : (shipment.getOrder() != null ? shipment.getOrder().getId() : null));
-        payload.put("publicTrackingToken", shipment.getPublicTrackingToken());
         payload.put("organizationId", orgId);
         payload.put("timestamp", Instant.now().toString());
 
@@ -1010,7 +971,6 @@ public class ShipmentService {
         if (dto.getVersion() == null) {
             dto.setVersion(shipment.getVersion());
         }
-        dto.setPublicTrackingToken(shipment.getPublicTrackingToken());
         boolean isCustomer = resolveCustomerOwnerIdOrNull() != null;
         if (shipment.getVehicle() != null && !isCustomer) {
             dto.setVehicleCode(shipment.getVehicle().getVehicleCode());
