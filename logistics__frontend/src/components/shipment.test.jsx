@@ -7,6 +7,7 @@ import { api } from '../api/client';
 const mockPolylineInstance = { addTo: vi.fn().mockReturnThis() };
 const mockMapInstance = {
   flyToBounds: vi.fn(),
+  setView: vi.fn(),
   removeLayer: vi.fn(),
   _cachedRoute: null,
   _backupRoute: null,
@@ -35,7 +36,7 @@ vi.mock('leaflet', () => {
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
   TileLayer: () => <div data-testid="tile-layer" />,
-  Marker: () => <div data-testid="marker" />,
+  Marker: ({ position }) => <div data-testid="marker" data-position={JSON.stringify(position)} />,
   Polyline: () => <div data-testid="polyline" />,
   useMap: () => mockMapInstance,
 }));
@@ -330,5 +331,79 @@ describe('Shipments routing fallback visibility', () => {
       expect(api.del).toHaveBeenCalledWith('/api/shipments/1', { params: { version: 2 } });
     });
     confirmSpy.mockRestore();
+  });
+
+  it('mounts safely with same-city dispatch query params (?orderId=2&orderRef=ORD-433075&origin=Bangalore&destination=Bangalore) and rebalanced 12-col ledger grid', async () => {
+    const prevUrl = window.location.pathname + window.location.search;
+    window.history.replaceState(
+      {},
+      '',
+      '/shipments?orderId=2&orderRef=ORD-433075&origin=Bangalore&destination=Bangalore'
+    );
+
+    try {
+      api.get.mockImplementation((path) => {
+        if (path === '/api/locations' || path === '/api/locations/all') {
+          return Promise.resolve([
+            { code: 'BLR-HUB-01', city: 'Bangalore', latitude: 12.9716, longitude: 77.5946 },
+          ]);
+        }
+        if (path === '/api/vehicles' || path.startsWith('/api/delivery-partners')) {
+          return Promise.resolve([]);
+        }
+        if (path.startsWith('/api/orders')) {
+          return Promise.resolve({ content: [] });
+        }
+        if (path.startsWith('/api/shipments')) {
+          return Promise.resolve({
+            content: [
+              {
+                id: 10,
+                version: 0,
+                shipmentCode: 'SHP-ORD-433075',
+                orderReference: 'ORD-433075',
+                origin: 'Bangalore',
+                destination: 'Bangalore',
+                status: 'IN_TRANSIT',
+                progress: 15,
+                sourceLat: 12.9716,
+                sourceLng: 77.5946,
+                destLat: 12.9716,
+                destLng: 77.5946,
+              },
+            ],
+          });
+        }
+        return Promise.resolve({});
+      });
+
+      render(<Shipments />);
+
+      const row = await screen.findByTestId('shipment-grid-row-10');
+      expect(row).toBeInTheDocument();
+      expect(screen.getByDisplayValue('SHP-ORD-433075')).toBeInTheDocument();
+
+      await waitFor(() => {
+        expect(mockMapInstance.setView).toHaveBeenCalledWith([12.9716, 77.5946], 11);
+      });
+      expect(mockMapInstance.flyToBounds).not.toHaveBeenCalled();
+
+      const markers = screen.getAllByTestId('marker');
+      markers.forEach((marker) => {
+        const pos = JSON.parse(marker.getAttribute('data-position'));
+        expect(Number.isFinite(pos[0])).toBe(true);
+        expect(Number.isFinite(pos[1])).toBe(true);
+      });
+
+      const gridCells = Array.from(row.children);
+      expect(gridCells[0].className).toContain('xl:col-span-2');
+      expect(gridCells[0].className).toContain('min-w-0');
+      expect(gridCells[1].className).toContain('xl:col-span-3');
+      expect(gridCells[2].className).toContain('xl:col-span-3');
+      expect(gridCells[3].className).toContain('xl:col-span-4');
+      expect(gridCells[3].className).toContain('min-w-0');
+    } finally {
+      window.history.replaceState({}, '', prevUrl || '/');
+    }
   });
 });

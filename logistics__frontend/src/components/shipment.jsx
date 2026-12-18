@@ -40,31 +40,73 @@ const TruckIcon = L.divIcon({
   iconAnchor: [22, 22]
 });
 
-const STATUS_OPTIONS = [
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'IN_TRANSIT', label: 'In Transit' },
-  { value: 'OUT_FOR_DELIVERY', label: 'Out For Delivery' },
-  { value: 'RTO_REQUESTED', label: 'RTO Requested' },
-  { value: 'RTO_COMPLETED', label: 'Return Complete' },
-  { value: 'DELIVERED', label: 'Delivered' },
-  { value: 'CANCELLED', label: 'Cancelled' }
-];
+const DEFAULT_INDIA_CENTER = [20.5937, 78.9629];
+
+function isValidLatLng(pair) {
+  return (
+    Array.isArray(pair) &&
+    pair.length === 2 &&
+    Number.isFinite(pair[0]) &&
+    Number.isFinite(pair[1]) &&
+    Math.abs(pair[0]) <= 90 &&
+    Math.abs(pair[1]) <= 180
+  );
+}
+
+function coordsEqual(a, b) {
+  if (!isValidLatLng(a) || !isValidLatLng(b)) return false;
+  return Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+}
+
+function toValidCoordPair(lat, lng, fallback = null) {
+  if (lat == null || lng == null || lat === '' || lng === '') return fallback;
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  const candidate = [numLat, numLng];
+  return isValidLatLng(candidate) ? candidate : fallback;
+}
 
 function getInterpolatedPoint(p1, p2, percent) {
-  if (!p1 || !p2) return [13.08, 80.27];
-  const lat = p1[0] + (p2[0] - p1[0]) * (percent / 100);
-  const lng = p1[1] + (p2[1] - p1[1]) * (percent / 100);
+  if (!isValidLatLng(p1) || !isValidLatLng(p2)) {
+    return isValidLatLng(p1) ? p1 : DEFAULT_INDIA_CENTER;
+  }
+  if (coordsEqual(p1, p2)) return p1;
+  const clamped = Math.max(0, Math.min(100, Number(percent) || 0)) / 100;
+  const lat = p1[0] + (p2[0] - p1[0]) * clamped;
+  const lng = p1[1] + (p2[1] - p1[1]) * clamped;
   return [lat, lng];
 }
 
 function MapViewHandler({ source, dest }) {
   const map = useMap();
+  const sLat = isValidLatLng(source) ? source[0] : null;
+  const sLng = isValidLatLng(source) ? source[1] : null;
+  const dLat = isValidLatLng(dest) ? dest[0] : null;
+  const dLng = isValidLatLng(dest) ? dest[1] : null;
+
   useEffect(() => {
-    if (source && dest) {
-      const bounds = L.latLngBounds([source, dest]);
-      map.flyToBounds(bounds, { padding: [100, 100], duration: 1.5 });
+    if (!map) return;
+    const srcValid = sLat !== null && sLng !== null;
+    const dstValid = dLat !== null && dLng !== null;
+    if (srcValid && dstValid) {
+      const srcPt = [sLat, sLng];
+      const dstPt = [dLat, dLng];
+      if (coordsEqual(srcPt, dstPt)) {
+        map.setView?.(srcPt, 11);
+        return;
+      }
+      try {
+        const bounds = L.latLngBounds([srcPt, dstPt]);
+        map.flyToBounds?.(bounds, { padding: [100, 100], duration: 1.5 });
+      } catch {
+        map.setView?.(srcPt, 7);
+      }
+    } else if (srcValid) {
+      map.setView?.([sLat, sLng], 11);
+    } else {
+      map.setView?.(DEFAULT_INDIA_CENTER, 5);
     }
-  }, [source, dest, map]);
+  }, [sLat, sLng, dLat, dLng, map]);
   return null;
 }
 
@@ -99,19 +141,39 @@ function RoutingEngine({ source, dest, onRouteUpdate, onRouteLoading, onRouteLoa
   const destLng = dest?.[1];
 
   useEffect(() => {
-    if (!map || sourceLat == null || sourceLng == null || destLat == null || destLng == null) return;
+    if (!map || !isValidLatLng([sourceLat, sourceLng]) || !isValidLatLng([destLat, destLng])) return;
 
     let cancelled = false;
     const srcPoint = [sourceLat, sourceLng];
     const dstPoint = [destLat, destLng];
-    const cacheKey = `${sourceLat},${sourceLng}-${destLat},${destLng}`;
 
     const applyRoute = (entry) => {
       if (map._cachedRoute) map.removeLayer(map._cachedRoute);
       if (map._backupRoute) map.removeLayer(map._backupRoute);
-      map._cachedRoute = L.polyline(entry.coordinates, getPolylineStyle(entry.fallback)).addTo(map);
+      if (Array.isArray(entry.coordinates) && entry.coordinates.length >= 2) {
+        map._cachedRoute = L.polyline(entry.coordinates, getPolylineStyle(entry.fallback)).addTo(map);
+      }
       if (onRouteUpdate) onRouteUpdate(entry);
     };
+
+    if (coordsEqual(srcPoint, dstPoint)) {
+      applyRoute({
+        coordinates: [{ lat: sourceLat, lng: sourceLng }],
+        distanceKm: 0,
+        durationMinutes: 0,
+        fallback: false,
+        routingSource: 'LOCAL_HUB',
+        warning: null,
+        timestamp: Date.now(),
+      });
+      if (onRouteLoaded) onRouteLoaded();
+      return () => {
+        if (map._cachedRoute) map.removeLayer(map._cachedRoute);
+        if (map._backupRoute) map.removeLayer(map._backupRoute);
+      };
+    }
+
+    const cacheKey = `${sourceLat},${sourceLng}-${destLat},${destLng}`;
 
     if (routeCache.has(cacheKey)) {
       applyRoute(routeCache.get(cacheKey));
@@ -298,12 +360,16 @@ export default function Shipments() {
       if (searchTerm) params.set('keyword', searchTerm);
       const res = await api.get(`/api/shipments?${params.toString()}&page=0&size=100`);
       const data = res.content || [];
-      const formatted = data.map(s => ({
-        ...s,
-        sourceCoords: [s.sourceLat || 13.08, s.sourceLng || 80.27],
-        destCoords: [s.destLat || 19.07, s.destLng || 72.87],
-        driver: s.driverName ? s.driverName : 'Unassigned'
-      }));
+      const formatted = data.map(s => {
+        const srcCoords = toValidCoordPair(s.sourceLat, s.sourceLng, DEFAULT_INDIA_CENTER);
+        const dstCoords = toValidCoordPair(s.destLat, s.destLng, srcCoords);
+        return {
+          ...s,
+          sourceCoords: srcCoords,
+          destCoords: dstCoords,
+          driver: s.driverName ? s.driverName : 'Unassigned'
+        };
+      });
       setShipments(formatted);
       if (formatted.length > 0) {
         if (autoSelectNewest) {
@@ -334,11 +400,38 @@ export default function Shipments() {
     enabled: Boolean(user && isCustomer),
   });
 
-  const getCoords = (city) => {
+  const getCoords = useCallback((city) => {
     if (!city || !locations[city.toLowerCase()]) return null;
     const l = locations[city.toLowerCase()];
-    return [l.latitude, l.longitude];
-  };
+    return toValidCoordPair(l?.latitude, l?.longitude, null);
+  }, [locations]);
+
+  const { selectedSourceCoords, selectedDestCoords, selectedSameCity } = useMemo(() => {
+    if (!selectedShipment) {
+      return {
+        selectedSourceCoords: DEFAULT_INDIA_CENTER,
+        selectedDestCoords: DEFAULT_INDIA_CENTER,
+        selectedSameCity: true,
+      };
+    }
+    const citySrc = getCoords(selectedShipment.origin);
+    const cityDst = getCoords(selectedShipment.destination);
+    const resolvedSrc =
+      toValidCoordPair(selectedShipment.sourceLat, selectedShipment.sourceLng, null) ||
+      citySrc ||
+      (isValidLatLng(selectedShipment.sourceCoords) ? selectedShipment.sourceCoords : null) ||
+      DEFAULT_INDIA_CENTER;
+    const resolvedDst =
+      toValidCoordPair(selectedShipment.destLat, selectedShipment.destLng, null) ||
+      cityDst ||
+      (isValidLatLng(selectedShipment.destCoords) ? selectedShipment.destCoords : null) ||
+      resolvedSrc;
+    return {
+      selectedSourceCoords: resolvedSrc,
+      selectedDestCoords: resolvedDst,
+      selectedSameCity: coordsEqual(resolvedSrc, resolvedDst),
+    };
+  }, [selectedShipment, getCoords]);
 
   const handleEdit = (s) => {
     setMutationAlert(null);
@@ -391,10 +484,10 @@ export default function Shipments() {
       vehicleCode: newShipment.driverId ? newShipment.driverId.trim() : null,
       ...(newShipment.deliveryPartnerId ? { deliveryPartnerId: Number(newShipment.deliveryPartnerId) } : {}),
       ...(newShipment.orderId ? { orderId: Number(newShipment.orderId) } : {}),
-      sourceLat: oCoords ? oCoords[0] : 13.08,
-      sourceLng: oCoords ? oCoords[1] : 80.27,
-      destLat: dCoords ? dCoords[0] : 19.07,
-      destLng: dCoords ? dCoords[1] : 72.87
+      sourceLat: oCoords ? oCoords[0] : DEFAULT_INDIA_CENTER[0],
+      sourceLng: oCoords ? oCoords[1] : DEFAULT_INDIA_CENTER[1],
+      destLat: dCoords ? dCoords[0] : (oCoords ? oCoords[0] : DEFAULT_INDIA_CENTER[0]),
+      destLng: dCoords ? dCoords[1] : (oCoords ? oCoords[1] : DEFAULT_INDIA_CENTER[1])
     };
     try {
       await api.post('/api/shipments', payload);
@@ -506,30 +599,38 @@ export default function Shipments() {
     return matchesSearch && matchesStatus;
   }), [searchTerm, statusFilter, shipments]);
 
-  function getPositionAlongRoute(routeCoords, progress) {
+  function getPositionAlongRoute(routeCoords, progress, fallbackSrc, fallbackDst) {
     if (!routeCoords || routeCoords.length < 2) {
-      if (!selectedShipment) return [13.08, 80.27];
-      return getInterpolatedPoint(selectedShipment.sourceCoords, selectedShipment.destCoords, progress);
+      return getInterpolatedPoint(fallbackSrc, fallbackDst, progress);
     }
     let totalRouteDistance = 0;
     for (let i = 1; i < routeCoords.length; i++) {
       const p1 = routeCoords[i - 1], p2 = routeCoords[i];
       totalRouteDistance += Math.sqrt(Math.pow(p2.lat - p1.lat, 2) + Math.pow(p2.lng - p1.lng, 2));
     }
-    const targetDistance = totalRouteDistance * (progress / 100);
+    if (!Number.isFinite(totalRouteDistance) || totalRouteDistance <= 1e-9) {
+      return getInterpolatedPoint(fallbackSrc, fallbackDst, progress);
+    }
+    const clampedProgress = Math.max(0, Math.min(100, Number(progress) || 0));
+    const targetDistance = totalRouteDistance * (clampedProgress / 100);
     let accumulatedDistance = 0;
     for (let i = 1; i < routeCoords.length; i++) {
       const p1 = routeCoords[i - 1], p2 = routeCoords[i];
       const segmentDistance = Math.sqrt(Math.pow(p2.lat - p1.lat, 2) + Math.pow(p2.lng - p1.lng, 2));
+      if (!Number.isFinite(segmentDistance) || segmentDistance <= 1e-9) {
+        continue;
+      }
       if (accumulatedDistance + segmentDistance >= targetDistance) {
         const remainingDistance = targetDistance - accumulatedDistance;
-        const ratio = remainingDistance / segmentDistance;
-        return [p1.lat + (p2.lat - p1.lat) * ratio, p1.lng + (p2.lng - p1.lng) * ratio];
+        const ratio = Math.max(0, Math.min(1, remainingDistance / segmentDistance));
+        const pos = [p1.lat + (p2.lat - p1.lat) * ratio, p1.lng + (p2.lng - p1.lng) * ratio];
+        return isValidLatLng(pos) ? pos : getInterpolatedPoint(fallbackSrc, fallbackDst, progress);
       }
       accumulatedDistance += segmentDistance;
     }
     const lastPoint = routeCoords[routeCoords.length - 1];
-    return [lastPoint.lat, lastPoint.lng];
+    const lastPos = [lastPoint.lat, lastPoint.lng];
+    return isValidLatLng(lastPos) ? lastPos : getInterpolatedPoint(fallbackSrc, fallbackDst, progress);
   }
 
   const handleRouteUpdate = useCallback((routeData) => {
@@ -548,17 +649,22 @@ export default function Shipments() {
   }, []);
 
   const currentPos = useMemo(() => {
-    if (!selectedShipment) return [13.08, 80.27];
-    return getPositionAlongRoute(currentRoute, selectedShipment.progress);
-  }, [selectedShipment?.progress, selectedShipment?.id, currentRoute]);
+    if (!selectedShipment) return DEFAULT_INDIA_CENTER;
+    return getPositionAlongRoute(
+      currentRoute,
+      selectedShipment.progress,
+      selectedSourceCoords,
+      selectedDestCoords
+    );
+  }, [selectedShipment, currentRoute, selectedSourceCoords, selectedDestCoords]);
 
   const totalDistance = useMemo(() => {
     if (!selectedShipment) return 0;
     if (routeMeta?.distanceKm > 0) {
       return routeMeta.distanceKm;
     }
-    return haversineDistanceKm(selectedShipment.sourceCoords, selectedShipment.destCoords);
-  }, [selectedShipment, routeMeta]);
+    return haversineDistanceKm(selectedSourceCoords, selectedDestCoords);
+  }, [selectedShipment, routeMeta, selectedSourceCoords, selectedDestCoords]);
 
   const remainingKm = useMemo(() => {
     if (!selectedShipment) return 0;
@@ -844,21 +950,26 @@ export default function Shipments() {
                 </div>
               </div>
             )}
-            <MapContainer center={selectedShipment.sourceCoords} zoom={7} style={{ height: '100%', width: '100%' }} zoomControl={false}>
+            <MapContainer
+              center={selectedSourceCoords}
+              zoom={selectedSameCity ? 11 : 7}
+              style={{ height: '100%', width: '100%' }}
+              zoomControl={false}
+            >
               <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              <Marker position={selectedShipment.sourceCoords} />
-              <Marker position={selectedShipment.destCoords} />
-              {selectedShipment.progress > 0 && selectedShipment.progress < 100 && (
+              {isValidLatLng(selectedSourceCoords) && <Marker position={selectedSourceCoords} />}
+              {!selectedSameCity && isValidLatLng(selectedDestCoords) && <Marker position={selectedDestCoords} />}
+              {selectedShipment.progress > 0 && selectedShipment.progress < 100 && isValidLatLng(currentPos) && (
                 <Marker position={currentPos} icon={TruckIcon} />
               )}
               <RoutingEngine
-                source={selectedShipment.sourceCoords}
-                dest={selectedShipment.destCoords}
+                source={selectedSourceCoords}
+                dest={selectedDestCoords}
                 onRouteUpdate={handleRouteUpdate}
                 onRouteLoading={setRouteLoading}
                 onRouteLoaded={handleRouteLoaded}
               />
-              <MapViewHandler source={selectedShipment.sourceCoords} dest={selectedShipment.destCoords} />
+              <MapViewHandler source={selectedSourceCoords} dest={selectedDestCoords} />
             </MapContainer>
             <div className="absolute bottom-4 left-4 right-4 bg-[#F7FAF7]/90 backdrop-blur-2xl p-4 rounded-2xl border border-[#C8D4C8] shadow-[0_12px_30px_rgba(12,42,58,0.14)] z-[1000] flex flex-wrap justify-between items-center gap-4">
               <div>
@@ -978,10 +1089,10 @@ export default function Shipments() {
         {filteredShipments.length > 0 ? (
           <>
             <div className="hidden xl:grid xl:grid-cols-12 divide-x divide-[#C8D4C8] bg-[#EDF2ED] text-[#43606E] text-[11px] font-semibold uppercase tracking-wider border-b border-[#C8D4C8]">
-              <div className="xl:col-span-3 px-4 py-3">Fleet Code</div>
-              <div className="xl:col-span-3 px-4 py-3">Vehicle &amp; Carrier</div>
-              <div className="xl:col-span-3 px-4 py-3">Load Progress &amp; Route</div>
-              <div className="xl:col-span-3 px-4 py-3 text-right">Status &amp; Commands</div>
+              <div className="xl:col-span-2 min-w-0 px-4 py-3">Fleet Code</div>
+              <div className="xl:col-span-3 min-w-0 px-4 py-3">Vehicle &amp; Carrier</div>
+              <div className="xl:col-span-3 min-w-0 px-4 py-3">Load Progress &amp; Route</div>
+              <div className="xl:col-span-4 min-w-0 px-4 py-3 text-right">Status &amp; Commands</div>
             </div>
 
             <div className="divide-y divide-[#C8D4C8]">
@@ -1008,7 +1119,7 @@ export default function Shipments() {
                     } ${isEditing ? 'bg-amber-50/40' : ''}`}
                   >
                     {/* Box 1 — Fleet & Order Reference */}
-                    <div className="xl:col-span-3 p-4 flex flex-col justify-center gap-1 min-w-0">
+                    <div className="xl:col-span-2 p-4 flex flex-col justify-center gap-1 min-w-0 overflow-hidden">
                       {isEditing ? (
                         <input
                           value={editForm.shipmentCode}
@@ -1022,10 +1133,10 @@ export default function Shipments() {
                           <span className="font-mono text-sm font-semibold text-[#0C2A3A] whitespace-nowrap truncate">
                             {s.shipmentCode}
                           </span>
-                          <div className="flex items-center gap-2 text-xs font-mono text-[#0C2A3A]/65 whitespace-nowrap">
-                            <span>{s.orderReference || 'Standalone Dispatch'}</span>
+                          <div className="flex items-center gap-2 text-xs font-mono text-[#0C2A3A]/65 whitespace-nowrap min-w-0">
+                            <span className="truncate">{s.orderReference || 'Standalone Dispatch'}</span>
                             {s.version !== undefined && s.version !== null && (
-                              <span className="px-1.5 py-0.2 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[10px] tabular-nums">
+                              <span className="px-1.5 py-0.2 rounded bg-[#EDF2ED] border border-[#C8D4C8] text-[10px] tabular-nums shrink-0">
                                 v{s.version}
                               </span>
                             )}
@@ -1035,7 +1146,7 @@ export default function Shipments() {
                     </div>
 
                     {/* Box 2 — Carrier & Assigned Vehicle */}
-                    <div className="xl:col-span-3 p-4 flex items-center gap-3 min-w-0">
+                    <div className="xl:col-span-3 p-4 flex items-center gap-3 min-w-0 overflow-hidden">
                       {isEditing ? (
                         <input
                           type="text"
@@ -1063,7 +1174,7 @@ export default function Shipments() {
                     </div>
 
                     {/* Box 3 — Load Progress & Route Vector */}
-                    <div className="xl:col-span-3 p-4 flex flex-col justify-center gap-2 min-w-0">
+                    <div className="xl:col-span-3 p-4 flex flex-col justify-center gap-2 min-w-0 overflow-hidden">
                       {isEditing ? (
                         <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1.5">
@@ -1117,8 +1228,8 @@ export default function Shipments() {
                     </div>
 
                     {/* Box 4 — Status Control & Command Actions */}
-                    <div className="xl:col-span-3 p-4 flex items-center justify-between xl:justify-end gap-2">
-                      <div className="flex items-center gap-2 shrink-0 flex-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <div className="xl:col-span-4 min-w-0 p-4 flex flex-wrap sm:flex-nowrap items-center justify-start xl:justify-end gap-2">
+                      <div className="flex flex-wrap sm:flex-nowrap items-center justify-start xl:justify-end gap-2 min-w-0" onClick={(e) => e.stopPropagation()}>
                         {isCustomer ? (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase bg-[#EDF2ED] border border-[#C8D4C8] text-[#0C2A3A] whitespace-nowrap">
                             {s.status}
@@ -1136,7 +1247,7 @@ export default function Shipments() {
                                 }
                               }}
                               disabled={updatingStatus[s.id] || isTerminalStatus(s.status)}
-                              className="bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0C2A3A] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              className="h-8 bg-[#EDF2ED] border border-[#C8D4C8] rounded-lg px-2.5 text-xs font-medium text-[#0C2A3A] min-w-[116px] max-w-[136px] focus:bg-white focus:border-[#0C2A3A] outline-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                               {getAllowedShipmentTransitions(s.status).map((value) => (
                                 <option key={value} value={value}>
@@ -1204,7 +1315,7 @@ export default function Shipments() {
                                   e.stopPropagation();
                                   completePod(s);
                                 }}
-                                className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                                className="h-8 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors"
                                 title="Complete POD"
                               >
                                 <CheckCircle2 size={13} />
@@ -1218,7 +1329,7 @@ export default function Shipments() {
                                   e.stopPropagation();
                                   completeRto(s);
                                 }}
-                                className="bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1 transition-colors"
+                                className="h-8 bg-[#0C2A3A] hover:bg-[#16445C] text-[#F7FAF7] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors"
                                 title="Complete RTO"
                               >
                                 <Truck size={13} className="-rotate-90" />
